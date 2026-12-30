@@ -67,7 +67,7 @@
     "publish": {
       "provider": "github",
       "owner": "jakobhakonsson",
-      "repo": "braid"
+      "repo": "braided-stories"
     }
   },
   "dependencies": {
