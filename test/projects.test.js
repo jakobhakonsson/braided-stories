@@ -174,6 +174,18 @@ test('stopped while a copy was on its way: the novel from before, with its last 
     if (how === 'copying the novel out') fs.writeFileSync(`${file}.replaced-${at}`, fs.readFileSync(file).subarray(0, 5000))
     if (how === 'only -wal moved') { fs.writeFileSync(`${file}.replaced-${at}-wal`, '') ; }
     projects.list(); assert.equal(printOf(file), print, how)
-    assert.deepEqual(fs.readdirSync(projects.dir(id)).filter((n) => /incoming|replaced/.test(n)), [], how)
+    assert.deepEqual(fs.readdirSync(projects.dir(id)).filter((n) => /incoming/.test(n)), [], how)
   }
+})
+
+test('a damaged novel is never given up for a fragment of itself', (t) => {
+  const projects = new Projects(folder()), id = projects.create('Winter'), file = projects.database(id), backup = path.join(folder(), 'b.braid')
+  fs.copyFileSync(file, backup)
+  const bytes = fs.readFileSync(file); bytes.fill(255, 8192, 12288); fs.writeFileSync(file, bytes)
+  const fail = (code) => { throw Object.assign(new Error(code), { code }) }
+  const { renameSync, copyFileSync } = fs
+  t.mock.method(fs, 'renameSync', (a, b) => (String(b).includes('.replaced-') ? fail('EPERM') : renameSync(a, b)))
+  t.mock.method(fs, 'copyFileSync', (a, b) => { if (!String(b).includes('.replaced-')) return copyFileSync(a, b); fs.writeFileSync(b, bytes.subarray(0, 5000)); fail('EIO') })
+  assert.throws(() => swapIn(backup, file, 50)); t.mock.restoreAll()
+  assert.equal(fs.statSync(file).size, bytes.length)
 })

@@ -140,10 +140,13 @@ function swapIn(backupFile, databaseFile, patience) {
   fs.rmSync(path.join(path.dirname(databaseFile), 'last-backup.json'), { force: true }) // so the next backup is not skipped
 }
 function putBack(aside, databaseFile, patience) {
+  let ends = ENDS
   if (fs.existsSync(aside) && fs.existsSync(databaseFile)) { // a copy was cut off, on the way in or on the way out
-    if (whole(databaseFile)) fs.rmSync(aside); else fs.rmSync(databaseFile)
+    // Nothing is deleted here: a damaged novel may be the only one there is, and most of it can often be saved.
+    if (!whole(databaseFile) && whole(aside)) moveSurely(databaseFile, databaseFile + '.damaged-' + stamp(new Date()), patience)
+    else ends = ['-wal', '-shm']
   }
-  for (const end of ENDS) if (fs.existsSync(aside + end)) moveSurely(aside + end, databaseFile + end, patience)
+  for (const end of ends) if (fs.existsSync(aside + end) && !fs.existsSync(databaseFile + end)) moveSurely(aside + end, databaseFile + end, patience)
 }
 /**
  * If Braid was stopped in the middle of swapIn, the novel is still there under its other name.
