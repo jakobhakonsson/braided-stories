@@ -640,13 +640,13 @@ if (!app.requestSingleInstanceLock()) {
     if (panes !== undefined || order !== undefined || exporting !== undefined) { for (const key of OF_PROJECT) delete settings[key]; setSetting('theme', rest.theme) }
     updates = setUpUpdates({
       tell: (state) => command('update', state),
+      note, data: DATA,
       leave: async () => {
         win.setEnabled(false) // or the last letters typed after saving would be lost
         if (store && !(await askWindowToSave())) { win.setEnabled(true); return false }
         if (!win.isFullScreen()) setSetting('bounds', win.getNormalBounds())
         closing = true
         await finishFiles({ force: true })
-        win.hide() // Windows may check the installer for viruses first, and until then nothing here would respond
         return true
       },
       back: () => { closing = false; win.setEnabled(true); showWindow() },

@@ -12,5 +12,5 @@ export function UpdateButton() {
   if (!update) return null
   return update.percent === undefined
     ? <button type="button" className="update" title="Braid saves your text, installs the update and opens again" onClick={() => bridge.update()}>Update to {update.version}</button>
-    : <span className="updating" role="status">{update.percent < 100 ? `Downloading the update, ${update.percent}%` : 'Installing. Braid opens again by itself.'}</span>
+    : <span className="updating" role="status">{update.percent < 100 ? `Downloading the update, ${update.percent}%` : 'Starting the installer. Braid closes, and opens again by itself.'}</span>
 }

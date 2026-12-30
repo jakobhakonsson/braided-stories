@@ -1,12 +1,17 @@
 // Updates. Braid asks GitHub whether there is a newer release, and offers it. Nothing is
 // downloaded or installed until you click. The request holds no text and nothing about you
 // beyond what any download does.
-const { app, dialog } = require('electron')
+const fs = require('node:fs')
+const path = require('node:path')
+const { app, dialog, shell } = require('electron')
+const { launch } = require('./launching')
 
 const EVERY = 6 * 60 * 60_000
 
-/** `leave` saves, finishes the files and hides the window, and answers whether that worked. `back` undoes that. `tell` informs the window. */
-function setUpUpdates({ tell, leave, back }) {
+/** `leave` saves and finishes the files, and answers whether that worked. `back` undoes that. `tell` informs the window, `note` writes in the log. */
+function setUpUpdates({ tell, leave, back, note, data }) {
+  const TRYING = path.join(data, 'updating.json') // stays behind when an update never finished
+  const remember = (what) => { try { what ? fs.writeFileSync(TRYING, JSON.stringify(what)) : fs.rmSync(TRYING, { force: true }) } catch { /* only a note */ } }
   let state = null // { version, percent? }
   let busy = false
   const say = (next) => { state = next; tell(state) }
@@ -43,22 +48,55 @@ function setUpUpdates({ tell, leave, back }) {
     try {
       say({ version, percent: 0 })
       await autoUpdater.downloadUpdate() // also checks that the file is the one the release describes
-      if (await leave()) {
-        let problem = null
-        autoUpdater.once('error', (error) => { problem = error })
-        autoUpdater.quitAndInstall(true, true) // quietly, and open Braid again
-        await new Promise((r) => setTimeout(r, 15_000)) // by now Braid is gone, unless the installer did not start
+      const installer = autoUpdater.installerPath
+      note(`update to ${version}: downloaded`)
+      say({ version, percent: 100 })
+      if (!(await leave())) throw new Error('Your latest changes could not be saved, so Braid stayed open.')
+      // Braid closes only when the installer really runs. Otherwise it would be gone, and nothing would open.
+      const options = ['--updated', '/S', '--force-run']
+      let started = await launch(installer, options)
+      note(`update to ${version}: ${started.ok ? 'the installer runs' : `the installer did not start: ${started.code} ${started.message}`}`)
+      if (!started.ok) {
         back()
-        throw problem ?? new Error('The installer did not start.')
+        say({ version })
+        const refused = started.code !== 'HELD' && fs.existsSync(installer)
+        const buttons = refused ? ['Try as administrator', 'Show the installer', 'Not now'] : ['OK']
+        const { response } = await dialog.showMessageBox({
+          type: 'warning', buttons, defaultId: 0, cancelId: buttons.length - 1, message: 'Braid was not updated.',
+          detail: `The installer for Braid ${version} did not start. ${fs.existsSync(installer) ? 'Windows or your antivirus probably stopped it, because it is a new file they do not know yet.' : 'The downloaded file is gone, so your antivirus has probably removed it.'}\n\nNothing was changed, your text is saved, and you can go on writing.\n\n${started.code}: ${started.message}`,
+        })
+        if (!refused || response === 2) return
+        if (response === 1) return shell.showItemInFolder(installer)
+        if (!(await leave())) return
+        started = await launch(path.join(process.resourcesPath, 'elevate.exe'), [installer, ...options], { wait: true }) // Windows asks for permission first
+        note(`update to ${version}: as administrator: ${started.ok ? 'started' : `${started.code} ${started.message}`}`)
+        if (!started.ok) { back(); throw new Error('It did not start as administrator either.') }
       }
-      throw new Error('Your latest changes could not be saved, so Braid stayed open.')
+      remember({ version, installer })
+      app.quit()
+      return
     } catch (error) {
+      note(`update to ${version}: ${error.message}`)
       say({ version })
       dialog.showMessageBox({ type: 'warning', message: 'Braid was not updated.', detail: `Nothing was changed, and you can go on writing.\n\n${String(error.message).split('\n')[0]}` })
     } finally { busy = false }
   }
 
-  setTimeout(() => check(false), 3000)
+  /** The installer ran, Braid closed, and yet this is still the old version: say so, instead of offering the same again. */
+  async function lookBack() {
+    let tried
+    try { tried = JSON.parse(fs.readFileSync(TRYING, 'utf8')) } catch { return }
+    remember(null)
+    if (tried.version === app.getVersion() || !fs.existsSync(tried.installer)) return note(`update to ${tried.version}: ${tried.version === app.getVersion() ? 'done' : 'not finished, and the installer is gone'}`)
+    note(`update to ${tried.version}: not finished`)
+    const { response } = await dialog.showMessageBox({
+      type: 'warning', buttons: ['Show the installer', 'Not now'], defaultId: 0, cancelId: 1, message: `The update to Braid ${tried.version} did not finish.`,
+      detail: `This is still Braid ${app.getVersion()}, and your text is safe. Something stopped the installer after it had started, most likely your antivirus.\n\nYou can run the installer yourself: close Braid, then right-click the file and choose “Run as administrator”.`,
+    })
+    if (response === 0) shell.showItemInFolder(tried.installer)
+  }
+
+  setTimeout(() => void lookBack().then(() => check(false)), 3000)
   setInterval(() => check(false), EVERY)
   return { check: () => check(true), install, resend }
 }
