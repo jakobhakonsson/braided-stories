@@ -71,7 +71,7 @@ step('finds the chapters in a long text, asks, splits, and can undo')
 const long = query(data, "SELECT id FROM chapters WHERE title = 'All of it'")[0].id
 await page.click(`[data-section="${long}"] .chip`); await page.click('.popover .option:has-text("Anna") .main'); await wait(300)
 await menu(`${text(long)} > p:nth-child(4)`, 'Find'); await page.waitForSelector('.modal li'); await page.click('.modal .primary'); await page.waitForSelector('.modal', { state: 'detached' }); await wait(400)
-titles = await rows(); assert.ok(titles.some((t) => /Anna \d+The inn/.test(t)), titles.join()); assert.ok(!titles.some((t) => t.includes('Chapter')))
+titles = await rows(); assert.ok(titles.some((t) => /AnnaThe inn/.test(t)), titles.join()); assert.ok(!titles.some((t) => t.includes('Chapter')))
 const where = await page.$$eval('.where', (all) => all.map((w) => w.textContent)); assert.match(where[0], /^Chapter 1 in the book · Anna’s chapter 1$/)
 assert.equal(await page.textContent(`[data-section="${ids[0]}"] .chip`), 'Anna')
 step('for a character, chapters carry the name and are counted')

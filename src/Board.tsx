@@ -39,7 +39,7 @@ export function Board({ current, onCurrent, open }: { current: string | null; on
 
 function Card({ chapter, n, mark, current, onCurrent, open }: { chapter: Chapter; n: number | null; mark: string; current: boolean; onCurrent: (id: string) => void; open: (id: string, aside: boolean) => void }) {
   const { overview, act, places } = useApp()
-  const { label, own } = places.get(chapter.id)!
+  const { label } = places.get(chapter.id)!
   const synopsis = useRef<HTMLTextAreaElement>(null)
   const [typing, setTyping] = useState(false) // a card you are typing in must not start a drag when you select text
   const [text, setText] = useState(chapter.synopsis)
@@ -52,7 +52,6 @@ function Card({ chapter, n, mark, current, onCurrent, open }: { chapter: Chapter
         {n !== null && <span className="n">{n}</span>}
         <Badge id={chapter.characterId} />
         <CharacterPicker value={chapter.characterId} onChange={(characterId) => void act(() => store.updateChapter(chapter.id, { characterId }))} />
-        {own && <span className="own">{own}</span>}
         <TitleField chapter={chapter} onEnter={() => synopsis.current?.focus()} />
         <span className="icon-button grip" title="Drag to move" aria-hidden="true"><Icon name="grip" /></span>
         <small>{words(chapter.words)}</small>

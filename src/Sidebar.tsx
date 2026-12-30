@@ -34,7 +34,7 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder }: Prop
 
   const row = (id: string, n: number | null, list: typeof book, ids: string[], move: (id: string, before: string | null) => void) => {
     const c = byId.get(id)!
-    const { label, note } = places.get(id)!
+    const { label, note, owner } = places.get(id)!
     const at = ids.indexOf(id)
     const keys = (e: KeyboardEvent) => {
       if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
@@ -48,7 +48,7 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder }: Prop
           onClick={(e) => goTo(id, e.ctrlKey)} onDoubleClick={() => open({ kind: 'chapter', id }, false)}>
           {n !== null && <span className="n">{n}</span>}
           <Badge id={c.characterId} />
-          <span className="label"><b>{label}</b>{note && <small>{note}</small>}</span>
+          <span className="label"><b>{owner ?? label}</b>{note && <small>{note}</small>}</span>
         </button>
         <RowMenu id={id} placed={n !== null} />
       </li>
