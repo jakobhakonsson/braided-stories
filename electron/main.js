@@ -4,6 +4,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { Store } = require('./store')
 const { makeBackup, swapIn } = require('./backup')
+const { readForImport, EXTENSIONS } = require('./importing')
+const { collect, toDocx, toEpub, toPrintHtml } = require('./exporting')
 
 // Tests point this somewhere else so they never touch a real novel.
 if (process.env.BRAID_DATA) app.setPath('userData', process.env.BRAID_DATA)
@@ -89,6 +91,53 @@ async function restoreBackup() {
   win.reload()
 }
 
+// -- import and export -----------------------------------------------------
+async function importFiles() {
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    title: 'Import', properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Documents', extensions: EXTENSIONS }, { name: 'All files', extensions: ['*'] }],
+  })
+  if (!canceled) command('import', await Promise.all(filePaths.map(readForImport)))
+}
+
+async function printToPdf(html, page) {
+  const file = path.join(app.getPath('temp'), `braid-${process.pid}-${Date.now()}.html`)
+  const printer = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } })
+  try {
+    fs.writeFileSync(file, html)
+    await printer.loadFile(file)
+    return await printer.webContents.printToPDF({
+      pageSize: page, generateTaggedPDF: true, generateDocumentOutline: true,
+      margins: page === 'A5' ? { top: 0.75, bottom: 0.75, left: 0.7, right: 0.7 } : { top: 1, bottom: 1, left: 1.25, right: 1.25 },
+      displayHeaderFooter: true, headerTemplate: '<span></span>',
+      footerTemplate: '<div style="width:100%;text-align:center;font:9px Georgia,serif;color:#555"><span class="pageNumber"></span></div>',
+    })
+  } finally {
+    printer.destroy()
+    fs.rmSync(file, { force: true })
+  }
+}
+
+async function exportBook(options) {
+  const { format, page } = options
+  const book = collect(store, options)
+  const who = options.what.kind === 'character' ? store.overview().characters.find((c) => c.id === options.what.id).name : null
+  const name = ([options.title || (who ? null : 'My book'), who].filter(Boolean).join(' - ') || 'Book').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim() || 'Book'
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: 'Export', defaultPath: path.join(settings.exportDir ?? app.getPath('documents'), `${name}.${format}`),
+    filters: [{ name: { docx: 'Word document', pdf: 'PDF', epub: 'E-book' }[format], extensions: [format] }],
+  })
+  if (canceled) return null
+  const data = format === 'docx' ? await toDocx(book, { page })
+    : format === 'epub' ? await toEpub(book, { language: session.defaultSession.getSpellCheckerLanguages()[0] ?? app.getLocale() })
+    : await printToPdf(toPrintHtml(book, path.join(__dirname, '..', 'dist', 'assets')), page)
+  try { fs.writeFileSync(filePath, data) } catch (error) {
+    throw new Error(['EBUSY', 'EPERM'].includes(error.code) ? 'That file is open in another program. Close it and try again.' : error.message)
+  }
+  setSetting('exportDir', path.dirname(filePath))
+  return path.basename(filePath)
+}
+
 // -- opening the novel -----------------------------------------------------
 async function openStore() {
   fs.mkdirSync(DATA, { recursive: true })
@@ -113,7 +162,7 @@ async function openStore() {
 
 // -- talking to the window -------------------------------------------------
 const ALLOWED = new Set([
-  'overview', 'content', 'createChapter', 'updateChapter', 'saveContent', 'deleteChapter', 'restoreChapter',
+  'overview', 'content', 'createChapter', 'importChapters', 'updateChapter', 'saveContent', 'deleteChapter', 'restoreChapter',
   'snapshot', 'versions', 'versionContent', 'createCharacter', 'renameCharacter', 'deleteCharacter',
   'placeChapter', 'unplaceChapter', 'createOrder', 'renameOrder', 'deleteOrder',
 ])
@@ -123,11 +172,13 @@ ipcMain.handle('store', (_event, method, args) => {
 })
 ipcMain.handle('settings', () => settings)
 ipcMain.handle('set-setting', (_event, key, value) => {
-  if (['sidebar', 'panes', 'order'].includes(key)) setSetting(key, value)
+  if (['sidebar', 'panes', 'order', 'export'].includes(key)) setSetting(key, value)
 })
 ipcMain.on('toggle-full-screen', () => win.setFullScreen(!win.isFullScreen()))
 ipcMain.on('save-failed', (_event, failed) => { saveIsFailing = failed })
 ipcMain.on('open-menu', () => Menu.getApplicationMenu().popup({ window: win }))
+
+ipcMain.handle('export', (_event, options) => exportBook(options))
 
 const command = (name, value) => win?.webContents.send('command', name, value)
 
@@ -165,6 +216,9 @@ function buildMenu() {
       label: 'File',
       submenu: [
         { label: 'New chapter', accelerator: 'CmdOrCtrl+N', click: () => command('new-chapter') },
+        { type: 'separator' },
+        { label: 'Import…', accelerator: 'CmdOrCtrl+O', click: importFiles },
+        { label: 'Export…', accelerator: 'CmdOrCtrl+E', click: () => command('export') },
         { type: 'separator' },
         {
           label: 'Back up now',

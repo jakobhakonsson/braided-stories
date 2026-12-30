@@ -20,11 +20,11 @@ function toHtml(node) {
     }, escape(node.text))
   }
   const inner = (node.content || []).map(toHtml).join('')
-  if (node.type === 'paragraph') return `<p>${inner || '&nbsp;'}</p>\n`
+  if (node.type === 'paragraph') return `<p>${inner || '&#160;'}</p>\n`
   if (node.type === 'heading') return `<h${node.attrs.level + 1}>${inner}</h${node.attrs.level + 1}>\n`
   if (node.type === 'blockquote') return `<blockquote>${inner}</blockquote>\n`
   if (node.type === 'horizontalRule') return '<p style="text-align:center">* * *</p>\n'
-  if (node.type === 'hardBreak') return '<br>'
+  if (node.type === 'hardBreak') return '<br/>'
   return inner
 }
 
@@ -105,4 +105,4 @@ function swapIn(backupFile, databaseFile) {
   fs.rmSync(path.join(path.dirname(databaseFile), 'last-backup.json'), { force: true }) // so the next backup is not skipped
 }
 
-module.exports = { makeBackup, listBackups, backupsToDelete, readableCopy, swapIn, toHtml }
+module.exports = { escape, stamp, makeBackup, listBackups, backupsToDelete, readableCopy, swapIn, toHtml }

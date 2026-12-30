@@ -86,6 +86,7 @@ class Store {
 
   /** Everything inside happens completely or not at all. */
   write(fn) {
+    if (this.db.isTransaction) return fn() // already inside a larger all-or-nothing step
     this.db.exec('BEGIN IMMEDIATE')
     try {
       const result = fn()
@@ -168,6 +169,24 @@ class Store {
       }
     })
     return id
+  }
+
+  /** Add many chapters at once. If one fails, none are added. */
+  importChapters(files, orderId = null) {
+    const ids = []
+    // The blank chapter a new novel starts with is only in the way once there is real text.
+    const present = this.all('SELECT id, title, words FROM chapters WHERE deleted_at IS NULL')
+    const blank = present.length === 1 && !present[0].title && !present[0].words ? present[0].id : null
+    this.write(() => {
+      if (blank) this.deleteChapter(blank)
+      for (const { character, chapters } of files) {
+        const name = character?.trim()
+        const known = name && this.all('SELECT id, name FROM characters').find((c) => c.name.toLowerCase() === name.toLowerCase())
+        const characterId = known ? known.id : name ? this.createCharacter(name) : null
+        for (const { title, content } of chapters) ids.push(this.createChapter({ characterId, title, content, orderId }))
+      }
+    })
+    return ids
   }
 
   updateChapter(id, fields) {

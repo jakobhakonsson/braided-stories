@@ -1,0 +1,60 @@
+import { useMemo, useState } from 'react'
+import { store } from './api'
+import { useApp } from './context'
+import { bestSplit, splitDocument, toElements, type ImportFile, type Split } from './importing'
+import { Modal, words } from './ui'
+
+const WAYS: [Split, string][] = [['headings', 'At headings'], ['chapterLines', 'At lines like “Chapter 1”'], ['pageBreaks', 'At page breaks'], ['none', 'Don’t split']]
+
+export function ImportDialog({ files, onClose }: { files: ImportFile[]; onClose: () => void }) {
+  const { overview, order, act, toast } = useApp()
+  const parsed = useMemo(() => files.map((file) => {
+    if (file.kind === 'error') return { file, error: file.error }
+    try { const box = toElements(file); return { file, box, best: bestSplit(box) } } catch (e: any) { return { file, error: e.message as string } }
+  }), [files])
+  const guess = (name: string) => {
+    const lower = name.toLowerCase()
+    return overview.characters.find((c) => lower.includes(c.name.toLowerCase()))?.name ?? name.replace(/[_-]+/g, ' ').trim()
+  }
+  const [choices, setChoices] = useState(() => parsed.map((p) => ({ character: guess(p.file.name), split: p.best ?? ('none' as Split), skip: new Set<number>() })))
+  const [placed, setPlaced] = useState(false)
+  const drafts = useMemo(() => parsed.map((p, i) => (p.box ? splitDocument(p.box, choices[i].split, p.file.name) : [])), [parsed, choices.map((c) => c.split).join()])
+  const change = (i: number, fields: Partial<(typeof choices)[number]>) => setChoices((all) => all.map((c, k) => (k === i ? { ...c, ...fields } : c)))
+  const chosen = drafts.map((list, i) => list.filter((_d, k) => !choices[i].skip.has(k)))
+  const count = chosen.flat().length
+
+  const run = () => act(async () => {
+    await store.importChapters(chosen.map((chapters, i) => ({ character: choices[i].character, chapters: chapters.map(({ title, content }) => ({ title, content })) })).filter((f) => f.chapters.length), placed ? order.id : null)
+    toast(`Imported ${count} ${count === 1 ? 'chapter' : 'chapters'}`)
+    onClose()
+  })
+
+  return (
+    <Modal title="Import" onClose={onClose} className="wide">
+      <div className="body">
+        {parsed.map((p, i) => (
+          <section key={i} className="import-file">
+            <h3>{p.file.name}</h3>
+            {p.error ? <p className="problem">{p.error}</p> : <>
+              <div className="fields">
+                <label>Character<input value={choices[i].character} list="characters" placeholder="No character" spellCheck={false} onChange={(e) => change(i, { character: e.target.value })} /></label>
+                <label>Split into chapters<select value={choices[i].split} onChange={(e) => change(i, { split: e.target.value as Split, skip: new Set() })}>{WAYS.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
+              </div>
+              {p.file.notes && <p className="hint">This file has footnotes. Their text ends up at the end of the last chapter.</p>}
+              <ul>{drafts[i].map((d, k) => (
+                <li key={k}><label><input type="checkbox" checked={!choices[i].skip.has(k)} onChange={() => { const skip = new Set(choices[i].skip); if (!skip.delete(k)) skip.add(k); change(i, { skip }) }} />
+                  <span><b>{d.title || 'Untitled'}</b><small>{d.start}</small></span><small>{words(d.words)}</small></label></li>
+              ))}</ul>
+              {!drafts[i].length && <p className="hint">No text found in this file.</p>}
+            </>}
+          </section>
+        ))}
+        <datalist id="characters">{overview.characters.map((c) => <option key={c.id} value={c.name} />)}</datalist>
+      </div>
+      <footer>
+        <label className="check"><input type="checkbox" checked={placed} onChange={(e) => setPlaced(e.target.checked)} />Also add them to the end of the book</label>
+        <button type="button" className="primary" disabled={!count} onClick={() => void run()}>Import {count} {count === 1 ? 'chapter' : 'chapters'}</button>
+      </footer>
+    </Modal>
+  )
+}

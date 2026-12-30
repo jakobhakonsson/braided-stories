@@ -1,0 +1,160 @@
+// Turning a file into chapters: first into plain web-page elements, then cut into
+// pieces, then each piece into the editor's own format.
+import { DOMParser as EditorParser } from '@tiptap/pm/model'
+import type { JSONContent } from '@tiptap/core'
+import { schema } from './editing'
+
+export type ImportFile = { name: string; notes?: boolean } & (
+  | { kind: 'html'; html: string } | { kind: 'odt'; content: string; styles: string } | { kind: 'text'; text: string } | { kind: 'error'; error: string })
+export type Split = 'headings' | 'chapterLines' | 'pageBreaks' | 'none'
+export type Draft = { title: string; content: JSONContent; words: number; start: string }
+
+const PAGE = 'page' // class of the <hr> that marks a page break
+
+export function toElements(file: ImportFile): HTMLElement {
+  const box = document.implementation.createHTMLDocument('').body
+  if (file.kind === 'html') box.innerHTML = file.html
+  if (file.kind === 'odt') readOdt(file.content, file.styles, box)
+  if (file.kind === 'text') readText(file.text, box)
+  for (const p of box.querySelectorAll('p')) {
+    // A line of asterisks, or a lone #, is how manuscripts mark a break in time.
+    if (/^\s*(?:\*\s*){3,}$|^\s*#\s*$/.test(p.textContent!)) p.replaceWith(box.ownerDocument.createElement('hr'))
+  }
+  return box
+}
+
+function readText(text: string, box: HTMLElement) {
+  const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n')
+  const blank = lines.filter((l) => !l.trim()).length
+  // Two habits exist: an empty line between all paragraphs, or only at real breaks.
+  const spaced = blank > lines.length * 0.35
+  let gap = 0
+  for (const line of lines) {
+    if (!line.trim()) { gap++; continue }
+    if (box.childNodes.length) for (let i = spaced ? 1 : 0; i < gap; i++) box.append(box.ownerDocument.createElement('p'))
+    gap = 0
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line)
+    const p = box.ownerDocument.createElement(heading ? `h${heading[1].length}` : 'p')
+    p.textContent = heading ? heading[2] : line.trim()
+    box.append(p)
+  }
+}
+
+// -- OpenOffice / LibreOffice --------------------------------------------------
+type Look = { bold?: boolean; italic?: boolean; underline?: boolean; breakBefore?: boolean; title?: boolean }
+
+function readOdt(content: string, stylesXml: string, box: HTMLElement) {
+  const xml = new DOMParser().parseFromString(content, 'application/xml')
+  if (xml.querySelector('parsererror')) throw new Error('The document could not be read.')
+  const doc = box.ownerDocument
+
+  // Bold and italic are not written in the text but in named styles, which can build on each other.
+  const raw = new Map<string, { look: Look; parent: string | null }>()
+  for (const source of [stylesXml ? new DOMParser().parseFromString(stylesXml, 'application/xml') : null, xml]) {
+    for (const style of source?.getElementsByTagName('style:style') ?? []) {
+      const look: Look = {}
+      const t = style.getElementsByTagName('style:text-properties')[0]
+      const p = style.getElementsByTagName('style:paragraph-properties')[0]
+      const weight = t?.getAttribute('fo:font-weight')
+      if (weight) look.bold = weight === 'bold' || Number(weight) >= 600
+      const slant = t?.getAttribute('fo:font-style')
+      if (slant) look.italic = slant !== 'normal'
+      const line = t?.getAttribute('style:text-underline-style')
+      if (line) look.underline = line !== 'none'
+      const breakBefore = p?.getAttribute('fo:break-before')
+      if (breakBefore) look.breakBefore = breakBefore === 'page'
+      const name = style.getAttribute('style:name')!
+      if (name === 'Title') look.title = true
+      raw.set(`${style.getAttribute('style:family')}/${name}`, { look, parent: style.getAttribute('style:parent-style-name') })
+    }
+  }
+  const lookOf = (family: string, name: string | null, depth = 0): Look => {
+    const style = name ? raw.get(`${family}/${name}`) : undefined
+    return style && depth < 20 ? { ...lookOf(family, style.parent, depth + 1), ...style.look } : {}
+  }
+
+  const inline = (node: Element, into: Node, look: Look) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === 3) {
+        let piece: Node = doc.createTextNode(child.nodeValue!)
+        for (const [on, tag] of [[look.underline, 'u'], [look.italic, 'em'], [look.bold, 'strong']] as const) {
+          if (on) { const wrap = doc.createElement(tag); wrap.append(piece); piece = wrap }
+        }
+        into.appendChild(piece)
+      } else if (child.nodeType === 1) {
+        const e = child as Element
+        if (e.nodeName === 'text:span') inline(e, into, { ...look, ...lookOf('text', e.getAttribute('text:style-name')) })
+        else if (e.nodeName === 'text:s') into.appendChild(doc.createTextNode(' '))
+        else if (e.nodeName === 'text:tab') into.appendChild(doc.createTextNode(' '))
+        else if (e.nodeName === 'text:line-break') into.appendChild(doc.createElement('br'))
+        else if (!/^(text:note|office:annotation|draw:)/.test(e.nodeName)) inline(e, into, look)
+      }
+    }
+  }
+  const blocks = (node: Element) => {
+    for (const e of node.children) {
+      if (e.nodeName === 'text:h' || e.nodeName === 'text:p') {
+        const look = lookOf('paragraph', e.getAttribute('text:style-name'))
+        const level = e.nodeName === 'text:h' ? Math.min(3, Number(e.getAttribute('text:outline-level') ?? 1)) : look.title ? 1 : 0
+        if (look.breakBefore) { const hr = doc.createElement('hr'); hr.className = PAGE; box.append(hr) }
+        const out = doc.createElement(level ? `h${level}` : 'p')
+        inline(e, out, level ? {} : look)
+        box.append(out)
+      } else if (e.nodeName !== 'text:tracked-changes' && e.nodeName !== 'text:sequence-decls') blocks(e)
+    }
+  }
+  const body = xml.getElementsByTagName('office:text')[0]
+  if (!body) throw new Error('This is not a text document.')
+  blocks(body)
+}
+
+// -- cutting it into chapters ----------------------------------------------------
+const isPage = (e: Element) => e.nodeName === 'HR' && e.className === PAGE
+const CHAPTER_LINE = /^(chapter|kapitel|part|del|prologue|epilogue|prolog|epilog)\b/i
+const isChapterLine = (e: Element) => /^(P|H\d)$/.test(e.nodeName) && e.textContent!.trim().length < 80 && CHAPTER_LINE.test(e.textContent!.trim())
+
+/** The heading size used for chapters: the largest one that appears more than once. */
+function chapterLevel(box: HTMLElement) {
+  const count = (n: number) => [...box.children].filter((e) => e.nodeName === `H${n}` && e.textContent!.trim()).length
+  return [1, 2, 3].find((n) => count(n) > 1) ?? [1, 2, 3].find((n) => count(n) === 1) ?? 0
+}
+
+export function splitDocument(box: HTMLElement, how: Split, fallbackTitle: string): Draft[] {
+  const level = chapterLevel(box)
+  const starts = (e: Element) => how === 'headings' ? e.nodeName === `H${level}` && !!e.textContent!.trim() : how === 'chapterLines' ? isChapterLine(e) : how === 'pageBreaks' ? isPage(e) : false
+  const pieces: { title: string; elements: Element[] }[] = [{ title: '', elements: [] }]
+  for (const e of box.children) {
+    if (starts(e)) pieces.push({ title: isPage(e) ? '' : e.textContent!.trim().replace(/\s+/g, ' '), elements: [] })
+    else if (!isPage(e)) pieces.at(-1)!.elements.push(e)
+  }
+  const drafts = pieces.map(({ title, elements }) => {
+    const holder = box.ownerDocument.createElement('div')
+    const empty = (e?: Element) => !!e && e.nodeName === 'P' && !e.textContent!.trim()
+    while (empty(elements[0])) elements.shift()
+    while (empty(elements.at(-1))) elements.pop()
+    // After a page break the first heading is the chapter's title.
+    if (!title && how === 'pageBreaks' && /^H\d$/.test(elements[0]?.nodeName ?? '')) title = elements.shift()!.textContent!.trim()
+    holder.append(...elements.map((e) => e.cloneNode(true)))
+    const doc = EditorParser.fromSchema(schema).parse(holder)
+    const text = doc.textBetween(0, doc.content.size, ' ').trim()
+    const content = doc.toJSON() as JSONContent
+    giveIds(content)
+    return { title, content, words: text.match(/[\p{L}\p{N}]+(?:['’\-.,][\p{L}\p{N}]+)*/gu)?.length ?? 0, start: text.slice(0, 90) }
+  }).filter((d, i) => d.words || (d.title && i > 0))
+  if (drafts.length === 1 && !drafts[0].title) drafts[0].title = fallbackTitle
+  return drafts
+}
+
+function giveIds(node: JSONContent) {
+  if (['paragraph', 'heading', 'blockquote'].includes(node.type!)) node.attrs = { ...node.attrs, id: crypto.randomUUID() }
+  node.content?.forEach(giveIds)
+}
+
+export function bestSplit(box: HTMLElement): Split {
+  const elements = [...box.children]
+  const level = chapterLevel(box)
+  if (level && elements.filter((e) => e.nodeName === `H${level}`).length > 1) return 'headings'
+  if (elements.filter(isChapterLine).length > 1) return 'chapterLines'
+  if (elements.some(isPage)) return 'pageBreaks'
+  return 'none'
+}

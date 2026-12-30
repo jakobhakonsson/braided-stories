@@ -4,7 +4,10 @@ import { bridge, store, type Overview } from './api'
 import { AppContext, type App as AppApi } from './context'
 import { saveAll, saveState, setWordsListener } from './hub'
 import { BinDialog, VersionsDialog } from './Dialogs'
+import { ExportDialog } from './ExportDialog'
 import { FindBar } from './FindBar'
+import { ImportDialog } from './ImportDialog'
+import type { ImportFile } from './importing'
 import { Pane, type PaneHandle } from './Pane'
 import { Sidebar } from './Sidebar'
 import { IconButton, number, titleOf, words } from './ui'
@@ -26,7 +29,9 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const [focusedKey, setFocusedKey] = useState(panes[0].key)
   const [sidebar, setSidebar] = useState<boolean>(settings.sidebar)
   const [fullScreen, setFullScreen] = useState(false)
-  const [dialog, setDialog] = useState<'versions' | 'bin' | null>(null)
+  const [dialog, setDialog] = useState<'versions' | 'bin' | 'export' | null>(null)
+  const [importing, setImporting] = useState<ImportFile[] | null>(null)
+  const exportSettings = useRef(settings.export)
   const [finding, setFinding] = useState(false)
   const [toastState, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
   const active = useRef<Editor | null>(null)
@@ -132,6 +137,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     find: () => setFinding(true),
     versions: () => { if (chapter) setDialog('versions') },
     bin: () => setDialog('bin'),
+    export: () => setDialog('export'),
+    import: (files: ImportFile[]) => setImporting(files),
     undo: () => active.current?.commands.undo(),
     redo: () => active.current?.commands.redo(),
     toast: (text) => toast(text),
@@ -175,6 +182,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
         </main>
         {dialog === 'versions' && chapter && <VersionsDialog chapter={chapter} onClose={() => setDialog(null)} />}
         {dialog === 'bin' && <BinDialog onClose={() => setDialog(null)} onRestored={() => {}} />}
+        {dialog === 'export' && <ExportDialog view={focused.view} saved={exportSettings.current} onClose={() => { setDialog(null); void bridge.settings().then((now) => { exportSettings.current = now.export }) }} />}
+        {importing && <ImportDialog files={importing} onClose={() => setImporting(null)} />}
         {toastState && <div className="toast" role="status">{toastState.text}{toastState.undo && <button type="button" onClick={toastState.undo}>Undo</button>}</div>}
       </div>
     </AppContext>

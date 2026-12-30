@@ -11,6 +11,7 @@ type Store = {
   overview(): Overview
   content(id: string): JSONContent
   createChapter(options: { characterId?: string | null; title?: string; content?: JSONContent; orderId?: string | null; afterId?: string | null }): string
+  importChapters(files: { character: string; chapters: { title: string; content: JSONContent }[] }[], orderId?: string | null): string[]
   updateChapter(id: string, fields: Partial<Pick<Chapter, 'title' | 'synopsis' | 'characterId'>>): void
   saveContent(id: string, doc: JSONContent): { words: number }
   deleteChapter(id: string): void
@@ -32,6 +33,8 @@ type Bridge = {
   store(method: string, ...args: unknown[]): Promise<any>
   settings(): Promise<Record<string, any>>
   setSetting(key: string, value: unknown): Promise<void>
+  /** Resolves to the file name, or null if the save dialog was cancelled. */
+  exportBook(options: object): Promise<string | null>
   openMenu(): void
   toggleFullScreen(): void
   saveFailed(failed: boolean): void
