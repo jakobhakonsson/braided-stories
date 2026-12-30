@@ -112,39 +112,52 @@ function makeBackup(store, dir, { force = false } = {}) {
   return target
 }
 
+const ENDS = ['-wal', '-shm', ''] // the novel itself last, because once that is there it counts
+const REPLACED = '.replaced-', INCOMING = '.incoming-'
+
 /**
  * Swap in a backup. The file being replaced is renamed, never deleted. The store must be closed.
  * Either the backup is in place afterwards, or the novel from before is, and this throws.
+ *
+ * While it happens there are two extra files with the same time in their names: the backup on its
+ * way in, and the novel on its way out. If Braid is stopped in between, finishSwap needs both.
  */
 function swapIn(backupFile, databaseFile, patience) {
-  const incoming = databaseFile + '.incoming'
-  for (const end of ENDS) fs.rmSync(incoming + end, { force: true })
-  fs.copyFileSync(backupFile, incoming)
-  const check = new Store(incoming) // throws if it is damaged, foreign, empty or too new
-  try { if (check.all(`SELECT 1 FROM sqlite_schema WHERE type IN ('trigger', 'view')`).length) throw new Error('This file was not made by Braid.') } finally { check.close() }
-  for (const end of ['-wal', '-shm']) fs.rmSync(incoming + end, { force: true })
-  const aside = databaseFile + REPLACED + stamp(new Date())
+  const now = stamp(new Date()), incoming = databaseFile + INCOMING + now, aside = databaseFile + REPLACED + now
   try {
+    fs.copyFileSync(backupFile, incoming)
+    const check = new Store(incoming) // throws if it is damaged, foreign, empty or too new
+    try { if (check.all(`SELECT 1 FROM sqlite_schema WHERE type IN ('trigger', 'view')`).length) throw new Error('This file was not made by Braid.') } finally { check.close() }
+    for (const end of ['-wal', '-shm']) fs.rmSync(incoming + end, { force: true })
+    // Bring everything into the one file first, so that nothing hangs on the -wal file moving along with it.
+    if (fs.existsSync(databaseFile)) try { const db = new DatabaseSync(databaseFile); try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)') } finally { db.close() } } catch { /* damaged: that can be why you restore */ }
     for (const end of ENDS) if (fs.existsSync(databaseFile + end)) moveSurely(databaseFile + end, aside + end, patience)
     moveSurely(incoming, databaseFile, patience)
   } catch (error) {
-    try { putBack(aside, databaseFile, patience) } catch { error.message += `\n\nYour novel is safe in this file:\n${aside}` }
+    try { putBack(aside, databaseFile, patience); for (const end of ENDS) tryRemove(incoming + end) } catch { error.message += `\n\nYour novel is safe in this file:\n${aside}` }
     throw error
   }
   fs.rmSync(path.join(path.dirname(databaseFile), 'last-backup.json'), { force: true }) // so the next backup is not skipped
 }
-const ENDS = ['-wal', '-shm', ''] // the novel itself last, because once that is there it counts
-const REPLACED = '.replaced-'
 function putBack(aside, databaseFile, patience) {
-  if (!fs.existsSync(aside)) return // it never left
+  if (fs.existsSync(aside) && fs.existsSync(databaseFile)) { // a copy was cut off, on the way in or on the way out
+    if (whole(databaseFile)) fs.rmSync(aside); else fs.rmSync(databaseFile)
+  }
   for (const end of ENDS) if (fs.existsSync(aside + end)) moveSurely(aside + end, databaseFile + end, patience)
 }
-/** If Braid was stopped in the middle of swapIn, the novel is still there under its other name. */
+/**
+ * If Braid was stopped in the middle of swapIn, the novel is still there under its other name.
+ * Only then is its .incoming file there too. Without that one the novel is missing for another
+ * reason, and quietly putting an old one in its place would hide that.
+ */
 function finishSwap(databaseFile) {
-  if (fs.existsSync(databaseFile)) return
-  const dir = path.dirname(databaseFile), name = path.basename(databaseFile) + REPLACED
-  const last = fs.readdirSync(dir).filter((n) => n.startsWith(name) && !/-(wal|shm)$/.test(n)).sort().at(-1)
-  if (last) putBack(path.join(dir, last), databaseFile)
+  const dir = path.dirname(databaseFile), start = path.basename(databaseFile) + INCOMING
+  for (const name of fs.readdirSync(dir).filter((n) => n.startsWith(start) && !/-(wal|shm)$/.test(n))) {
+    const incoming = path.join(dir, name), aside = databaseFile + REPLACED + name.slice(start.length)
+    const done = fs.existsSync(databaseFile) && fs.readFileSync(databaseFile).equals(fs.readFileSync(incoming))
+    if (!done) putBack(aside, databaseFile)
+    if (fs.existsSync(databaseFile)) for (const end of ENDS) tryRemove(incoming + end)
+  }
 }
 
 module.exports = { escape, stamp, makeBackup, listBackups, backupsToDelete, readableCopy, swapIn, finishSwap, toHtml }

@@ -117,7 +117,7 @@ test('backup only when something changed, and restoring brings the text back', (
 })
 
 // Every way Windows can get between: nothing may ever open as an empty book
-for (const [what, refuse] of [['the backup cannot take its place', (from) => from.endsWith('.incoming')], ['the novel cannot step aside', (_from, to) => String(to).includes('.replaced-')]]) test(`restoring when ${what}: the novel from before is still there`, (t) => {
+for (const [what, refuse] of [['the backup cannot take its place', (from) => from.includes('.incoming-')], ['the novel cannot step aside', (_from, to) => String(to).includes('.replaced-')]]) test(`restoring when ${what}: the novel from before is still there`, (t) => {
   const { dir, store, file } = setup()
   const id = store.overview().chapters[0].id
   store.saveContent(id, doc('the backed-up text')); const backup = makeBackup(store, path.join(dir, 'backups'))

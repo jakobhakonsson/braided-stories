@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { Store } = require('../electron/store')
-const { makeBackup } = require('../electron/backup')
+const { makeBackup, swapIn } = require('../electron/backup')
 const { Projects, fingerprint } = require('../electron/projects')
 
 const doc = (...lines) => ({ type: 'doc', content: lines.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) })
@@ -145,7 +145,9 @@ test('stopped in the middle of restoring a backup: the project shows, with the n
   const print = printOf(file)
   fs.copyFileSync(file, file + '.replaced-2026-01-01 10.00.00'); const older = new Store(file + '.replaced-2026-01-01 10.00.00'); older.createCharacter('Old'); older.close()
   fs.renameSync(file, file + '.replaced-2026-02-01 10.00.00')
+  fs.writeFileSync(file + '.incoming-2026-02-01 10.00.00', 'the backup on its way in')
   assert.equal(projects.list()[0].name, 'Winter'); assert.equal(printOf(file), print)
+  assert.deepEqual(fs.readdirSync(projects.dir(id)).filter((n) => n.includes('incoming')), [])
   for (const name of fs.readdirSync(projects.dir(id))) if (name.startsWith('novel.db')) fs.rmSync(path.join(projects.dir(id), name))
   assert.equal(projects.list()[0].name, 'Winter', 'also without any novel: then opening it says what is wrong')
   assert.throws(() => new Store(file), /missing/)
@@ -155,4 +157,23 @@ test('a new project does not take the folder of one that was deleted', () => {
   const projects = new Projects(folder()), left = new Set(['Winter'])
   const id = projects.create('Winter', null, (name) => left.has(name))
   assert.equal(projects.read(id).folder, 'Winter 2'); assert.equal(projects.read(id).name, 'Winter')
+})
+
+test('a novel that goes missing later is not replaced by an old one', () => {
+  const projects = new Projects(folder()), id = projects.create('Winter'), file = projects.database(id), backup = path.join(folder(), 'b.braid')
+  fs.copyFileSync(file, backup); swapIn(backup, file)
+  fs.renameSync(file, file + '.gone')
+  assert.equal(projects.list()[0].name, 'Winter'); assert.ok(!fs.existsSync(file)); assert.throws(() => new Store(file), /missing/)
+})
+test('stopped while a copy was on its way: the novel from before, with its last words', () => {
+  for (const how of ['copying the backup in', 'copying the novel out', 'only -wal moved']) {
+    const projects = new Projects(folder()), id = projects.create('Winter'), file = projects.database(id), at = '2026-02-01 10.00.00'
+    const store = new Store(file); store.createCharacter('Anna'); store.close(); const print = printOf(file)
+    fs.writeFileSync(`${file}.incoming-${at}`, 'the backup')
+    if (how === 'copying the backup in') { fs.renameSync(file, `${file}.replaced-${at}`); fs.writeFileSync(file, 'the ba') }
+    if (how === 'copying the novel out') fs.writeFileSync(`${file}.replaced-${at}`, fs.readFileSync(file).subarray(0, 5000))
+    if (how === 'only -wal moved') { fs.writeFileSync(`${file}.replaced-${at}-wal`, '') ; }
+    projects.list(); assert.equal(printOf(file), print, how)
+    assert.deepEqual(fs.readdirSync(projects.dir(id)).filter((n) => /incoming|replaced/.test(n)), [], how)
+  }
 })
