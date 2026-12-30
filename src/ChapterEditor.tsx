@@ -63,7 +63,7 @@ export function ChapterEditor({ chapter, onActive, autoFocus, tools, onStep }: {
   )
 }
 
-function TitleField({ chapter, onEnter, ref }: { chapter: Chapter; onEnter: () => void; ref: React.Ref<HTMLTextAreaElement> }) {
+export function TitleField({ chapter, onEnter, ref }: { chapter: Chapter; onEnter: () => void; ref?: React.Ref<HTMLTextAreaElement> }) {
   const { act } = useApp()
   const [value, setValue] = useState(chapter.title)
   const [editing, setEditing] = useState(false)

@@ -2,6 +2,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { Chapter } from './api'
+import { Board } from './Board'
 import { ChapterEditor } from './ChapterEditor'
 import { useApp } from './context'
 import { dragSource, useDropList } from './drag'
@@ -19,14 +20,17 @@ type Props = {
   onClose: () => void
   onCurrent: (id: string) => void
   onEditor: (editor: Editor) => void
+  /** The chapter picked on the corkboard, and how to open one from there. */
+  current: string | null
+  openChapter: (id: string, aside: boolean) => void
   ref: Ref<PaneHandle>
 }
 
-export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEditor, ref }: Props) {
+export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEditor, current, openChapter, ref }: Props) {
   const { overview, order, place, unplace, createChapter } = useApp()
   const scroller = useRef<HTMLDivElement>(null)
   const chapters = chaptersIn(view, overview, order)
-  const isDocument = view.kind !== 'chapter'
+  const isDocument = view.kind === 'book' || view.kind === 'character'
   const viewKey = JSON.stringify(view)
   const stopChasing = useRef(() => {})
 
@@ -58,6 +62,8 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
       if (performance.now() < until) requestAnimationFrame(chase)
       else stop()
     }
+    const card = box.querySelector<HTMLElement>(`[data-card="${id}"]`)
+    if (card) { card.scrollIntoView({ block: 'nearest' }); if (focus) card.querySelector<HTMLTextAreaElement>('.title')?.focus(); return stop() }
     chase()
   }
   useImperativeHandle(ref, () => ({ root: scroller.current, scrollTo }))
@@ -104,7 +110,8 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
       {split && <header className="pane-head"><b>{viewName(view, overview, order)}</b><IconButton icon="close" label="Close this side" onClick={onClose} /></header>}
       <div className="scroll" ref={scroller} onScroll={() => report.current()}>
         {view.kind === 'book' && <Gap before={chapters[0]?.id ?? null} after={null} first />}
-        {chapters.map((c, i) => (
+        {view.kind === 'board' && <Board current={current} onCurrent={onCurrent} open={openChapter} />}
+        {view.kind !== 'board' && chapters.map((c, i) => (
           <div key={c.id} data-section={c.id} className={isDocument ? 'section' : ''}>
             <Lazy words={c.words} root={scroller} eager={!isDocument}>
               <ChapterEditor chapter={c} autoFocus={!isDocument} tools={tools(c)} onStep={isDocument ? (d) => step(i, d) : undefined}
@@ -113,7 +120,7 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
             {view.kind === 'book' && <Gap before={chapters[i + 1]?.id ?? null} after={c.id} />}
           </div>
         ))}
-        {!chapters.length && (
+        {!chapters.length && view.kind !== 'board' && (
           <div className="nothing">
             <p>{view.kind === 'character' ? 'No chapters for this character yet.' : 'No chapters in this book order yet.'}</p>
             <button type="button" className="primary" onClick={() => createChapter(view.kind === 'character' ? { characterId: view.id, placed: false } : { placed: true })}>New chapter</button>

@@ -1,4 +1,5 @@
 // Small shared pieces.
+import type React from 'react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { Chapter } from './api'
 
@@ -14,6 +15,7 @@ const paths: Record<string, string> = {
   bin: 'M3.5 4.5h9M6.5 4.5v-1.5h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5',
   pencil: 'M10.5 3.5l2 2-7 7H3.5v-2z',
   check: 'M3.5 8.5l3 3 6-7',
+  open: 'M9.5 2.5h4v4M13.5 2.5l-6 6M11.5 9.5v4h-9v-9h4',
   grip: 'M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01',
   split: 'M2.5 3.5h11v9h-11zM8 3.5v9',
   board: 'M2.5 2.5h4.5v4.5h-4.5zM9 2.5h4.5v4.5h-4.5zM2.5 9h4.5v4.5h-4.5zM9 9h4.5v4.5h-4.5z',
@@ -27,7 +29,7 @@ export function Icon({ name }: { name: string }) {
   )
 }
 
-export function IconButton({ icon, label, onClick, className = '', disabled }: { icon: string; label: string; onClick: () => void; className?: string; disabled?: boolean }) {
+export function IconButton({ icon, label, onClick, className = '', disabled }: { icon: string; label: string; onClick: (e?: React.MouseEvent) => void; className?: string; disabled?: boolean }) {
   return (
     <button type="button" className={`icon-button ${className}`} title={label} aria-label={label} onClick={onClick} disabled={disabled}>
       <Icon name={icon} />

@@ -1,7 +1,7 @@
 {
   "name": "braid",
   "productName": "Braid",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A small, local writing app for novels with several point-of-view characters",
   "author": "Braid",
   "license": "UNLICENSED",
@@ -11,7 +11,7 @@
     "start": "vite build && electron .",
     "build": "tsc --noEmit && vite build",
     "test": "node --test test/store.test.js",
-    "test:app": "vite build && node test/app.e2e.mjs && node test/arrange.e2e.mjs && node test/large.e2e.mjs && node test/inout.e2e.mjs",
+    "test:app": "vite build && node test/app.e2e.mjs && node test/arrange.e2e.mjs && node test/large.e2e.mjs && node test/inout.e2e.mjs && node test/board.e2e.mjs",
     "dist": "npm run build && electron-builder --win --x64 --publish never"
   },
   "devDependencies": {
@@ -62,8 +62,10 @@
       "oneClick": true,
       "perMachine": false,
       "artifactName": "Braid-Setup-${version}.${ext}",
-      "deleteAppDataOnUninstall": false
-    }
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": false
+    },
+    "publish": null
   },
   "dependencies": {
     "docx": "^9.22.0",

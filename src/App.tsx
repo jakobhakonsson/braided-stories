@@ -66,7 +66,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   }
   const goTo = (id: string, aside: boolean) => {
     if (aside) return open({ kind: 'chapter', id }, true)
-    if (focused.view.kind !== 'chapter' && chaptersIn(focused.view, overview, order).some((c) => c.id === id)) {
+    if (focused.view.kind !== 'chapter' && (focused.view.kind === 'board' || chaptersIn(focused.view, overview, order).some((c) => c.id === id))) {
       change(focused.key, { current: id })
       handles.current.get(focused.key)?.scrollTo(id)
     } else show(focused.key, { kind: 'chapter', id })
@@ -134,7 +134,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     'toggle-sidebar': toggleSidebar,
     'full-screen': setFullScreen,
     split,
-    find: () => setFinding(true),
+    find: () => { if (focused.view.kind !== 'board') setFinding(true) },
+    board: () => show(focused.key, { kind: 'board' }),
     versions: () => { if (chapter) setDialog('versions') },
     bin: () => setDialog('bin'),
     export: () => setDialog('export'),
@@ -168,14 +169,15 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
               <Pane key={p.key} ref={(h) => { if (h) handles.current.set(p.key, h); else handles.current.delete(p.key) }}
                 view={p.view} split={panes.length > 1} focused={p.key === focused.key}
                 onFocus={() => setFocusedKey(p.key)} onClose={() => closePane(p.key)}
-                onCurrent={(id) => { if (p.current !== id) change(p.key, { current: id }) }} onEditor={(editor) => { active.current = editor }} />
+                onCurrent={(id) => { if (p.current !== id) change(p.key, { current: id }) }} onEditor={(editor) => { active.current = editor }}
+                current={p.current} openChapter={(id, aside) => open({ kind: 'chapter', id }, aside)} />
             ))}
           </div>
           <footer className="status">
             {saving === 'failed'
               ? <strong role="alert">Not saved. Braid keeps trying; don’t close it yet.</strong>
               : <>{chapter && <span>{words(chapter.words)}</span>}
-                  {focused.view.kind !== 'chapter' && <span>{number(sum(inView))} in this {focused.view.kind === 'book' ? 'book' : 'document'}</span>}
+                  {focused.view.kind !== 'chapter' && <span>{number(sum(inView))} in this {focused.view.kind !== 'character' ? 'book' : 'document'}</span>}
                   <span>{number(sum(overview.chapters))} in total</span><span className="saved">{saving === 'saved' ? 'Saved' : 'Saving…'}</span></>}
             <IconButton icon="full" label={fullScreen ? 'Leave full screen (Esc)' : 'Full screen (F11)'} onClick={() => bridge.toggleFullScreen()} />
           </footer>

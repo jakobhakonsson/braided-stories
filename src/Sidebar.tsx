@@ -52,6 +52,7 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newCha
     <nav className="sidebar" aria-label="Chapters" inert={hidden}>
       <div className="heading">
         <button type="button" className="main" aria-current={view.kind === 'book'} onClick={(e) => open({ kind: 'book' }, e.ctrlKey)}>Book</button>
+        <button type="button" className="main" aria-current={view.kind === 'board'} onClick={(e) => open({ kind: 'board' }, e.ctrlKey)}>Corkboard</button>
         <OrderMenu choose={chooseOrder} />
       </div>
       <div className="lists">

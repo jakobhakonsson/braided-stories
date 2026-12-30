@@ -1,0 +1,59 @@
+# Braid
+
+A small Windows app for writing a novel with several point-of-view characters.
+"Braid" is a working name.
+
+## Run it from source
+
+Needs [Node.js](https://nodejs.org) 22.13 or newer.
+
+    npm install
+    npm start          # build and open the app
+    npm test           # test the storage and backups
+    npm run test:app   # drive the real app; the import/export part needs pandoc, LibreOffice and poppler
+    npm run dist       # make the Windows installer, in release/
+
+## How it fits together
+
+An Electron app is two programs. The **main process** may touch your files. The
+**window** is a web page, which may not. They talk through a short, fixed list of requests.
+
+| Where | What it does |
+|---|---|
+| `electron/store.js` | The database. A chapter's text is stored once; a book order is only a list of chapter ids. |
+| `electron/backup.js` | Backups, the readable copy, restoring |
+| `electron/main.js` | Window, menu, closing safely |
+| `electron/preload.js` | The list of requests the window may make |
+| `electron/importing.js`, `exporting.js` | Reading and writing Word, OpenOffice, PDF, EPUB |
+| `src/hub.ts` | Autosave, and mirroring a chapter that is open twice |
+| `src/views.ts` | Book, character and chapter views, as questions about the same chapters |
+| `src/Pane.tsx` | Shows a view as one long document |
+| `src/styles.css` | All colours, sizes and spacing. The variables are at the top. |
+
+Start with `src/views.ts`: it is short, and it is the idea the whole app rests on.
+
+## Where your writing is
+
+- The novel: `%APPDATA%\Braid\novel.db`
+- Backups: `Documents\Braid backups` (changeable in the ⋯ menu)
+- `Readable copy.html` in the backup folder opens in Word or a browser, without Braid
+
+The only network traffic is the spelling dictionary, which Electron downloads from Google
+the first time a language is used. Your text is not sent anywhere. If your Documents folder
+is synced by OneDrive, the backups are too.
+
+## Shortcuts
+
+| | |
+|---|---|
+| New chapter | Ctrl+N |
+| Find in what is on screen | Ctrl+F |
+| Older versions of this chapter | Ctrl+H |
+| Import / Export | Ctrl+O / Ctrl+E |
+| Sidebar | Ctrl+\ |
+| Side by side | Ctrl+Shift+\ |
+| Corkboard | Ctrl+Shift+B |
+| Full screen | F11 |
+| Open in the other half | Ctrl+click in the sidebar |
+| Open a chapter on its own | Double-click in the sidebar |
+| Move a chapter | Drag, or Alt+Up / Alt+Down in the sidebar |

@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 export const newFolder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'braid-e2e-'))
 export async function start(data) {
-  const app = await _electron.launch({ args: ['--no-sandbox', '.'], env: { ...process.env, BRAID_DATA: data }, colorScheme: null })
+  const app = await _electron.launch({ ...(process.env.BRAID_APP ? { executablePath: process.env.BRAID_APP, args: ['--no-sandbox'] } : { args: ['--no-sandbox', '.'] }), env: { ...process.env, BRAID_DATA: data }, colorScheme: null })
   const page = await app.firstWindow()
   page.setDefaultTimeout(6000)
   const problems = []
