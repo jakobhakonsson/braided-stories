@@ -74,9 +74,9 @@ jobs:
         with:
           name: screenshots
           path: shots
-      # Only when every step above passed, once per version, and once the repository is public.
+      # Only when every step above passed, and once per version.
       - name: Publish the release
-        if: ${{ success() && github.ref == 'refs/heads/main' && !github.event.repository.private }}
+        if: ${{ success() && github.ref == 'refs/heads/main' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
