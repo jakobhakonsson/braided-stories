@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
-import path from 'node:path'
+import path from 'node:path'; import { DatabaseSync } from 'node:sqlite'
 import { createRequire } from 'node:module'
 import { AlignmentType, Document, HeadingLevel, Packer, PageBreak, Paragraph, TextRun } from 'docx'
 import JSZip from 'jszip'
@@ -170,14 +170,21 @@ step('the Word file of every character holds all of their chapters, in order')
 run = await start(data); ({ page, app } = run); await page.waitForSelector('.section .tiptap'); await wait(800)
 assert.equal(print(), closed, 'opening changes nothing')
 await page.locator('.section .tiptap >> nth=0').click(); await page.keyboard.press('Control+End'); await page.keyboard.type(' Last words before the crash.'); await wait(2600); await kill(run)
+const backups = path.join(data, 'Backups', 'My novel'), listed = () => fs.readdirSync(backups).filter((n) => n.endsWith('.braid')).sort(), atCrash = listed()
 assert.ok(all().some((c) => c.content.includes('Last words before the crash.')))
 run = await start(data); ({ page, app } = run); await page.waitForSelector('ol .row')
 assert.equal(all().length, 60 + starting.length)
-step('after a crash everything is there, up to the last words')
+// Opening makes a backup in the background. It has to come, and to hold what was written just before the crash.
+for (let i = 0; i < 200 && listed().at(-1) === atCrash.at(-1); i++) await wait(100)
+assert.notEqual(listed().at(-1), atCrash.at(-1), 'a backup is made when Braid opens after a crash')
+const newest = path.join(backups, listed().at(-1))
+const kept = new DatabaseSync(newest, { readOnly: true })
+assert.ok(kept.prepare('SELECT content FROM chapters').all().some((c) => c.content.includes('Last words before the crash.')), 'the backup holds the last words')
+kept.close()
+step('after a crash everything is there, up to the last words, and in a new backup')
 
 const before = print(), textBefore = all().flatMap((c) => blocks(c.content)) // as it is in the backup made at this start
 // Somebody deletes a third of the book, and then wants it all back
-const backups = path.join(data, 'Backups', 'My novel'), newest = path.join(backups, fs.readdirSync(backups).filter((n) => n.endsWith('.braid')).sort().at(-1))
 await menu('Outline'); await page.waitForSelector('.board'); await wait(300)
 await page.click(card(wanted[2]), { modifiers: ['Control'], position: grip.sourcePosition }); await page.click(card(wanted[21]), { modifiers: ['Shift'], position: grip.sourcePosition })
 await page.click('.selection-bar button:has-text("Take out")'); for (let i = 0; i < 50 && bookOrder().length > wanted.length - 20; i++) await wait(100)
