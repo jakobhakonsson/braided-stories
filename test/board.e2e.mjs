@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { command, newFolder, query, quit, start, wait } from './harness.mjs'
+import { COLOURS } from '../electron/store.js'
 import { novel } from './fixture.mjs'
 const shots = process.env.SHOTS
 const shot = async (page, name) => { if (shots) { await wait(300); await page.screenshot({ path: path.join(shots, name + '.png') }) } }
@@ -34,6 +35,22 @@ for (const w of [1500, 1200, 940]) {
 await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 820)); await wait(150)
 assert.ok(empty.height <= 80, 'an empty card is small: ' + empty.height)
 step('cards in book order, with saved summaries')
+
+// Names are in the character's colour, and every colour can be read as text on a card (4.5:1), light and dark
+for (const mode of ['light', 'dark']) {
+  await run.app.evaluate(({ nativeTheme }, m) => { nativeTheme.themeSource = m }, mode); await wait(200)
+  const worst = await page.evaluate((colours) => {
+    const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
+    const light = (css) => { pen.fillStyle = css; pen.fillRect(0, 0, 1, 1); const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map((c) => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+    const card = document.querySelector('.card'), chip = card.querySelector('.chip'), was = chip.style.getPropertyValue('--accent'), back = light(getComputedStyle(card).backgroundColor)
+    const all = colours.map((c) => { chip.style.setProperty('--accent', c); const l = light(getComputedStyle(chip).color); return [Math.round((Math.max(l, back) + 0.05) / (Math.min(l, back) + 0.05) * 10) / 10, c] })
+    chip.style.setProperty('--accent', was)
+    return all.sort((a, b) => a[0] - b[0])
+  }, COLOURS)
+  assert.ok(worst[0][0] >= 4.5, mode + ' ' + worst.join(' ')); console.log('  ', mode, worst[0].join(' '))
+}
+await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark' }); await shot(page, '4-board-dark'); await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'light' })
+step('names in the character’s colour are readable')
 
 const grab = { sourcePosition: { x: 8, y: 34 } }
 assert.ok((await box(6)).x > first.x + first.width, 'what is not in the book is in a column on the right')

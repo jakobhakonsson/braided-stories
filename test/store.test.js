@@ -227,3 +227,18 @@ test('split and join: comments, lines and every book follow, and both can be und
   assert.ok(copy)
   store.close()
 })
+
+test('no red or green, different while there are free colours, and older novels get the new ones', () => {
+  const store = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'braid-')), 'novel.db'))
+  const colours = () => store.overview().characters.map((c) => c.colour)
+  const ids = Array.from({ length: 8 }, (_x, i) => store.createCharacter('C' + i)), all = colours()
+  assert.equal(new Set(all).size, 8)
+  store.deleteCharacter(ids[2]); store.createCharacter('New'); assert.deepEqual(colours().sort(), [...all].sort())
+  store.createCharacter('Ninth'); assert.equal(new Set(colours()).size, 8)
+  for (const id of store.overview().characters.map((c) => c.id).slice(5)) store.deleteCharacter(id)
+  const old = ['#3b6fd4', '#c2513f', '#2f8a63', '#8a56c2', '#b7791f']
+  store.overview().characters.forEach((c, i) => store.run('UPDATE characters SET colour = ? WHERE id = ?', old[i], c.id))
+  store.renewColours()
+  assert.deepEqual(colours(), ['#3b6fd4', '#2a9dbd', '#a63a86', '#6540b0', '#b5820c'])
+  const now = colours(); store.renewColours(); assert.deepEqual(colours(), now)
+})

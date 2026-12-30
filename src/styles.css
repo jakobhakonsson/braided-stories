@@ -221,7 +221,6 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 .cards { display: grid; gap: 8px; }
 .card { position: relative; padding: 8px 10px 10px 14px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); border-left: 3px solid var(--accent); cursor: grab; }
 .card[aria-current='true'] { box-shadow: 0 0 0 1px var(--soft); }
-.card .chip { color: var(--ink); }
 .card .row-menu { opacity: 0; }
 .card .row-menu .icon-button { background: none; }
 .card:hover .row-menu, .card .row-menu[data-open='true'], .card .row-menu:focus-within { opacity: 1; }
@@ -350,7 +349,7 @@ button.person:hover { background: var(--hover); }
 
 /* -- picker, find, dialogs, toast -- */
 .picker { position: relative; display: inline-block; }
-.chip { color: light-dark(var(--accent), color-mix(in oklab, var(--accent) 65%, white)); font-weight: 600; font-size: 14px; border-radius: 5px; padding: 3px 7px; margin-left: -7px; }
+.chip { color: light-dark(color-mix(in oklab, var(--accent) 80%, black), color-mix(in oklab, var(--accent) 60%, white)); font-weight: 600; font-size: 14px; border-radius: 5px; padding: 3px 7px; margin-left: -7px; }
 .chip:hover { background: var(--hover); }
 /* no character */
 .chip.empty { color: var(--soft); font-weight: 400; }

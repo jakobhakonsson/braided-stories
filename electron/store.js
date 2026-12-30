@@ -17,7 +17,11 @@ const DAY = 24 * HOUR
 const SNAPSHOT_EVERY = 5 * MINUTE // while writing, keep an older version this often
 const BIG_DELETION = 100 // characters removed in one save: always keep the text before it
 
-const COLOURS = ['#3b6fd4', '#c2513f', '#2f8a63', '#8a56c2', '#b7791f', '#1f8a9c', '#c24a86', '#6b7a2a', '#5b6678', '#a0522d']
+// One for each character. No red or green: those read as "wrong" and "right". They also differ
+// in how light they are, so most can be told apart by someone who does not see all colours.
+const COLOURS = ['#3b6fd4', '#b5820c', '#6540b0', '#2a9dbd', '#a63a86', '#75551f', '#917ee6', '#667285']
+// Up to 0.14.0 there were others. These have a clear successor; the reds and greens get a free one.
+const SUCCESSOR = { '#8a56c2': '#6540b0', '#b7791f': '#b5820c', '#1f8a9c': '#2a9dbd', '#c24a86': '#a63a86', '#5b6678': '#667285' }
 
 const MIGRATIONS = [
   `
@@ -410,9 +414,25 @@ class Store {
     const id = randomUUID()
     this.write(() => {
       const rank = this.one('SELECT coalesce(max(rank), -1) + 1 AS r FROM characters').r
-      this.run('INSERT INTO characters (id, name, colour, rank) VALUES (?, ?, ?, ?)', id, name, COLOURS[rank % COLOURS.length], rank)
+      this.run('INSERT INTO characters (id, name, colour, rank) VALUES (?, ?, ?, ?)', id, name, this.freeColour(), rank)
     })
     return id
+  }
+  /** The first colour nobody has, or when all are taken, the one the fewest have. */
+  freeColour() {
+    const used = this.all('SELECT colour FROM characters').map((c) => c.colour)
+    const times = (colour) => used.filter((u) => u === colour).length
+    return COLOURS.reduce((best, colour) => (times(colour) < times(best) ? colour : best))
+  }
+  /** Characters from an older Braid get colours from today's list. Called when a project opens. */
+  renewColours() {
+    const old = this.all('SELECT id, colour FROM characters ORDER BY rank').filter((c) => !COLOURS.includes(c.colour))
+    if (!old.length) return
+    this.write(() => {
+      const give = (id, colour) => this.run('UPDATE characters SET colour = ? WHERE id = ?', colour, id)
+      for (const c of old) if (SUCCESSOR[c.colour]) give(c.id, SUCCESSOR[c.colour])
+      for (const c of old) if (!SUCCESSOR[c.colour]) give(c.id, this.freeColour())
+    })
   }
   renameCharacter(id, name) { this.updateCharacter(id, { name }) }
   updateCharacter(id, { name, description, picture }) {
@@ -475,4 +495,4 @@ class Store {
   }
 }
 
-module.exports = { Store, plainText, countWords, emptyDoc }
+module.exports = { COLOURS, Store, plainText, countWords, emptyDoc }

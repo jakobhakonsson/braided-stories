@@ -253,6 +253,7 @@ async function openProject(id) {
       try { swapIn(chosen, file) } catch (e) { dialog.showErrorBox('That backup could not be used', e.message) }
     }
   }
+  try { store.renewColours() } catch (error) { console.error('The colours stay as they were:', error.message) }
   projects.write(id, { openedAt: Date.now() })
   backup()
   setTimeout(() => copyToWord(), 4000)

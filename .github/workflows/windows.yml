@@ -49,6 +49,18 @@ jobs:
           "BRAID_APP=$($exe.FullName)" >> $env:GITHUB_ENV
           New-Item -ItemType Directory -Force shots | Out-Null
           $exe.FullName
+      # The one above ran as administrator, like everything here. A normal start and the
+      # Update button do not, so installing over it must also work without those rights.
+      - name: Install it again without administrator rights
+        shell: pwsh
+        run: |
+          $folder = Split-Path $env:BRAID_APP
+          Set-Content "$folder/marker.txt" 'from the installation before'
+          $setup = (Get-ChildItem release/Braid-Setup-*.exe).FullName
+          runas /trustlevel:0x20000 "$setup /S"
+          for ($i = 0; $i -lt 90 -and ((Test-Path "$folder/marker.txt") -or -not (Test-Path $env:BRAID_APP) -or (Get-Process 'Braid-Setup*' -ErrorAction SilentlyContinue)); $i++) { Start-Sleep 1 }
+          if ((Test-Path "$folder/marker.txt") -or -not (Test-Path $env:BRAID_APP)) { throw 'An installation made as administrator could not be replaced without those rights' }
+          "Replaced after $i s"
       - name: The novel from 0.10.0 is still there
         run: node test/upgrade.mjs after
       - name: Open it from the Start menu
