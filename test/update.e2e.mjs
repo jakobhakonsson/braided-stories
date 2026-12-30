@@ -48,6 +48,8 @@ damaged = false
 // The installer does not start: the window must come back by itself
 await app.evaluate(() => { const { autoUpdater } = process.mainModule.require('electron-updater'); globalThis.real = autoUpdater.quitAndInstall; autoUpdater.quitAndInstall = () => {}; globalThis.said = [] })
 await page.click('.update')
+const during = 'Typed while downloading ' + Date.now()
+await page.click('.tiptap'); await page.keyboard.press('Control+End'); await page.keyboard.type(during)
 for (let i = 0; i < 150 && !(await app.evaluate(() => globalThis.said.length)); i++) await wait(500)
 assert.match((await app.evaluate(() => globalThis.said))[0], /was not updated.*did not start/s)
 assert.deepEqual(await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; return [w.isVisible(), w.isEnabled()] }), [true, true])
@@ -57,8 +59,9 @@ console.log('✓ when the installer does not start, Braid comes back and says so
 
 const pid = await app.evaluate(() => process.pid)
 const words = 'Typed just before the update ' + Date.now()
-await page.click('.update')
+// The download is still there from the last time, so it closes almost at once: too soon for the usual save
 await page.click('.tiptap'); await page.keyboard.press('Control+End'); await page.keyboard.type(words)
+await page.click('.update')
 await new Promise((r) => { const t = setInterval(() => { try { process.kill(pid, 0) } catch { clearInterval(t); r() } }, 200) })
 console.log('✓ closed itself')
 let now = ''
@@ -66,7 +69,7 @@ for (let i = 0; i < 120 && !now; i++) { await wait(500); now = running() }
 assert.ok(now && now !== String(pid), 'reopened')
 const db = new DatabaseSync(path.join(projectDir(path.join(process.env.APPDATA, 'Braid')), 'novel.db'))
 const text = db.prepare('SELECT content FROM chapters').all().map((r) => r.content).join(); db.close()
-assert.ok(text.includes(words), 'the last words are saved')
+assert.ok(text.includes(during) && text.includes(words), 'the last words are saved')
 console.log('✓ installed, open again, and the last words are there')
 server.close(); server.closeAllConnections()
 execFileSync('powershell', ['-NoProfile', '-Command', 'Get-Process Braid | ForEach-Object { [void]$_.CloseMainWindow() }'])
