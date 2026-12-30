@@ -3,6 +3,7 @@
 // words, so after each step the text can be compared with what went in, word by word.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { AlignmentType, Document, HeadingLevel, Packer, PageBreak, Paragraph, TextRun } from 'docx'
@@ -72,7 +73,7 @@ for (let c = CHAPTERS - 1; c > 0; c--) { // from the end, so the first piece sta
   await page.mouse.move(700, 400); await page.mouse.wheel(0, -50); await wait(60) // as a hand would, which also ends the holding of the last place
   await target.evaluate((p) => { p.scrollIntoView({ block: 'center' }) }); await wait(250)
   const box = await target.boundingBox(); await page.mouse.move(box.x + 200, box.y + 4); await wait(120); await page.mouse.click(box.x + 200, box.y + 4)
-  await page.waitForFunction((n) => document.querySelectorAll('.section').length === n, CHAPTERS - c + 1).catch(async (e) => { await page.screenshot({ path: '/tmp/fail.png' }); console.log(c, await page.locator('.section').count(), JSON.stringify(box)); throw e }); await wait(700)
+  await page.waitForFunction((n) => document.querySelectorAll('.section').length === n, CHAPTERS - c + 1).catch(async (e) => { await page.screenshot({ path: path.join(process.env.SHOTS ?? os.tmpdir(), 'rehearsal-failed.png') }); console.log(c, await page.locator('.section').count(), JSON.stringify(box)); throw e }); await wait(700)
 }
 await page.keyboard.press('Escape')
 all().filter((c) => c.name === 'Dagny').forEach((c, i) => same(blocks(c.content), book.Dagny[i], `Dagny, chapter ${i + 1}`))
@@ -85,7 +86,7 @@ const bookOrder = () => query(data, 'SELECT chapter_id AS id FROM order_items JO
 const starting = bookOrder()
 await page.click('.column:last-child', { position: { x: 100, y: 500 } }); await page.keyboard.press('Control+a')
 await page.click('.selection-bar button:has-text("Add to the end")')
-await page.waitForFunction((n) => document.querySelectorAll('.column:first-child .card').length === n, 60 + starting.length).catch(async (e) => { await page.screenshot({ path: '/tmp/fail.png' }); console.log(starting.length, await page.locator('.column:first-child .card').count(), bookOrder().length); throw e }); await wait(300)
+await page.waitForFunction((n) => document.querySelectorAll('.column:first-child .card').length === n, 60 + starting.length).catch(async (e) => { await page.screenshot({ path: path.join(process.env.SHOTS ?? os.tmpdir(), 'rehearsal-failed.png') }); console.log(starting.length, await page.locator('.column:first-child .card').count(), bookOrder().length); throw e }); await wait(300)
 await page.keyboard.press('Escape')
 const card = (id) => `.card[data-card="${id}"]`, grip = { sourcePosition: { x: 8, y: 34 } }
 let wanted = bookOrder()
@@ -98,10 +99,12 @@ for (let n = 0; n < 14; n++) {
   if (many > 1) { await page.keyboard.press('Escape'); for (const id of moving) await page.click(card(id), { modifiers: ['Control'], position: grip.sourcePosition }) }
   await page.$eval(card(near.indexOf(target) < at ? target : moving[0]), (c) => { const list = c.closest('.cards'); list.scrollTop += c.getBoundingClientRect().top - list.getBoundingClientRect().top - 20 }); await wait(80) // both in sight, so nothing scrolls under the pointer
   const from = await page.locator(card(moving[0])).boundingBox(), to = await page.locator(card(target)).boundingBox()
-  await page.mouse.move(from.x + 8, from.y + 34); await page.mouse.down(); await page.mouse.move(from.x + 12, from.y + 40, { steps: 3 }); await page.mouse.move(to.x + 200, to.y + 5, { steps: 6 }); await wait(60); await page.mouse.up(); await wait(250)
+  await page.mouse.move(from.x + 8, from.y + 34); await page.mouse.down(); await page.mouse.move(from.x + 12, from.y + 40, { steps: 3 }); await page.waitForSelector('body.dragging'); await page.mouse.move(to.x + 200, to.y + 5, { steps: 6 }); await page.waitForSelector('.drop-here'); await wait(60); await page.mouse.up()
+  for (let i = 0; i < 50 && String(bookOrder()) === String(wanted); i++) await wait(100) // a slow computer may need a moment
+  await wait(250)
   const next = [...near]; next.splice(near.indexOf(target), 0, ...moving)
-  if (n % 5 === 4) { await page.click('.toast button'); await wait(300) } else wanted = next
-  if (String(bookOrder()) !== String(wanted)) { const now = bookOrder(); console.log({ n, at, many, target: near.indexOf(target) }, 'moving is now at', moving.map((id) => now.indexOf(id)), 'should be', moving.map((id) => wanted.indexOf(id))); await page.screenshot({ path: '/tmp/fail.png' }) }
+  if (n % 5 === 4) { await page.click('.toast button'); for (let i = 0; i < 50 && String(bookOrder()) !== String(wanted); i++) await wait(100) } else wanted = next
+  if (String(bookOrder()) !== String(wanted)) { const now = bookOrder(); console.log({ n, at, many, target: near.indexOf(target) }, 'moving is now at', moving.map((id) => now.indexOf(id)), 'should be', moving.map((id) => wanted.indexOf(id))); await page.screenshot({ path: path.join(process.env.SHOTS ?? os.tmpdir(), 'rehearsal-failed.png') }) }
   assert.deepEqual(bookOrder(), wanted, `move ${n + 1}`)
   await page.keyboard.press('Escape')
 }
@@ -177,7 +180,8 @@ const before = print(), textBefore = all().flatMap((c) => blocks(c.content)) // 
 const backups = path.join(data, 'Backups', 'My novel'), newest = path.join(backups, fs.readdirSync(backups).filter((n) => n.endsWith('.braid')).sort().at(-1))
 await menu('Outline'); await page.waitForSelector('.board'); await wait(300)
 await page.click(card(wanted[2]), { modifiers: ['Control'], position: grip.sourcePosition }); await page.click(card(wanted[21]), { modifiers: ['Shift'], position: grip.sourcePosition })
-await page.click('.selection-bar button:has-text("Take out")'); await wait(400); assert.equal(bookOrder().length, wanted.length - 20)
+await page.click('.selection-bar button:has-text("Take out")'); for (let i = 0; i < 50 && bookOrder().length > wanted.length - 20; i++) await wait(100)
+assert.equal(bookOrder().length, wanted.length - 20)
 await page.evaluate(async (ids) => { for (const id of ids) await window.braid.store('deleteChapter', id) }, wanted.slice(2, 22))
 assert.equal(all().length, 40 + starting.length)
 await app.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); dialog.showMessageBox = async () => ({ response: 0 }) }, newest)
