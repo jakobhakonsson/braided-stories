@@ -28,6 +28,7 @@ An Electron app is two programs. The **main process** may touch your files. The
 | `src/hub.ts` | Autosave, and mirroring a chapter that is open twice |
 | `src/views.ts` | Book, character and chapter views, as questions about the same chapters |
 | `src/Pane.tsx` | Shows a view as one long document |
+| `src/Toolbar.tsx`, `src/format.ts` | Formatting, and the font, size and spacing of the whole book |
 | `src/styles.css` | All colours, sizes and spacing. The variables are at the top. |
 
 Start with `src/views.ts`: it is short, and it is the idea the whole app rests on.
@@ -54,6 +55,8 @@ is synced by OneDrive, the backups are too.
 | Side by side | Ctrl+Shift+\ |
 | Corkboard | Ctrl+Shift+B |
 | Full screen | F11 |
+| Page zoom | Ctrl+mouse wheel, Ctrl+Plus, Ctrl+Minus, Ctrl+0 |
+| Bold, italic, underline, strikethrough | Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+Shift+S |
 | Open in the other half | Ctrl+click in the sidebar |
 | Open a chapter on its own | Double-click in the sidebar |
 | Move a chapter | Drag, or Alt+Up / Alt+Down in the sidebar |

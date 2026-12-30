@@ -13,7 +13,7 @@ function collect(store, { what, heading, title, author }) {
   const placed = orders.find((o) => o.id === what.orderId).chapterIds
   const list = what.kind === 'book' ? placed : [...placed, ...chapters.map((c) => c.id).filter((id) => !placed.includes(id))].filter((id) => byId.get(id).characterId === what.id)
   return {
-    title, author,
+    title, author, format: store.format(),
     chapters: list.map((id, i) => {
       const c = byId.get(id)
       const who = characters.find((x) => x.id === c.characterId)?.name ?? ''
@@ -35,15 +35,29 @@ async function toDocx(book, { page = 'A4' } = {}) {
   const runs = (node) => (node.content || []).map((n) => {
     if (n.type === 'hardBreak') return new D.TextRun({ break: 1 })
     const on = (type) => (n.marks || []).some((m) => m.type === type) || undefined
-    return new D.TextRun({ text: n.text, bold: on('bold'), italics: on('italic'), underline: on('underline') ? {} : undefined })
+    return new D.TextRun({ text: n.text, bold: on('bold'), italics: on('italic'), underline: on('underline') ? {} : undefined, strike: on('strike') })
   })
   const levels = [D.HeadingLevel.HEADING_2, D.HeadingLevel.HEADING_2, D.HeadingLevel.HEADING_3]
+  const align = (n) => ({ center: D.AlignmentType.CENTER, right: D.AlignmentType.RIGHT, justify: D.AlignmentType.JUSTIFIED })[n.attrs?.textAlign]
+  let lists = 0 // every numbered list gets its own counter, or the second would go on from the first
+  const starts = []
+  const list = (node, level) => {
+    const numbered = node.type === 'orderedList'
+    const instance = ++lists
+    const reference = numbered ? `numbers-${instance}` : 'bullets'
+    if (numbered) starts.push({ reference, start: node.attrs?.start ?? 1 })
+    return (node.content || []).flatMap((item) => (item.content || []).flatMap((n, i) =>
+      /List$/.test(n.type) ? list(n, level + 1)
+        : n.type === 'paragraph' ? [new D.Paragraph({ style: 'ListParagraph', alignment: align(n), children: runs(n), ...(i === 0 ? { numbering: { reference, level: Math.min(level, 4) } } : { indent: { left: 720 * (level + 1) } }) })]
+          : blocks([n])))
+  }
   const blocks = (nodes, quoted = false) => nodes.flatMap((n, i) => {
-    if (n.type === 'heading') return [new D.Paragraph({ heading: levels[n.attrs.level - 1], children: runs(n) })]
+    if (n.type === 'heading') return [new D.Paragraph({ heading: levels[n.attrs.level - 1], alignment: align(n), children: runs(n) })]
     if (n.type === 'blockquote') return blocks(n.content || [], true)
-    if (n.type === 'horizontalRule') return [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.TextRun('* * *')] })]
-    const opening = i === 0 || nodes[i - 1].type !== 'paragraph'
-    return [new D.Paragraph({ style: quoted ? 'Quote' : opening ? 'FirstParagraph' : 'BodyText', children: runs(n) })]
+    if (/List$/.test(n.type)) return list(n, 0)
+    if (n.type === 'horizontalRule') return [new D.Paragraph({ style: 'FirstParagraph', alignment: D.AlignmentType.CENTER, spacing: { before: 240, after: 240 }, children: [new D.TextRun('* * *')] })]
+    const opening = i === 0 || nodes[i - 1].type !== 'paragraph' || ['center', 'right'].includes(n.attrs?.textAlign)
+    return [new D.Paragraph({ style: quoted ? 'Quote' : opening ? 'FirstParagraph' : 'BodyText', alignment: align(n), children: runs(n) })]
   })
   const children = [
     ...(book.title ? [new D.Paragraph({ heading: D.HeadingLevel.TITLE, spacing: { before: 3600 }, alignment: D.AlignmentType.CENTER, children: [new D.TextRun(book.title)] })] : []),
@@ -54,25 +68,33 @@ async function toDocx(book, { page = 'A4' } = {}) {
       ...blocks(c.content.content || []),
     ]),
   ]
-  const font = 'Times New Roman'
-  const body = { spacing: { line: 360 } }
+  const { font, size, spacing, paragraphs } = book.format
+  const spaced = paragraphs === 'space'
+  const body = { spacing: { line: Math.round(240 * spacing), after: spaced ? 160 : 0 } }
+  const pt = (scale) => Math.round(size * scale) * 2 // Word counts in half points
+  const levelsOf = (format, text) => [0, 1, 2, 3, 4].map((level) => ({ level, format, text: text(level), alignment: D.AlignmentType.LEFT, style: { paragraph: { indent: { left: 720 * (level + 1), hanging: 360 } } } }))
   const doc = new D.Document({
     title: book.title || undefined, creator: book.author || 'Braid',
     styles: {
       default: {
-        document: { run: { font, size: 24 } },
-        title: { run: { font, size: 56, color: '000000' } },
-        heading1: { run: { font, size: 36, bold: true, color: '000000' }, paragraph: { spacing: { before: 1200, after: 480 } } },
-        heading2: { run: { font, size: 28, bold: true, color: '000000' }, paragraph: { spacing: { before: 360, after: 180 } } },
-        heading3: { run: { font, size: 24, bold: true, color: '000000' }, paragraph: { spacing: { before: 240, after: 120 } } },
+        document: { run: { font, size: size * 2 } },
+        title: { run: { font, size: pt(2.2), color: '000000' } },
+        heading1: { run: { font, size: pt(1.5), bold: true, color: '000000' }, paragraph: { spacing: { before: 0, after: 360 } } },
+        heading2: { run: { font, size: pt(1.25), bold: true, color: '000000' }, paragraph: { spacing: { before: 360, after: 180 } } },
+        heading3: { run: { font, size: pt(1.08), bold: true, color: '000000' }, paragraph: { spacing: { before: 240, after: 120 } } },
       },
       paragraphStyles: [
-        { id: 'BodyText', name: 'Body Text', basedOn: 'Normal', quickFormat: true, paragraph: { ...body, indent: { firstLine: 425 } } },
+        { id: 'BodyText', name: 'Body Text', basedOn: 'Normal', quickFormat: true, paragraph: { ...body, indent: { firstLine: spaced ? 0 : 720 } } },
         { id: 'FirstParagraph', name: 'First Paragraph', basedOn: 'Normal', next: 'BodyText', quickFormat: true, paragraph: body },
         { id: 'Quote', name: 'Quote', basedOn: 'Normal', quickFormat: true, paragraph: { ...body, indent: { left: 567, right: 567 } } },
-        { id: 'Subtitle', name: 'Subtitle', basedOn: 'Normal', next: 'FirstParagraph', quickFormat: true, run: { italics: true, size: 26 }, paragraph: { spacing: { after: 480 } } },
+        { id: 'Subtitle', name: 'Subtitle', basedOn: 'Normal', next: 'FirstParagraph', quickFormat: true, run: { italics: true, size: pt(1.1) }, paragraph: { spacing: { after: 360 } } },
+        { id: 'ListParagraph', name: 'List Paragraph', basedOn: 'Normal', quickFormat: true, paragraph: body },
       ],
     },
+    numbering: { config: [
+      { reference: 'bullets', levels: levelsOf(D.LevelFormat.BULLET, () => '•') },
+      ...starts.map(({ reference, start }) => ({ reference, levels: levelsOf(D.LevelFormat.DECIMAL, (level) => `%${level + 1}.`).map((l) => (l.level ? l : { ...l, start })) })),
+    ] },
     sections: [{
       properties: { page: { size: PAGES[page], margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 } }, titlePage: true },
       footers: { default: new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.TextRun({ children: [D.PageNumber.CURRENT] })] })] }), first: new D.Footer({ children: [new D.Paragraph('')] }) },
@@ -84,25 +106,29 @@ async function toDocx(book, { page = 'A4' } = {}) {
 
 // -- shared HTML -------------------------------------------------------------
 const BOOK_CSS = `
-h1 { font-size: 1.7em; line-height: 1.25; margin: 3em 0 1.6em; }
+h1 { font-size: 1.5em; line-height: 1.25; margin: 0 0 1.2em; }
 h1 small { display: block; font-size: .6em; font-weight: normal; font-style: italic; margin-top: .5em; }
 h2, h3, h4 { font-size: 1.15em; margin: 1.6em 0 .5em; }
 p { margin: 0; text-indent: 1.5em; }
-h1 + p, h2 + p, h3 + p, h4 + p, .first, .first + p, blockquote p { text-indent: 0; }
+p[style*="center"], p[style*="right"], li p { text-indent: 0; }
+.break { text-align: center; text-indent: 0; margin: 1.2em 0; }
+h1 + p, h2 + p, h3 + p, h4 + p, .break + p, blockquote p { text-indent: 0; }
 blockquote { margin: 1em 1.5em; }
 .titlepage { text-align: center; padding-top: 30%; }
 .titlepage h1 { font-size: 2.2em; margin: 0 0 .5em; }
 .titlepage p { text-indent: 0; }`
-const body = (c) => toHtml(c.content).replace(/<p style="text-align:center">/g, '<p class="first" style="text-align:center;margin:1.2em 0">')
+const body = (c) => toHtml(c.content)
 const chapterHtml = (c) => `<h1>${escape(c.heading)}${c.sub ? `<small>${escape(c.sub)}</small>` : ''}</h1>\n${body(c)}`
 const titlePage = (book) => (book.title || book.author ? `<section class="titlepage"><h1>${escape(book.title || '')}</h1><p>${escape(book.author || '')}</p></section>` : '')
 
 // -- PDF (this page is printed by Electron) ----------------------------------
 function toPrintHtml(book, fontDir) {
+  const { font, size, spacing, paragraphs } = book.format
   const fonts = require('node:fs').readdirSync(fontDir).filter((f) => /^literata-latin(-ext)?-wght-.*\.woff2$/.test(f)).map((f) => `@font-face { font-family: Literata; font-weight: 200 900; font-style: ${f.includes('italic') ? 'italic' : 'normal'}; ${f.includes('latin-ext') ? 'unicode-range: U+100-2BA, U+1E00-1EFF;' : 'unicode-range: U+20-FF, U+131, U+152-153, U+2000-206F, U+20AC, U+2122;'} src: url("${pathToFileURL(path.join(fontDir, f))}"); }`).join('\n')
   return `<!doctype html><html><head><meta charset="utf-8"><title>${escape(book.title || 'Book')}</title><style>${fonts}
-body { font: 11pt/1.55 Literata, Georgia, serif; margin: 0; overflow-wrap: break-word; } p { orphans: 2; widows: 2; } h1, h2, h3, h4 { break-after: avoid; }
+body { font: ${size}pt/${spacing * 1.15} "${font}", ${/Calibri|Arial/.test(font) ? 'sans-serif' : /Courier/.test(font) ? 'monospace' : 'Georgia, serif'}; margin: 0; overflow-wrap: break-word; } p { orphans: 2; widows: 2; } h1, h2, h3, h4 { break-after: avoid; }
 ${BOOK_CSS}
+${paragraphs === 'space' ? 'p { text-indent: 0; margin-bottom: .67em; }' : 'p { text-indent: 1.27cm; }\nh1 + p, h2 + p, h3 + p, h4 + p, .break, .break + p, blockquote p, li p, .titlepage p, p[style*="center"], p[style*="right"] { text-indent: 0; }'}
 section + section { break-before: page; }</style></head><body>${titlePage(book)}${book.chapters.map((c) => `<section>${chapterHtml(c)}</section>`).join('')}</body></html>`
 }
 

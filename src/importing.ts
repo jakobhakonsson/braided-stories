@@ -17,6 +17,7 @@ export function toElements(file: ImportFile): HTMLElement {
   if (file.kind === 'odt') readOdt(file.content, file.styles, box)
   if (file.kind === 'text') readText(file.text, box)
   for (const p of box.querySelectorAll('p')) {
+    if (['center', 'right', 'justify'].includes(p.className)) p.style.textAlign = p.className
     // A line of asterisks, or a lone #, is how manuscripts mark a break in time.
     if (/^\s*(?:\*\s*){3,}$|^\s*#\s*$/.test(p.textContent!)) p.replaceWith(box.ownerDocument.createElement('hr'))
   }
@@ -41,7 +42,7 @@ function readText(text: string, box: HTMLElement) {
 }
 
 // -- OpenOffice / LibreOffice --------------------------------------------------
-type Look = { bold?: boolean; italic?: boolean; underline?: boolean; breakBefore?: boolean; title?: boolean }
+type Look = { bold?: boolean; italic?: boolean; underline?: boolean; breakBefore?: boolean; title?: boolean; strike?: boolean; align?: string }
 
 function readOdt(content: string, stylesXml: string, box: HTMLElement) {
   const xml = new DOMParser().parseFromString(content, 'application/xml')
@@ -50,8 +51,9 @@ function readOdt(content: string, stylesXml: string, box: HTMLElement) {
 
   // Bold and italic are not written in the text but in named styles, which can build on each other.
   const raw = new Map<string, { look: Look; parent: string | null }>()
-  for (const source of [stylesXml ? new DOMParser().parseFromString(stylesXml, 'application/xml') : null, xml]) {
-    for (const style of source?.getElementsByTagName('style:style') ?? []) {
+  const sources = [...(stylesXml ? [new DOMParser().parseFromString(stylesXml, 'application/xml')] : []), xml]
+  for (const source of sources) {
+    for (const style of source.getElementsByTagName('style:style') ?? []) {
       const look: Look = {}
       const t = style.getElementsByTagName('style:text-properties')[0]
       const p = style.getElementsByTagName('style:paragraph-properties')[0]
@@ -61,6 +63,10 @@ function readOdt(content: string, stylesXml: string, box: HTMLElement) {
       if (slant) look.italic = slant !== 'normal'
       const line = t?.getAttribute('style:text-underline-style')
       if (line) look.underline = line !== 'none'
+      const through = t?.getAttribute('style:text-line-through-style')
+      if (through) look.strike = through !== 'none'
+      const align = p?.getAttribute('fo:text-align')
+      if (align) look.align = align === 'end' ? 'right' : align
       const breakBefore = p?.getAttribute('fo:break-before')
       if (breakBefore) look.breakBefore = breakBefore === 'page'
       const name = style.getAttribute('style:name')!
@@ -77,7 +83,7 @@ function readOdt(content: string, stylesXml: string, box: HTMLElement) {
     for (const child of node.childNodes) {
       if (child.nodeType === 3) {
         let piece: Node = doc.createTextNode(child.nodeValue!)
-        for (const [on, tag] of [[look.underline, 'u'], [look.italic, 'em'], [look.bold, 'strong']] as const) {
+        for (const [on, tag] of [[look.strike, 's'], [look.underline, 'u'], [look.italic, 'em'], [look.bold, 'strong']] as const) {
           if (on) { const wrap = doc.createElement(tag); wrap.append(piece); piece = wrap }
         }
         into.appendChild(piece)
@@ -91,7 +97,11 @@ function readOdt(content: string, stylesXml: string, box: HTMLElement) {
       }
     }
   }
-  const blocks = (node: Element) => {
+  const numbered = new Set<string>()
+  for (const source of sources) for (const l of source.getElementsByTagName('text:list-style')) {
+    if ([...l.children].find((c) => c.getAttribute('text:level') === '1')?.nodeName === 'text:list-level-style-number') numbered.add(l.getAttribute('style:name')!)
+  }
+  const blocks = (node: Element, box: Element, ordered = false) => {
     for (const e of node.children) {
       if (e.nodeName === 'text:h' || e.nodeName === 'text:p') {
         const look = lookOf('paragraph', e.getAttribute('text:style-name'))
@@ -99,13 +109,24 @@ function readOdt(content: string, stylesXml: string, box: HTMLElement) {
         if (look.breakBefore) { const hr = doc.createElement('hr'); hr.className = PAGE; box.append(hr) }
         const out = doc.createElement(level ? `h${level}` : 'p')
         inline(e, out, level ? {} : look)
+        if (['center', 'right', 'justify'].includes(look.align ?? '')) out.style.textAlign = look.align!
         box.append(out)
-      } else if (e.nodeName !== 'text:tracked-changes' && e.nodeName !== 'text:sequence-decls') blocks(e)
+      } else if (e.nodeName === 'text:list') {
+        const name = e.getAttribute('text:style-name')
+        const isOrdered = name ? numbered.has(name) : ordered // inner lists follow the outer one
+        const tag = isOrdered ? 'ol' : 'ul'
+        const last = box.lastElementChild
+        const continues = e.getAttribute('text:continue-numbering') === 'true' && last?.localName === tag
+        const list = continues ? last : doc.createElement(tag)
+        for (const item of e.children) { const li = doc.createElement('li'); blocks(item, li, isOrdered); if (li.childNodes.length) list.append(li) }
+        // Some documents wrap headings in lists just to number them. Those are not lists.
+        if (list.querySelector('h1,h2,h3')) box.append(...[...list.children].flatMap((li) => [...li.children])); else if (!continues) box.append(list)
+      } else if (e.nodeName !== 'text:tracked-changes' && e.nodeName !== 'text:sequence-decls') blocks(e, box)
     }
   }
   const body = xml.getElementsByTagName('office:text')[0]
   if (!body) throw new Error('This is not a text document.')
-  blocks(body)
+  blocks(body, box)
 }
 
 // -- cutting it into chapters ----------------------------------------------------

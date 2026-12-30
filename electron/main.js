@@ -108,7 +108,7 @@ async function printToPdf(html, page) {
     await printer.loadFile(file)
     return await printer.webContents.printToPDF({
       pageSize: page, generateTaggedPDF: true, generateDocumentOutline: true,
-      margins: page === 'A5' ? { top: 0.75, bottom: 0.75, left: 0.7, right: 0.7 } : { top: 1, bottom: 1, left: 1.25, right: 1.25 },
+      margins: page === 'A5' ? { top: 0.75, bottom: 0.75, left: 0.7, right: 0.7 } : { top: 1, bottom: 1, left: 1, right: 1 },
       displayHeaderFooter: true, headerTemplate: '<span></span>',
       footerTemplate: '<div style="width:100%;text-align:center;font:9px Georgia,serif;color:#555"><span class="pageNumber"></span></div>',
     })
@@ -163,7 +163,7 @@ async function openStore() {
 // -- talking to the window -------------------------------------------------
 const ALLOWED = new Set([
   'overview', 'content', 'createChapter', 'importChapters', 'updateChapter', 'saveContent', 'deleteChapter', 'restoreChapter',
-  'snapshot', 'versions', 'versionContent', 'createCharacter', 'renameCharacter', 'deleteCharacter',
+  'snapshot', 'versions', 'versionContent', 'setFormat', 'createCharacter', 'renameCharacter', 'deleteCharacter',
   'placeChapter', 'unplaceChapter', 'createOrder', 'renameOrder', 'deleteOrder',
 ])
 ipcMain.handle('store', (_event, method, args) => {
@@ -172,7 +172,7 @@ ipcMain.handle('store', (_event, method, args) => {
 })
 ipcMain.handle('settings', () => settings)
 ipcMain.handle('set-setting', (_event, key, value) => {
-  if (['sidebar', 'panes', 'order', 'export'].includes(key)) setSetting(key, value)
+  if (['sidebar', 'panes', 'order', 'export', 'zoom', 'page'].includes(key)) setSetting(key, value)
 })
 ipcMain.on('toggle-full-screen', () => win.setFullScreen(!win.isFullScreen()))
 ipcMain.on('save-failed', (_event, failed) => { saveIsFailing = failed })
@@ -256,9 +256,10 @@ function buildMenu() {
         { label: 'Side by side', accelerator: 'CmdOrCtrl+Shift+\\', click: () => command('split') },
         { label: 'Full screen', accelerator: 'F11', click: () => win.setFullScreen(!win.isFullScreen()) },
         { type: 'separator' },
-        { role: 'zoomIn', label: 'Larger', accelerator: 'CmdOrCtrl+=' }, { role: 'zoomOut', label: 'Smaller' }, { role: 'resetZoom', label: 'Normal size' },
+{ label: 'Larger page', accelerator: 'CmdOrCtrl+=', click: () => command('zoom-in') }, { label: 'Larger page', accelerator: 'CmdOrCtrl+Plus', visible: false, click: () => command('zoom-in') },
+        { label: 'Smaller page', accelerator: 'CmdOrCtrl+-', click: () => command('zoom-out') }, { label: 'Page at 100%', accelerator: 'CmdOrCtrl+0', click: () => command('zoom-reset') },
         { type: 'separator' },
-        ...[['system', 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']].map(([value, text]) => ({
+        ...[['system', 'App colours: match Windows'], ['light', 'App colours: light'], ['dark', 'App colours: dark']].map(([value, text]) => ({
           label: text, type: 'radio', checked: settings.theme === value, click: () => setTheme(value),
         })),
       ],
@@ -295,10 +296,11 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1200, height: 820, minWidth: 560, minHeight: 420, ...settings.bounds,
     show: false, title: 'Braid',
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#18181b' : '#ffffff',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#101012' : '#e9e9ec',
     titleBarStyle: 'hidden', titleBarOverlay: titleBar(),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true },
   })
+  win.webContents.on('did-finish-load', () => win.webContents.setZoomLevel(0)) // earlier versions zoomed the whole window
   win.once('ready-to-show', () => win.show())
   win.webContents.on('context-menu', contextMenu)
   // The window shows our own page and nothing else.

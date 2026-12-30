@@ -21,7 +21,9 @@ async function readForImport(file) {
     if (ext === 'docx') {
       const { value } = await mammoth.convertToHtml({ buffer: bytes }, {
         ignoreEmptyParagraphs: false,
-        styleMap: ["br[type='page'] => hr.page", 'u => u', "p[style-name='Title'] => h1:fresh"],
+        // Word keeps alignment outside the styles mammoth looks at, so lend it a style name.
+        transformDocument: mammoth.transforms.paragraph((p) => (['center', 'right', 'both'].includes(p.alignment) && !/heading|title/i.test(p.styleName ?? '') && !p.numbering ? { ...p, styleId: null, styleName: `Braid ${p.alignment}` } : p)),
+        styleMap: ["br[type='page'] => hr.page", "p[style-name='Braid center'] => p.center:fresh", "p[style-name='Braid right'] => p.right:fresh", "p[style-name='Braid both'] => p.justify:fresh", 'u => u', "p[style-name='Title'] => h1:fresh"],
         convertImage: mammoth.images.imgElement(async () => ({ src: '' })),
       })
       const notes = /<li id="(foot|end)note-/.test(value)

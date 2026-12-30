@@ -15,15 +15,19 @@ const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', 
 function toHtml(node) {
   if (node.type === 'text') {
     return (node.marks || []).reduce((html, mark) => {
-      const tag = { bold: 'strong', italic: 'em', underline: 'u' }[mark.type]
+      const tag = { bold: 'strong', italic: 'em', underline: 'u', strike: 's' }[mark.type]
       return tag ? `<${tag}>${html}</${tag}>` : html
     }, escape(node.text))
   }
   const inner = (node.content || []).map(toHtml).join('')
-  if (node.type === 'paragraph') return `<p>${inner || '&#160;'}</p>\n`
-  if (node.type === 'heading') return `<h${node.attrs.level + 1}>${inner}</h${node.attrs.level + 1}>\n`
+  const align = ['center', 'right', 'justify'].includes(node.attrs?.textAlign) ? ` style="text-align:${node.attrs.textAlign}"` : ''
+  if (node.type === 'paragraph') return `<p${align}>${inner || '&#160;'}</p>\n`
+  if (node.type === 'heading') return `<h${node.attrs.level + 1}${align}>${inner}</h${node.attrs.level + 1}>\n`
+  if (node.type === 'bulletList') return `<ul>${inner}</ul>\n`
+  if (node.type === 'orderedList') return `<ol${node.attrs?.start > 1 ? ` start="${Math.floor(node.attrs.start)}"` : ''}>${inner}</ol>\n`
+  if (node.type === 'listItem') return `<li>${inner}</li>`
   if (node.type === 'blockquote') return `<blockquote>${inner}</blockquote>\n`
-  if (node.type === 'horizontalRule') return '<p style="text-align:center">* * *</p>\n'
+  if (node.type === 'horizontalRule') return '<p class="break">* * *</p>\n'
   if (node.type === 'hardBreak') return '<br/>'
   return inner
 }
@@ -37,7 +41,7 @@ function readableCopy(store) {
   const placed = orders[0].chapterIds
   const rest = chapters.filter((c) => !placed.includes(c.id))
   return `<!doctype html><meta charset="utf-8"><title>Braid: readable copy</title>
-<style>body{font:18px/1.6 Georgia,serif;max-width:38em;margin:3em auto;padding:0 1em}h1{margin-top:3em}</style>
+<style>body{font:18px/1.6 Georgia,serif;max-width:38em;margin:3em auto;padding:0 1em}h1{margin-top:3em}.break{text-align:center}</style>
 ${placed.map((id) => section(byId.get(id))).join('')}${rest.map(section).join('')}`
 }
 

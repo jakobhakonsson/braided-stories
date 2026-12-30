@@ -21,11 +21,9 @@ assert.match(await page.textContent('.tiptap'), /“It’s cold,” Bran said �
 step('title, Enter into the text, smart punctuation')
 
 await page.keyboard.press('Shift+Home')
-await page.waitForSelector('.format')
-await shot(page, '1-format')
-await page.click('.format button[aria-label^="Italic"]')
+await page.click('.toolbar button[aria-label^="Italic"]')
 assert.equal(await page.textContent('.tiptap em'), 'Second paragraph.')
-step('format menu on selection')
+step('toolbar formats the selection')
 
 await page.click('.chip')
 await page.fill('.popover input', 'Bran')

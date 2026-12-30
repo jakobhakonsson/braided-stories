@@ -13,7 +13,7 @@ const sh = (cmd, ...args) => execFileSync(cmd, args, { encoding: 'utf8' })
 const data = newFolder()
 const f = (name) => path.join(data, name)
 
-fs.writeFileSync(f('anna.md'), `# The road north\n\nSnow had *fallen* & the **road** was gone.\n\n“Æbler og øl,” said Åse.\n\n\\* \\* \\*\n\nLater.\n\n# Two doors\n\nShe counted the doors.\n\n# A letter\n\nOnly one line.\n`)
+fs.writeFileSync(f('anna.md'), `# The road north\n\nSnow had *fallen* & the **road** was gone.\n\n“Æbler og øl,” said Åse.\n\n\\* \\* \\*\n\nLater.\n\n# Two doors\n\nShe counted the doors.\n\n# A letter\n\nOnly one line.\n\n1. First\n2. Second\n\n- ~~Dot~~\n`)
 sh('pandoc', f('anna.md'), '-o', f('Anna.docx'))
 sh('pandoc', f('anna.md'), '-o', f('raw.odt'))
 sh('soffice', `-env:UserInstallation=file://${data}/lo`, '--headless', '--convert-to', 'docx:MS Word 2007 XML', '--outdir', data, f('raw.odt'))
@@ -58,6 +58,12 @@ for (const at of [0, 3]) {
 }
 assert.match(chapters[6].content, /café weather/)
 assert.deepEqual(JSON.parse(chapters[6].content).content.length, 2, 'blank lines between paragraphs are not paragraphs')
+for (const at of [2, 5]) {
+  const doc = JSON.parse(chapters[at].content)
+  assert.deepEqual(doc.content.map((n) => n.type), ['paragraph', 'orderedList', 'bulletList'], chapters[at].name + ' lists')
+  assert.equal(doc.content[2].content[0].content[0].content[0].marks?.[0].type, 'strike', chapters[at].name)
+}
+step('lists and strikethrough survive')
 step('bold, italic, breaks and special letters survive; paragraphs have ids')
 
 async function exportAs(format, heading) {
@@ -77,13 +83,14 @@ async function exportAs(format, heading) {
 const word = sh('pandoc', await exportAs('docx', 'both'), '-t', 'markdown', '--wrap=none')
 assert.match(word, /# Anna\s+(::: .*\n)?\s*The road north/)
 assert.match(word, /Snow had \*fallen\* & the \*\*road\*\* was gone\./)
+assert.match(word, /1\.\s+First\s+2\.\s+Second/); assert.match(word, /-\s+~~Dot~~/)
 assert.equal(word.match(/^# (Anna|Bran|Cleo)$/gm).length, 8)
 step('Word export, read back by pandoc')
 
 const pdf = sh('pdftotext', '-layout', await exportAs('pdf', 'number'), '-')
 assert.match(pdf, /Snow & Salt/); assert.match(pdf, /Chapter 8/); assert.match(pdf, /“Æbler og øl,” said Åse\./)
-assert.match(sh('pdffonts', f('out.pdf')), /Literata/)
-step('PDF export, read back by pdftotext, with the book font')
+assert.match(sh('pdffonts', f('out.pdf')), /Liberation ?Serif|Times/i)
+step('PDF export, read back by pdftotext, in the chosen font')
 
 const epub = await exportAs('epub', 'character')
 assert.match(sh('pandoc', epub, '-t', 'plain', '--wrap=none'), /“Æbler og øl,” said Åse\./)

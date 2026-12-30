@@ -20,13 +20,14 @@ type Props = {
   onClose: () => void
   onCurrent: (id: string) => void
   onEditor: (editor: Editor) => void
+  onEditorGone: (editor: Editor) => void
   /** The chapter picked on the corkboard, and how to open one from there. */
   current: string | null
   openChapter: (id: string, aside: boolean) => void
   ref: Ref<PaneHandle>
 }
 
-export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEditor, current, openChapter, ref }: Props) {
+export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEditor, onEditorGone, current, openChapter, ref }: Props) {
   const { overview, order, place, unplace, createChapter } = useApp()
   const scroller = useRef<HTMLDivElement>(null)
   const chapters = chaptersIn(view, overview, order)
@@ -115,6 +116,7 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
           <div key={c.id} data-section={c.id} className={isDocument ? 'section' : ''}>
             <Lazy words={c.words} root={scroller} eager={!isDocument}>
               <ChapterEditor chapter={c} autoFocus={!isDocument} tools={tools(c)} onStep={isDocument ? (d) => step(i, d) : undefined}
+                onGone={onEditorGone}
                 onActive={(id, editor) => { onEditor(editor); onCurrent(id) }} />
             </Lazy>
             {view.kind === 'book' && <Gap before={chapters[i + 1]?.id ?? null} after={c.id} />}
@@ -141,7 +143,7 @@ function Lazy({ words, root, eager, children }: { words: number; root: React.Ref
     watch.observe(box.current!)
     return () => watch.disconnect()
   }, [near])
-  return near ? children : <div ref={box} style={{ height: 180 + roughHeight(words) }} />
+  return near ? children : <div ref={box} className="chapter"><div style={{ height: roughHeight(words) }} /></div>
 }
 
 /** The space between two chapters in the book: drop one here, or press + to put one in. */

@@ -52,6 +52,8 @@ const MIGRATIONS = [
   `,
 ]
 
+const DEFAULT_FORMAT = { font: 'Times New Roman', size: 12, spacing: 1.15, paragraphs: 'indent' }
+
 const emptyDoc = () => ({ type: 'doc', content: [{ type: 'paragraph', attrs: { id: randomUUID() } }] })
 
 /** Plain text of a document, one line per paragraph. */
@@ -59,7 +61,7 @@ function plainText(node) {
   if (node.type === 'text') return node.text
   if (node.type === 'hardBreak') return '\n'
   if (!node.content) return ''
-  const block = node.type === 'doc' || node.type === 'blockquote'
+  const block = !['text', 'hardBreak'].includes(node.content[0]?.type) // holds paragraphs, not words
   return node.content.map(plainText).join(block ? '\n' : '')
 }
 const countWords = (text) => (text.match(/[\p{L}\p{N}]+(?:['’\-.,][\p{L}\p{N}]+)*/gu) || []).length
@@ -132,6 +134,7 @@ class Store {
   overview() {
     const chapter = `SELECT id, character_id AS characterId, title, synopsis, words, updated_at AS updatedAt FROM chapters`
     return {
+      format: this.format(),
       characters: this.all('SELECT id, name, colour FROM characters ORDER BY rank'),
       chapters: this.all(`${chapter} WHERE deleted_at IS NULL ORDER BY rank`),
       bin: this.all(`${chapter} WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC`),
@@ -142,6 +145,15 @@ class Store {
            WHERE order_id = ? AND deleted_at IS NULL ORDER BY position`, order.id).map((r) => r.chapter_id),
       })),
     }
+  }
+
+  format() {
+    const row = this.one(`SELECT value FROM meta WHERE key = 'format'`)
+    return { ...DEFAULT_FORMAT, ...(row ? JSON.parse(row.value) : {}) }
+  }
+  setFormat({ font, size, spacing, paragraphs }) {
+    if (!(size >= 6 && size <= 72) || !(spacing >= 0.8 && spacing <= 3)) throw new Error('That size does not work.')
+    this.write(() => this.run(`INSERT INTO meta VALUES ('format', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, JSON.stringify({ font, size, spacing, paragraphs })))
   }
 
   content(id) {

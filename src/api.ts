@@ -4,7 +4,9 @@ import type { JSONContent } from '@tiptap/core'
 export type Character = { id: string; name: string; colour: string }
 export type Chapter = { id: string; characterId: string | null; title: string; synopsis: string; words: number; updatedAt: number }
 export type Order = { id: string; name: string; chapterIds: string[] }
-export type Overview = { characters: Character[]; chapters: Chapter[]; bin: Chapter[]; orders: Order[] }
+/** How the whole book's text looks. */
+export type Format = { font: string; size: number; spacing: number; paragraphs: 'indent' | 'space' }
+export type Overview = { format: Format; characters: Character[]; chapters: Chapter[]; bin: Chapter[]; orders: Order[] }
 export type Version = { id: string; words: number; at: number }
 
 type Store = {
@@ -19,6 +21,7 @@ type Store = {
   snapshot(id: string): void
   versions(id: string): Version[]
   versionContent(id: string): JSONContent
+  setFormat(format: Format): void
   createCharacter(name: string): string
   renameCharacter(id: string, name: string): void
   deleteCharacter(id: string): void

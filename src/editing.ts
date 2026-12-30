@@ -5,6 +5,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import StarterKit from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extensions'
+import { TextAlign } from '@tiptap/extension-text-align'
 import { UniqueID } from '@tiptap/extension-unique-id'
 import { closeDoubleQuote, closeSingleQuote, ellipsis, emDash, openDoubleQuote, openSingleQuote } from '@tiptap/extension-typography'
 import { isMirrored } from './hub'
@@ -55,11 +56,12 @@ const Find = Extension.create({
 const base = [
   StarterKit.configure({
     heading: { levels: [1, 2, 3] },
-    // Not useful in a novel. Pasted lists and code keep their words, as plain paragraphs.
-    bulletList: false, orderedList: false, listItem: false, listKeymap: false, code: false, codeBlock: false, link: false, strike: false,
+    // Not useful in a novel. Pasted code and links keep their words, as plain text.
+    code: false, codeBlock: false, link: false,
     trailingNode: false,
     dropcursor: { width: 2, color: 'var(--accent)' },
   }),
+  TextAlign.configure({ types: ['paragraph', 'heading'] }),
   // A permanent id on every paragraph, so a later comment can find its way back.
   UniqueID.configure({ types: ['paragraph', 'heading', 'blockquote'], filterTransaction: (tr) => !isMirrored(tr) }),
 ]

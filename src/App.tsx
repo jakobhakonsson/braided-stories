@@ -10,12 +10,19 @@ import { ImportDialog } from './ImportDialog'
 import type { ImportFile } from './importing'
 import { Pane, type PaneHandle } from './Pane'
 import { Sidebar } from './Sidebar'
-import { IconButton, number, titleOf, words } from './ui'
+import { clampZoom, pageStyle, stepZoom, ZOOMS } from './format'
+import { Popover } from './Popover'
+import { Toolbar } from './Toolbar'
+import { Icon, IconButton, number, titleOf, words } from './ui'
 import { chaptersIn, exists, type View } from './views'
 
 type PaneState = { key: number; view: View; current: string | null }
 let paneKeys = 0
 const pane = (view: View): PaneState => ({ key: ++paneKeys, view, current: view.kind === 'chapter' ? view.id : null })
+
+const darkQuery = matchMedia('(prefers-color-scheme: dark)')
+const isDark = () => darkQuery.matches
+const watchDark = (fn: () => void) => { darkQuery.addEventListener('change', fn); return () => darkQuery.removeEventListener('change', fn) }
 
 export function App({ initial, settings }: { initial: Overview; settings: Record<string, any> }) {
   const [overview, setOverview] = useState(initial)
@@ -35,6 +42,12 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const [finding, setFinding] = useState(false)
   const [toastState, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
   const active = useRef<Editor | null>(null)
+  const [editor, setEditor] = useState<Editor | null>(null) // the same one, for the toolbar
+  const [zoom, setZoomState] = useState<number>(clampZoom(settings.zoom ?? 1))
+  const [pageTheme, setPageTheme] = useState<'light' | 'dark' | null>(settings.page ?? null) // null: same as the rest of the app
+  const appIsDark = useSyncExternalStore(watchDark, isDark)
+  const pageIsDark = pageTheme ? pageTheme === 'dark' : appIsDark
+  const setPageDark = (dark: boolean) => { const next = dark ? 'dark' : 'light'; setPageTheme(next); void bridge.setSetting('page', next) }
   const handles = useRef(new Map<number, PaneHandle>())
   const saving = useSyncExternalStore(saveState.subscribe, saveState.get)
 
@@ -116,6 +129,9 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     const inBook = !chapter || order.chapterIds.includes(chapter.id)
     api.createChapter({ placed: inBook, afterId: chapter?.id })
   }
+  const setZoom = (z: number) => { const next = clampZoom(z); setZoomState(next); void bridge.setSetting('zoom', next) }
+  /** The page is 210 mm wide, which is 794 screen dots at 100%. */
+  const fitWidth = () => setZoom(((handles.current.get(focused.key)?.root?.clientWidth ?? 842) - 48) / 794)
   const toggleSidebar = () => { void bridge.setSetting('sidebar', !sidebar); setSidebar(!sidebar) }
 
   // -- listening -----------------------------------------------------------
@@ -133,6 +149,9 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     'new-chapter': newChapter,
     'toggle-sidebar': toggleSidebar,
     'full-screen': setFullScreen,
+    'zoom-in': () => setZoom(stepZoom(zoom, 1)),
+    'zoom-out': () => setZoom(stepZoom(zoom, -1)),
+    'zoom-reset': () => setZoom(1),
     split,
     find: () => { if (focused.view.kind !== 'board') setFinding(true) },
     board: () => show(focused.key, { kind: 'board' }),
@@ -153,7 +172,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
 
   return (
     <AppContext value={api}>
-      <div className={`app ${sidebar && !fullScreen ? 'with-sidebar' : ''} ${fullScreen ? 'full' : ''}`}
+      <div className={`app ${sidebar && !fullScreen ? 'with-sidebar' : ''} ${fullScreen ? 'full' : ''} page-${pageIsDark ? 'dark' : 'light'} paragraphs-${overview.format.paragraphs}`} style={pageStyle(overview.format, zoom)}
+        onWheel={(e) => { if (e.ctrlKey) setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)) }}
         onKeyDown={(e) => { if (e.key === 'Escape' && fullScreen && !finding) bridge.toggleFullScreen() }}>
         <div className="bar">
           <IconButton icon="sidebar" label="Sidebar (Ctrl+\)" onClick={toggleSidebar} />
@@ -162,6 +182,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
         </div>
         <Sidebar view={focused.view} current={focused.current} hidden={!sidebar || fullScreen} open={open} goTo={goTo} chooseOrder={chooseOrder} newChapter={newChapter} />
         <main>
+          <Toolbar editor={editor} dark={pageIsDark} setDark={setPageDark} />
           {finding && <FindBar key={focused.key} chapterIds={inView.map((c) => c.id)} pane={() => handles.current.get(focused.key)?.root}
             reveal={(id) => handles.current.get(focused.key)?.scrollTo(id)} onClose={() => { setFinding(false); active.current?.commands.focus() }} />}
           <div className="panes">
@@ -169,7 +190,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
               <Pane key={p.key} ref={(h) => { if (h) handles.current.set(p.key, h); else handles.current.delete(p.key) }}
                 view={p.view} split={panes.length > 1} focused={p.key === focused.key}
                 onFocus={() => setFocusedKey(p.key)} onClose={() => closePane(p.key)}
-                onCurrent={(id) => { if (p.current !== id) change(p.key, { current: id }) }} onEditor={(editor) => { active.current = editor }}
+                onCurrent={(id) => { if (p.current !== id) change(p.key, { current: id }) }} onEditor={(next) => { active.current = next; setEditor(next) }}
+                onEditorGone={(old) => { if (active.current === old) active.current = null; setEditor((now) => (now === old ? null : now)) }}
                 current={p.current} openChapter={(id, aside) => open({ kind: 'chapter', id }, aside)} />
             ))}
           </div>
@@ -179,6 +201,14 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
               : <>{chapter && <span>{words(chapter.words)}</span>}
                   {focused.view.kind !== 'chapter' && <span>{number(sum(inView))} in this {focused.view.kind !== 'character' ? 'book' : 'document'}</span>}
                   <span>{number(sum(overview.chapters))} in total</span><span className="saved">{saving === 'saved' ? 'Saved' : 'Saving…'}</span></>}
+            <span className="zoom">
+              <IconButton icon="minus" label="Smaller page (Ctrl+-)" onClick={() => setZoom(stepZoom(zoom, -1))} />
+              <Popover buttonClass="percent" label="Zoom" button={`${Math.round(zoom * 100)}%`}>{(close) => <>
+                <div className="option"><button type="button" className="main" onClick={() => { close(); fitWidth() }}><span>Fit page width</span></button></div>
+                {ZOOMS.map((z) => <div className="option" key={z}><button type="button" className="main" onClick={() => { close(); setZoom(z) }}><span>{Math.round(z * 100)}%</span>{z === zoom && <Icon name="check" />}</button></div>)}
+              </>}</Popover>
+              <IconButton icon="plus" label="Larger page (Ctrl++)" onClick={() => setZoom(stepZoom(zoom, 1))} />
+            </span>
             <IconButton icon="full" label={fullScreen ? 'Leave full screen (Esc)' : 'Full screen (F11)'} onClick={() => bridge.toggleFullScreen()} />
           </footer>
         </main>

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Editor, EditorContent, useEditorState } from '@tiptap/react'
-import { BubbleMenu } from '@tiptap/react/menus'
+import { Editor, EditorContent } from '@tiptap/react'
 import { store, type Chapter } from './api'
 import { cleanPaste, extensions } from './editing'
 import { load, register } from './hub'
@@ -8,10 +7,10 @@ import { CharacterPicker } from './CharacterPicker'
 import { useApp } from './context'
 
 /** A guess at how tall a text will be, for chapters that are not loaded yet. */
-export const roughHeight = (words: number) => words * 3.1
+export const roughHeight = (words: number) => `calc(var(--z) * ${Math.round(words * 1.5)}px)`
 
 /** One chapter: whose it is, its title, its text. Every view is built from these. */
-export function ChapterEditor({ chapter, onActive, autoFocus, tools, onStep }: { chapter: Chapter; onActive: (id: string, editor: Editor) => void; autoFocus?: boolean; tools?: ReactNode; /** The cursor leaves the text at the bottom (1) or top (-1). */ onStep?: (direction: 1 | -1) => boolean }) {
+export function ChapterEditor({ chapter, onActive, onGone, autoFocus, tools, onStep }: { chapter: Chapter; onActive: (id: string, editor: Editor) => void; onGone: (editor: Editor) => void; autoFocus?: boolean; tools?: ReactNode; /** The cursor leaves the text at the bottom (1) or top (-1). */ onStep?: (direction: 1 | -1) => boolean }) {
   const { overview, act } = useApp()
   const [editor, setEditor] = useState<Editor | null>(null)
   const [error, setError] = useState('')
@@ -19,6 +18,8 @@ export function ChapterEditor({ chapter, onActive, autoFocus, tools, onStep }: {
   const colour = overview.characters.find((c) => c.id === chapter.characterId)?.colour
   const activate = useRef(onActive)
   activate.current = onActive
+  const gone = useRef(onGone)
+  gone.current = onGone
   const leave = useRef(onStep)
   leave.current = onStep
 
@@ -45,7 +46,7 @@ export function ChapterEditor({ chapter, onActive, autoFocus, tools, onStep }: {
         onFocus: ({ editor: focused }) => activate.current(chapter.id, focused as Editor),
       })
       const unregister = register(chapter.id, made)
-      close = () => { unregister(); made.destroy() }
+      close = () => { unregister(); gone.current(made); made.destroy() }
       setEditor(made)
       if (autoFocus) activate.current(chapter.id, made)
       if (autoFocus) requestAnimationFrame(() => { if (!made.isDestroyed) (chapter.title || !made.isEmpty ? made.commands.focus() : title.current?.focus()) })
@@ -63,7 +64,7 @@ export function ChapterEditor({ chapter, onActive, autoFocus, tools, onStep }: {
       {error && <p className="problem">This chapter could not be opened, so it is locked to protect it. {error}</p>}
       {/* Hold the space until the text is here. Otherwise the next chapter slides into view, loads too, and so on through the whole book. */}
       {!editor && !error && <div style={{ height: roughHeight(chapter.words) }} />}
-      {editor && <><FormatMenu editor={editor} /><EditorContent editor={editor} className="text" /></>}
+      {editor && <EditorContent editor={editor} className="text" />}
     </article>
   )
 }
@@ -83,26 +84,5 @@ export function TitleField({ chapter, onEnter, ref }: { chapter: Chapter; onEnte
         void act(() => store.updateChapter(chapter.id, { title: next }))
       }}
       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter() } }} />
-  )
-}
-
-/** Appears when text is selected. */
-function FormatMenu({ editor }: { editor: Editor }) {
-  const on = useEditorState({
-    editor,
-    selector: ({ editor: e }) => ({ bold: e.isActive('bold'), italic: e.isActive('italic'), underline: e.isActive('underline'), heading: e.isActive('heading'), quote: e.isActive('blockquote') }),
-  })
-  const button = (label: string, title: string, active: boolean, run: () => void) => (
-    <button type="button" title={title} aria-label={title} aria-pressed={active} onMouseDown={(e) => e.preventDefault()} onClick={run}>{label}</button>
-  )
-  return (
-    <BubbleMenu editor={editor} className="format" options={{ placement: 'top' }}>
-      <span className="b">{button('B', 'Bold (Ctrl+B)', on.bold, () => editor.chain().focus().toggleBold().run())}</span>
-      <span className="i">{button('I', 'Italic (Ctrl+I)', on.italic, () => editor.chain().focus().toggleItalic().run())}</span>
-      <span className="u">{button('U', 'Underline (Ctrl+U)', on.underline, () => editor.chain().focus().toggleUnderline().run())}</span>
-      <hr />
-      {button('Heading', 'Heading', on.heading, () => editor.chain().focus().toggleHeading({ level: 2 }).run())}
-      {button('Quote', 'Quote', on.quote, () => editor.chain().focus().toggleBlockquote().run())}
-    </BubbleMenu>
   )
 }
