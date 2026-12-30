@@ -3,10 +3,11 @@ import { store } from './api'
 import { useApp } from './context'
 import { bestSplit, splitDocument, toElements, type ImportFile, type Split } from './importing'
 import { Modal, words } from './ui'
+import type { View } from './views'
 
 const WAYS: [Split, string][] = [['headings', 'At headings'], ['chapterLines', 'At lines like “Chapter 1”'], ['pageBreaks', 'At page breaks'], ['none', 'Don’t split']]
 
-export function ImportDialog({ files, onClose }: { files: ImportFile[]; onClose: () => void }) {
+export function ImportDialog({ files, onClose, show }: { files: ImportFile[]; onClose: () => void; show: (view: View) => void }) {
   const { overview, order, act, toast } = useApp()
   const parsed = useMemo(() => files.map((file) => {
     if (file.kind === 'error') return { file, error: file.error }
@@ -24,8 +25,12 @@ export function ImportDialog({ files, onClose }: { files: ImportFile[]; onClose:
   const count = chosen.flat().length
 
   const run = () => act(async () => {
-    await store.importChapters(chosen.map((chapters, i) => ({ character: choices[i].character, chapters: chapters.map(({ title, content }) => ({ title, content })) })).filter((f) => f.chapters.length), placed ? order.id : null)
+    const ids = await store.importChapters(chosen.map((chapters, i) => ({ character: choices[i].character, chapters: chapters.map(({ title, content }) => ({ title, content })) })).filter((f) => f.chapters.length), placed ? order.id : null)
     toast(`Imported ${count} ${count === 1 ? 'chapter' : 'chapters'}`)
+    // Show what just came in, instead of whatever was open before.
+    const now = await store.overview()
+    const first = now.chapters.find((c) => c.id === ids[0])
+    show(placed ? { kind: 'book' } : first?.characterId ? { kind: 'character', id: first.characterId } : { kind: 'chapter', id: ids[0] })
     onClose()
   })
 

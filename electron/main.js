@@ -251,9 +251,9 @@ function buildMenu() {
     {
       label: 'View',
       submenu: [
-        { label: 'Sidebar', accelerator: 'CmdOrCtrl+\\', click: () => command('toggle-sidebar') },
+        { label: 'Sidebar', accelerator: 'F9', click: () => command('toggle-sidebar') },
         { label: 'Corkboard', accelerator: 'CmdOrCtrl+Shift+B', click: () => command('board') },
-        { label: 'Side by side', accelerator: 'CmdOrCtrl+Shift+\\', click: () => command('split') },
+        { label: 'Side by side', accelerator: 'F8', click: () => command('split') },
         { label: 'Full screen', accelerator: 'F11', click: () => win.setFullScreen(!win.isFullScreen()) },
         { type: 'separator' },
 { label: 'Larger page', accelerator: 'CmdOrCtrl+=', click: () => command('zoom-in') }, { label: 'Larger page', accelerator: 'CmdOrCtrl+Plus', visible: false, click: () => command('zoom-in') },

@@ -31,13 +31,15 @@ export function ExportDialog({ view, saved, onClose }: { view: View; saved?: Par
   return (
     <Modal title="Export" onClose={onClose}>
       <form className="body stack" onSubmit={(e) => { e.preventDefault(); void run() }}>
-        <label>What<select value={what} onChange={(e) => setWhat(e.target.value)}>
+        <label>What to export<select value={what} onChange={(e) => setWhat(e.target.value)}>
           <option value="book">The book ({order.name})</option>
           {overview.characters.map((c) => <option key={c.id} value={c.id}>{c.name}’s chapters</option>)}
         </select></label>
-        <label>Format<select value={form.format} onChange={(e) => set({ format: e.target.value as any })}>
-          <option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="epub">E-book (.epub)</option>
-        </select></label>
+        <fieldset className="choice"><legend>Format</legend>
+          {([['docx', 'Word'], ['pdf', 'PDF'], ['epub', 'EPUB']] as const).map(([value, name]) => (
+            <label key={value}><input type="radio" name="format" value={value} checked={form.format === value} onChange={() => set({ format: value })} />{name}</label>
+          ))}
+        </fieldset>
         <label>Chapter headings<select value={form.heading} onChange={(e) => set({ heading: e.target.value as any })}>
           <option value="title">Chapter title</option><option value="number">Number, then title</option>
           <option value="character">Character name</option><option value="both">Character name, then title</option>

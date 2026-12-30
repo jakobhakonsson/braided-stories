@@ -51,8 +51,8 @@ is synced by OneDrive, the backups are too.
 | Find in what is on screen | Ctrl+F |
 | Older versions of this chapter | Ctrl+H |
 | Import / Export | Ctrl+O / Ctrl+E |
-| Sidebar | Ctrl+\ |
-| Side by side | Ctrl+Shift+\ |
+| Sidebar | F9 |
+| Side by side | F8 |
 | Corkboard | Ctrl+Shift+B |
 | Full screen | F11 |
 | Page zoom | Ctrl+mouse wheel, Ctrl+Plus, Ctrl+Minus, Ctrl+0 |

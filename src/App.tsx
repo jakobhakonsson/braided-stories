@@ -38,6 +38,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const [fullScreen, setFullScreen] = useState(false)
   const [dialog, setDialog] = useState<'versions' | 'bin' | 'export' | null>(null)
   const [importing, setImporting] = useState<ImportFile[] | null>(null)
+  const [exportView, setExportView] = useState<View>({ kind: 'book' })
   const exportSettings = useRef(settings.export)
   const [finding, setFinding] = useState(false)
   const [toastState, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
@@ -142,6 +143,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     window.addEventListener('blur', leaving)
     return () => window.removeEventListener('blur', leaving)
   }, [])
+  // A chapter or character on screen can disappear, for example into the bin. Fall back to the book.
+  useEffect(() => { setPanes((all) => (all.every((p) => exists(p.view, overview)) ? all : all.map((p) => (exists(p.view, overview) ? p : { ...p, view: { kind: 'book' }, current: null })))) }, [overview])
   const viewsKey = JSON.stringify(panes.map((p) => p.view))
   useEffect(() => { void bridge.setSetting('panes', JSON.parse(viewsKey)) }, [viewsKey])
 
@@ -157,7 +160,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     board: () => show(focused.key, { kind: 'board' }),
     versions: () => { if (chapter) setDialog('versions') },
     bin: () => setDialog('bin'),
-    export: () => setDialog('export'),
+    export: () => { setExportView(focused.view); setDialog('export') },
     import: (files: ImportFile[]) => setImporting(files),
     undo: () => active.current?.commands.undo(),
     redo: () => active.current?.commands.redo(),
@@ -175,10 +178,12 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       <div className={`app ${sidebar && !fullScreen ? 'with-sidebar' : ''} ${fullScreen ? 'full' : ''} page-${pageIsDark ? 'dark' : 'light'} paragraphs-${overview.format.paragraphs}`} style={pageStyle(overview.format, zoom)}
         onWheel={(e) => { if (e.ctrlKey) setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)) }}
         onKeyDown={(e) => { if (e.key === 'Escape' && fullScreen && !finding) bridge.toggleFullScreen() }}>
+        <div className="drag" />
         <div className="bar">
-          <IconButton icon="sidebar" label="Sidebar (Ctrl+\)" onClick={toggleSidebar} />
-          <IconButton icon="split" label="Side by side (Ctrl+Shift+\)" onClick={split} />
+          <IconButton icon="sidebar" label="Sidebar (F9)" onClick={toggleSidebar} />
+          <IconButton icon="split" label="Side by side (F8)" onClick={split} />
           <IconButton icon="menu" label="Menu" onClick={() => bridge.openMenu()} />
+          <button type="button" className="export" title="Export the book as Word, PDF or e-book (Ctrl+E)" onClick={() => { setExportView({ kind: 'book' }); setDialog('export') }}><Icon name="export" />Export</button>
         </div>
         <Sidebar view={focused.view} current={focused.current} hidden={!sidebar || fullScreen} open={open} goTo={goTo} chooseOrder={chooseOrder} newChapter={newChapter} />
         <main>
@@ -214,8 +219,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
         </main>
         {dialog === 'versions' && chapter && <VersionsDialog chapter={chapter} onClose={() => setDialog(null)} />}
         {dialog === 'bin' && <BinDialog onClose={() => setDialog(null)} onRestored={() => {}} />}
-        {dialog === 'export' && <ExportDialog view={focused.view} saved={exportSettings.current} onClose={() => { setDialog(null); void bridge.settings().then((now) => { exportSettings.current = now.export }) }} />}
-        {importing && <ImportDialog files={importing} onClose={() => setImporting(null)} />}
+        {dialog === 'export' && <ExportDialog view={exportView} saved={exportSettings.current} onClose={() => { setDialog(null); void bridge.settings().then((now) => { exportSettings.current = now.export }) }} />}
+        {importing && <ImportDialog files={importing} show={(view) => show(focused.key, view)} onClose={() => setImporting(null)} />}
         {toastState && <div className="toast" role="status">{toastState.text}{toastState.undo && <button type="button" onClick={toastState.undo}>Undo</button>}</div>}
       </div>
     </AppContext>

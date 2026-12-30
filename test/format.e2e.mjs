@@ -52,6 +52,14 @@ await page.evaluate(() => { document.querySelector('.pane .scroll').scrollTop = 
 await shot(page, '5-light')
 step('bold, italic, underline, strikethrough, undo, redo, alignment, styles, lists')
 
+const fits = () => page.$eval('.toolbar', (t) => { const last = t.lastElementChild.getBoundingClientRect(), box = t.getBoundingClientRect(); return [Math.round(box.top), Math.round(box.right - last.right)] })
+for (const width of [1200, 1180, 1460]) {
+  await run.app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setSize(w, 900), width); await wait(250)
+  for (const sidebar of ['open', 'closed']) {
+    const [top, room] = await fits(); assert.ok(room >= 0, `${width} ${sidebar}: the toolbar is cut off by ${-room}`); console.log('  ', width, sidebar, 'row', top ? 2 : 1, 'room', room)
+    await page.click('.bar button:nth-child(1)'); await wait(300)
+  }
+}
 await tool('Dark page')
 const colours = () => page.evaluate(() => [getComputedStyle(document.querySelector('.chapter')).backgroundColor, getComputedStyle(document.querySelector('.tiptap')).color, getComputedStyle(document.querySelector('.sidebar')).backgroundColor])
 let [bg, ink, side] = await colours(); assert.deepEqual([bg, ink, side], ['rgb(31, 31, 35)', 'rgb(220, 220, 224)', 'rgb(245, 245, 246)'])

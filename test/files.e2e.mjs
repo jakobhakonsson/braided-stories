@@ -11,12 +11,15 @@ const run = await start(data); const { page, app } = run
 const menu = (label) => app.evaluate(({ Menu }, l) => { for (const m of Menu.getApplicationMenu().items) for (const i of m.submenu.items) if (i.label === l) return void i.click() }, label)
 const open = async (file) => { await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }) }, file); await menu('Import…'); await page.waitForSelector('.import-file li') }
 await open(f('Åse.txt'))
+await page.click('.modal .primary')
+await page.waitForFunction(() => document.querySelectorAll('.section').length === 2) // shows the character it just filled
+await open(f('Åse.txt'))
 await page.check('.modal footer input'); await page.click('.modal .primary')
 await page.waitForFunction(() => document.querySelectorAll('ol .row').length === 2)
 for (const [format, magic] of [['docx', 'PK'], ['pdf', '%PDF'], ['epub', 'PK']]) {
   await app.evaluate(({ dialog }, p) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: p }) }, f('out.' + format))
-  await menu('Export…')
-  await page.selectOption('.modal label:nth-of-type(2) select', format)
+  await page.click('.export')
+  await page.click(`.choice label:has([value=${format}])`)
   await page.click('.modal .primary')
   await page.waitForFunction(() => !document.querySelector('.modal') || document.querySelector('.modal .problem'), null, { timeout: 20000 })
   assert.equal(await page.locator('.modal .problem').count(), 0)
