@@ -14,7 +14,9 @@ export type Link = { id: string; a: string; b: string; note: string }
 /** A line in one of the menus of the top bar. `index` is its place in the main process. */
 export type MenuEntry = { index: number; type: 'normal' | 'separator' | 'checkbox' | 'radio'; label: string; keys: string; enabled: boolean; checked: boolean }
 export type TopMenu = { label: string; entries: MenuEntry[] }
-export type Project = { id: string; name: string; openedAt: number; words: number | null; chapters: number | null }
+export type Project = { id: string; name: string; openedAt: number; words: number | null; chapters: number | null; folders: Folders; problem: string | null }
+/** `home` holds both, once a save folder was chosen. */
+export type Folders = { home?: string; backups: string; words: string }
 export type Rearranged = { chapters: { id: string; title: string; content: JSONContent }[]; made: string[]; [more: string]: unknown }
 export type Overview = { links: Link[]; comments: Comment[]; format: Format; characters: Character[]; chapters: Chapter[]; bin: Chapter[]; orders: Order[] }
 export type Version = { id: string; words: number; at: number }
@@ -64,6 +66,9 @@ type Bridge = {
   createProject(name: string): Promise<string>
   renameProject(id: string, name: string): Promise<void>
   deleteProject(id: string): Promise<void>
+  /** One place for the backups and Word files of a project. Answers with what went wrong, or null. */
+  chooseSaveFolder(id: string): Promise<string | null>
+  openProjectFolder(id: string, which: keyof Folders): Promise<void>
   /** Save, close this project and go to the start page. */
   showProjects(): void
   settings(): Promise<Record<string, any>>

@@ -6,6 +6,7 @@ const { once } = require('node:events')
 const { Store } = require('./store')
 const { makeBackup } = require('./backup')
 const { updateCopies } = require('./copies')
+const { tryFolder, copyBackups } = require('./folders')
 
 // If Braid ends while a folder does not answer, this process would stay behind, and then no
 // installer could replace Braid. So a thread beside the work looks whether Braid is still there.
@@ -17,8 +18,10 @@ process.parentPort.once('message', async ({ data: { task, file, args, braid } })
   if (process.env.BRAID_DATA && process.env.BRAID_STUCK) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0) // for the test: a folder that never answers
   let answer
   try {
-    const store = new Store(file) // a second connection to the same novel; it only reads
-    try { answer = { result: task === 'backup' ? makeBackup(store, args.dir, args) : await updateCopies(store, args) } } finally { store.close() }
+    if (task === 'move') { tryFolder(args.dir); answer = { result: copyBackups(args.from, args.to) } } else {
+      const store = new Store(file) // a second connection to the same novel; it only reads
+      try { answer = { result: task === 'backup' ? makeBackup(store, args.dir, args) : await updateCopies(store, args) } } finally { store.close() }
+    }
   } catch (error) { answer = { error: error.message } }
   process.parentPort.postMessage(answer)
 })

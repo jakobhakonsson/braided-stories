@@ -8,6 +8,7 @@ const { readForImport, EXTENSIONS } = require('./importing')
 const { help, helpersDone } = require('./helping')
 const { Projects } = require('./projects')
 const { moveFile } = require('./move')
+const { foldersOf } = require('./folders')
 const { setUpUpdates } = require('./updating')
 const { collect, toDocx, toEpub, toPrintHtml } = require('./exporting')
 
@@ -51,37 +52,65 @@ function setProjectSetting(key, value) {
   fs.writeFileSync(file + '.tmp', JSON.stringify(project.settings, null, 2))
   moveFile(file + '.tmp', file)
 }
-const backupFolder = () => path.join(settings.backupDir, project.folder)
-const wordFolder = () => path.join(settings.wordDir, project.folder)
+const foldersFor = (p) => foldersOf(p, settings)
+const backupFolder = () => foldersFor(project).backups
+const wordFolder = () => foldersFor(project).words
 
 // -- backups ---------------------------------------------------------------
 let backupWarned = false
 /** Answers with the new backup, or null when there was nothing to back up or it failed. */
 async function backup(options) {
   if (!store) return null
+  const { id } = project, dir = backupFolder()
   try {
-    projects.count(project.id, store)
-    const made = await help('backup', store.file, { dir: backupFolder(), ...options })
+    projects.count(id, store)
+    const made = await help('backup', store.file, { dir, ...options })
     backupWarned = false
+    noteBackup(id, null)
     return made
   } catch (error) {
     console.error('Backup failed:', error)
+    noteBackup(id, error.message)
     if (!backupWarned && win && !closing) {
       backupWarned = true
       dialog.showMessageBox(win, {
         type: 'warning', message: 'Braid could not make a backup.',
-        detail: `Your writing is still being saved, but the backup folder could not be used:\n${settings.backupDir}\n\n${error.message}\n\nYou can pick another folder in the File menu.`,
+        detail: `Your writing is still being saved, but the backup folder could not be used:\n${dir}\n\n${error.message}\n\nYou can choose another folder with “Choose save folder…” in the File menu, or on the first page.`,
       })
     }
     return null
   }
 }
+/** Remembers whether the last backup worked, for the card on the start page. */
+function noteBackup(id, problem) {
+  try { if ((projects.read(id).backupProblem ?? null) !== problem) { projects.write(id, { backupProblem: problem ?? undefined }); command('projects') } } catch { /* the project may be gone by now */ }
+}
 
-async function chooseBackupFolder() {
-  const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Folder for backups', properties: ['openDirectory', 'createDirectory'], defaultPath: settings.backupDir })
-  if (canceled) return
-  setSetting('backupDir', filePaths[0])
-  backup({ force: true })
+// -- the save folder ---------------------------------------------------------
+/** One place for a project's backups and Word files. New projects start there too. Answers with what went wrong, or null. */
+async function chooseSaveFolder(id) {
+  const found = projects.list().find((p) => p.id === id)
+  if (!found) return null
+  const { canceled, filePaths: [saveDir] } = await dialog.showOpenDialog(win, { title: `Choose a save folder for “${found.name}”`, buttonLabel: 'Save here', properties: ['openDirectory', 'createDirectory'], defaultPath: found.saveDir ?? settings.saveDir ?? app.getPath('documents') })
+  if (canceled || !saveDir || saveDir === found.saveDir) return null
+  const inside = path.relative(DATA, saveDir)
+  if (!inside || !(inside.startsWith('..') || path.isAbsolute(inside))) return 'That folder belongs to Braid itself. Please choose another one, for example in OneDrive.'
+  const now = foldersFor(found), next = foldersFor({ ...found, saveDir })
+  command('save-folder')
+  try {
+    // First see whether Braid may write there, and take the backups along. Until that worked, nothing changes.
+    await help('move', null, { dir: next.home, from: now.backups, to: next.backups }, 10 * 60_000)
+  } catch (error) {
+    note(`Save folder: ${error.message}`)
+    return `Braid cannot save in ${saveDir}, so nothing was changed. If your antivirus protects that folder, allow Braid in its settings. (${error.message})`
+  }
+  projects.write(id, { saveDir })
+  setSetting('saveDir', saveDir)
+  let problem = null
+  if (project?.id === id) { project.saveDir = saveDir; if (!(await backup({ force: true }))) problem = 'The backup could not be written.' }
+  else await help('backup', projects.database(id), { dir: next.backups, force: true }).then(() => noteBackup(id, null), (error) => { noteBackup(id, error.message); problem = error.message })
+  problem = (await copyToWord(id)) ?? problem
+  return problem && `The save folder is ${saveDir} now, but not everything could be written yet. ${problem}`
 }
 
 // -- a Word file for every character -------------------------------------------
@@ -105,7 +134,7 @@ async function copyFiles(id) {
   let problem = null, why = ''
   try {
     const { order } = projects.settings(id)
-    const result = await help('copies', projects.database(id), { dir: path.join(settings.wordDir, found.folder), list: path.join(projects.dir(id), 'word-files.json'), orderId: order })
+    const result = await help('copies', projects.database(id), { dir: foldersFor(found).words, list: path.join(projects.dir(id), 'word-files.json'), orderId: order })
     // Only Word's own mark shows who has a file open. Otherwise all that is known is that Windows refused.
     const { blocked, open } = result, names = blocked.join(' and ')
     if (blocked.length) problem = open.length === blocked.length ? `${names} ${open.length > 1 ? 'are' : 'is'} open in Word or a similar program, so Braid cannot update ${open.length > 1 ? 'them' : 'it'} now.`
@@ -137,20 +166,13 @@ async function finishFiles(options) {
   clearTimeout(copyAgain)
 }
 
-async function chooseWordFolder() {
-  const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Folder for the Word files', properties: ['openDirectory', 'createDirectory'], defaultPath: settings.wordDir })
-  if (canceled) return
-  setSetting('wordDir', filePaths[0])
-  command('toast', (await copyToWord()) ?? 'The Word files are in the new folder. The old ones are still in the old folder.')
-}
-
 async function openFolder(folder) {
   try { await fs.promises.mkdir(folder, { recursive: true }) } catch { /* then Windows says what is wrong with it */ }
   shell.openPath(folder)
 }
 
 async function pickBackup(parent) {
-  const options = { title: 'Choose a backup', defaultPath: await fs.promises.access(backupFolder()).then(() => backupFolder(), () => settings.backupDir), properties: ['openFile'], filters: [{ name: 'Braid backup', extensions: ['braid'] }] }
+  const options = { title: 'Choose a backup', defaultPath: await fs.promises.access(backupFolder()).then(() => backupFolder(), () => undefined), properties: ['openFile'], filters: [{ name: 'Braid backup', extensions: ['braid'] }] }
   const { canceled, filePaths } = await (parent ? dialog.showOpenDialog(parent, options) : dialog.showOpenDialog(options))
   return canceled ? null : filePaths[0]
 }
@@ -233,7 +255,7 @@ async function openProject(id) {
   if (store) throw new Error('Another project is still open.')
   const found = projects.list().find((p) => p.id === id)
   if (!found) throw new Error('That project is no longer there.')
-  project = { id, name: found.name, folder: found.folder, settings: {} }
+  project = { id, name: found.name, folder: found.folder, saveDir: found.saveDir, settings: {} }
   project.settings = projects.settings(id)
   const file = projects.database(id)
   for (;;) {
@@ -288,9 +310,19 @@ ipcMain.handle('open-recent', async () => {
   await openProject(recent.id)
 })
 
-ipcMain.handle('projects', () => projects.list().map(({ folder, ...p }) => p))
+ipcMain.handle('projects', () => projects.list().map((p) => {
+  let about = {}
+  try { about = projects.read(p.id) } catch { /* then there is nothing to report */ }
+  const late = about.wordBehind && Date.now() - about.wordBehind > LONG
+  return { ...p, folders: foldersFor(p), problem: about.backupProblem ? `The last backup could not be written here. ${about.backupProblem}` : late ? 'The Word files here could not be updated lately. Braid keeps trying.' : null }
+}))
+ipcMain.handle('choose-save-folder', (_event, id) => chooseSaveFolder(id))
+ipcMain.handle('open-project-folder', (_event, id, which) => {
+  const found = projects.list().find((p) => p.id === id)
+  if (found && ['home', 'backups', 'words'].includes(which)) return openFolder(foldersFor(found)[which])
+})
 ipcMain.handle('open-project', (_event, id) => openProject(id))
-ipcMain.handle('create-project', (_event, name) => projects.create(name))
+ipcMain.handle('create-project', (_event, name) => projects.create(name, settings.saveDir))
 ipcMain.on('show-projects', showProjects)
 ipcMain.handle('rename-project', async (_event, id, name) => {
   const clean = String(name).trim()
@@ -300,13 +332,15 @@ ipcMain.handle('rename-project', async (_event, id, name) => {
   projects.write(id, { name: clean, folder: was.folder })
   // The folders with backups and Word files follow, if nothing in them is in use.
   const folder = projects.freeFolder(clean, id)
-  const moves = [settings.backupDir, settings.wordDir].map((dir) => [path.join(dir, was.folder), path.join(dir, folder)]).filter(([from]) => fs.existsSync(from))
+  const [before, after] = [foldersFor(was), foldersFor({ ...was, folder })]
+  const moves = ['backups', 'words'].map((which) => [before[which], after[which]]).filter(([from]) => fs.existsSync(from))
   if (folder === was.folder || moves.some(([from, to]) => fs.existsSync(to) && from.toLowerCase() !== to.toLowerCase())) return
   const done = []
   try {
-    for (const move of moves) { await fs.promises.rename(...move); done.push(move) }
+    for (const move of moves) { await fs.promises.mkdir(path.dirname(move[1]), { recursive: true }); await fs.promises.rename(...move); done.push(move) }
+    if (before.home) await fs.promises.rmdir(before.home).catch(() => {}) // only if nothing of yours is in it
     const list = path.join(projects.dir(id), 'word-files.json')
-    if (fs.existsSync(list)) fs.writeFileSync(list, JSON.stringify({ ...JSON.parse(fs.readFileSync(list, 'utf8')), dir: path.join(settings.wordDir, folder) }))
+    if (fs.existsSync(list)) fs.writeFileSync(list, JSON.stringify({ ...JSON.parse(fs.readFileSync(list, 'utf8')), dir: after.words }))
     projects.write(id, { folder })
   } catch (error) {
     console.error('The folders keep their old name:', error.message)
@@ -429,8 +463,7 @@ function buildMenu() {
         },
         { label: 'Open backup folder', click: () => openFolder(backupFolder()) },
         { label: 'Open the folder with Word files', click: async () => { await askWindowToSave(); const problem = await copyToWord(); if (problem) command('toast', problem); await openFolder(wordFolder()) } },
-        { label: 'Change the folder for Word files…', click: chooseWordFolder },
-        { label: 'Change backup folder…', click: chooseBackupFolder },
+        { label: 'Choose save folder…', click: async () => { const was = project.saveDir; const problem = await chooseSaveFolder(project.id); if (problem) dialog.showMessageBox(win, { type: 'warning', message: 'The save folder', detail: problem }); else if (project?.saveDir !== was) command('toast', 'Your backups and Word files are in the new folder. The old ones are still in the old place.') } },
         { label: 'Restore from a backup…', click: restoreBackup },
         { type: 'separator' },
         { label: 'Check for updates…', click: () => updates.check() },

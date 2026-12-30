@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld('braid', {
   createProject: (name) => ipcRenderer.invoke('create-project', name),
   renameProject: (id, name) => ipcRenderer.invoke('rename-project', id, name),
   deleteProject: (id) => ipcRenderer.invoke('delete-project', id),
+  /** Answers with what went wrong, or null. */
+  chooseSaveFolder: (id) => ipcRenderer.invoke('choose-save-folder', id),
+  openProjectFolder: (id, which) => ipcRenderer.invoke('open-project-folder', id, which),
   showProjects: () => ipcRenderer.send('show-projects'),
   settings: () => ipcRenderer.invoke('settings'),
   setSetting: (key, value) => ipcRenderer.invoke('set-setting', key, value),

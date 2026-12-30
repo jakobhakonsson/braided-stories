@@ -38,7 +38,7 @@ class Projects {
     return fs.readdirSync(this.root).filter((id) => /^[\w-]+$/.test(id) && fs.existsSync(this.database(id)) && !fs.existsSync(path.join(this.dir(id), UNFINISHED))).map((id) => {
       let about = {}
       try { about = this.read(id) } catch { /* shown under its folder's name */ }
-      return { id, name: about.name || 'Unnamed project', folder: about.folder || id, openedAt: about.openedAt ?? 0, words: about.words ?? null, chapters: about.chapters ?? null }
+      return { id, name: about.name || 'Unnamed project', folder: about.folder || id, saveDir: about.saveDir, openedAt: about.openedAt ?? 0, words: about.words ?? null, chapters: about.chapters ?? null }
     }).sort((a, b) => b.openedAt - a.openedAt || a.name.localeCompare(b.name))
   }
   /** The name of this project's folder among the backups and Word files. */
@@ -46,13 +46,14 @@ class Projects {
     const taken = new Set(this.list().filter((p) => p.id !== except).map((p) => p.folder.toLowerCase()))
     for (let n = 1; ; n++) { const folder = fileName(name) + (n > 1 ? ` ${n}` : ''); if (!taken.has(folder.toLowerCase())) return folder }
   }
-  create(name) {
+  /** `saveDir`: where its backups and Word files go, or nothing for the places used before. */
+  create(name, saveDir) {
     const clean = String(name).trim().slice(0, 120)
     if (!clean) throw new Error('A project needs a name.')
     const id = randomUUID()
     const folder = this.freeFolder(clean)
     fs.mkdirSync(this.dir(id), { recursive: true })
-    this.write(id, { name: clean, folder, openedAt: Date.now() })
+    this.write(id, { name: clean, folder, saveDir, openedAt: Date.now() })
     const store = new Store(this.database(id))
     try { this.count(id, store) } finally { store.close() }
     return id

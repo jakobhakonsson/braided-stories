@@ -7,6 +7,7 @@
   --raised: light-dark(#ffffff, #26262a);
   --ink: light-dark(#1d1d21, #dcdce0);
   --soft: light-dark(#66666f, #9a9aa4);
+  --quiet: light-dark(#75757f, #90909a); /* for what may be overlooked, still readable */
   --line: light-dark(#e4e4e8, #2e2e33);
   --hover: light-dark(#0000000a, #ffffff0d);
   --chosen: light-dark(#00000012, #ffffff17);
@@ -284,12 +285,23 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 .start li:has(.project:focus-visible) { outline: 2px solid var(--ink); outline-offset: 1px; }
 .start .project:focus-visible { outline: none; }
 .start h1 { font: 600 34px/1.2 'Literata Variable', Georgia, serif; margin: 0 0 28px; }
-.start ul { display: grid; gap: 8px; margin-bottom: 20px; }
-.start li { display: flex; align-items: center; gap: 2px; padding-right: 8px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); }
-.start li > .icon-button { opacity: 0; }
-.start li:hover > .icon-button, .start li > .icon-button:focus-visible { opacity: 1; }
-.start li > form { flex: 1; padding: 14px 10px; }
-.project { flex: 1; min-width: 0; text-align: left; padding: 14px 18px; border-radius: 10px; display: grid; gap: 3px; }
+.start ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 20px; }
+.start li { border-radius: 10px; background: var(--raised); border: 1px solid var(--line); }
+.start .top { display: flex; align-items: center; gap: 2px; padding-right: 8px; }
+.start .top > .icon-button { opacity: 0; }
+.start li:hover .icon-button, .start .icon-button:focus-visible { opacity: 1; }
+.start li > form { padding: 14px 10px; }
+.places { padding: 0 18px 12px; font-size: 12px; color: var(--quiet); }
+.path { display: flex; margin: 0; line-height: 1.6; white-space: nowrap; }
+.path .what { flex: none; width: 66px; }
+.path .lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.path .tail { flex: 0 0 auto; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.links { display: flex; gap: 12px; margin-top: 2px; }
+.links button { font-size: 12px; border-radius: 3px; }
+.links button:hover:not(:disabled) { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.places .problem { margin: 6px 0 0; font-size: 12.5px; }
+.save-note { margin: 0 0 24px; padding: 0 18px; color: var(--soft); line-height: 1.5; }
+.project { flex: 1; min-width: 0; text-align: left; padding: 14px 18px 8px; border-radius: 10px; display: grid; gap: 3px; }
 .project b { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .start main > form { display: flex; gap: 8px; }
 .start main > form input { flex: 1; min-width: 0; background: var(--page); border: 1px solid var(--line); border-radius: 7px; padding: 9px 12px; }
