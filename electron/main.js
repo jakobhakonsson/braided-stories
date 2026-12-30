@@ -102,7 +102,7 @@ async function chooseSaveFolder(id) {
     await help('move', null, { dir: next.home, from: now.backups, to: next.backups }, 10 * 60_000)
   } catch (error) {
     note(`Save folder: ${error.message}`)
-    return `Braid cannot save in ${saveDir}, so nothing was changed. If your antivirus protects that folder, allow Braid in its settings. (${error.message})`
+    return `Braid cannot save in ${saveDir}, so nothing was changed. If Windows or a security program protects that folder, allow Braid there. (${error.message})`
   }
   projects.write(id, { saveDir })
   setSetting('saveDir', saveDir)

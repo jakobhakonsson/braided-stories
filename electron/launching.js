@@ -21,7 +21,7 @@ function launch(file, args, { alive = 1500, wait = false, patience = 5 * 60_000 
   return new Promise((resolve) => {
     const worker = new Worker(START, { eval: true, workerData: { file, args, alive, wait } })
     const end = (result) => { clearTimeout(timer); resolve(result) } // the worker is not stopped: it may be inside a start that is being held
-    const timer = setTimeout(() => end({ code: 'HELD', message: 'Windows or your antivirus is still holding it.' }), patience)
+    const timer = setTimeout(() => end({ code: 'HELD', message: 'Windows or a security program is still holding it.' }), patience)
     worker.once('message', end)
     worker.once('error', (error) => end({ code: error.code, message: error.message }))
     worker.unref()

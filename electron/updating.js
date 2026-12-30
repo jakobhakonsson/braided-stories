@@ -63,7 +63,7 @@ function setUpUpdates({ tell, leave, back, note, data }) {
         const buttons = refused ? ['Try as administrator', 'Show the installer', 'Not now'] : ['OK']
         const { response } = await dialog.showMessageBox({
           type: 'warning', buttons, defaultId: 0, cancelId: buttons.length - 1, message: 'Braid was not updated.',
-          detail: `The installer for Braid ${version} did not start. ${fs.existsSync(installer) ? 'Windows or your antivirus probably stopped it, because it is a new file they do not know yet.' : 'The downloaded file is gone, so your antivirus has probably removed it.'}\n\nNothing was changed, your text is saved, and you can go on writing.\n\n${started.code}: ${started.message}`,
+          detail: `The installer for Braid ${version} did not start. ${fs.existsSync(installer) ? 'Windows or a security program may have stopped it.' : 'The downloaded file is gone. A security program may have removed it.'}\n\nNothing was changed, your text is saved, and you can go on writing.\n\n${started.code}: ${started.message}`,
         })
         if (!refused || response === 2) return
         if (response === 1) return shell.showItemInFolder(installer)
@@ -91,7 +91,7 @@ function setUpUpdates({ tell, leave, back, note, data }) {
     note(`update to ${tried.version}: not finished`)
     const { response } = await dialog.showMessageBox({
       type: 'warning', buttons: ['Show the installer', 'Not now'], defaultId: 0, cancelId: 1, message: `The update to Braid ${tried.version} did not finish.`,
-      detail: `This is still Braid ${app.getVersion()}, and your text is safe. Something stopped the installer after it had started, most likely your antivirus.\n\nYou can run the installer yourself: close Braid, then right-click the file and choose “Run as administrator”.`,
+      detail: `This is still Braid ${app.getVersion()}, and your text is safe. Something stopped the installer after it had started.\n\nYou can run the installer yourself: close Braid, then right-click the file and choose “Run as administrator”.`,
     })
     if (response === 0) shell.showItemInFolder(tried.installer)
   }
