@@ -5,8 +5,8 @@ const { app, dialog } = require('electron')
 
 const EVERY = 6 * 60 * 60_000
 
-/** `leave` saves and closes everything, and answers whether that worked. `tell` informs the window. */
-function setUpUpdates({ tell, leave }) {
+/** `leave` saves, finishes the files and hides the window, and answers whether that worked. `back` undoes that. `tell` informs the window. */
+function setUpUpdates({ tell, leave, back }) {
   let state = null // { version, percent? }
   let busy = false
   const say = (next) => { state = next; tell(state) }
@@ -43,7 +43,14 @@ function setUpUpdates({ tell, leave }) {
     try {
       say({ version, percent: 0 })
       await autoUpdater.downloadUpdate() // also checks that the file is the one the release describes
-      if (await leave()) return autoUpdater.quitAndInstall(true, true) // quietly, and open Braid again
+      if (await leave()) {
+        let problem = null
+        autoUpdater.once('error', (error) => { problem = error })
+        autoUpdater.quitAndInstall(true, true) // quietly, and open Braid again
+        await new Promise((r) => setTimeout(r, 15_000)) // by now Braid is gone, unless the installer did not start
+        back()
+        throw problem ?? new Error('The installer did not start.')
+      }
       throw new Error('Your latest changes could not be saved, so Braid stayed open.')
     } catch (error) {
       say({ version })

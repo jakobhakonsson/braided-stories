@@ -67,6 +67,7 @@ async function updateCopies(store, { dir, list, orderId, now = Date.now() }) {
   const gone = Object.keys(files).filter((id) => !now_.some((w) => w.id === id))
   if (!gone.length && now_.every((w) => !w.book)) return result
   fs.mkdirSync(dir, { recursive: true })
+  for (const name of fs.readdirSync(dir)) if (/^~braid-\d+\.tmp$/.test(name)) fs.rmSync(at(name), { force: true }) // from one that was cut off
   if (!fs.existsSync(at(README))) fs.writeFileSync(at(README), ABOUT)
 
   const free = (base, folder = dir) => {

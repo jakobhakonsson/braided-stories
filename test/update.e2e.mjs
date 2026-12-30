@@ -45,6 +45,16 @@ await page.waitForSelector('.tiptap')
 console.log('✓ a damaged download is refused, and Braid stays open')
 
 damaged = false
+// The installer does not start: the window must come back by itself
+await app.evaluate(() => { const { autoUpdater } = process.mainModule.require('electron-updater'); globalThis.real = autoUpdater.quitAndInstall; autoUpdater.quitAndInstall = () => {}; globalThis.said = [] })
+await page.click('.update')
+for (let i = 0; i < 150 && !(await app.evaluate(() => globalThis.said.length)); i++) await wait(500)
+assert.match((await app.evaluate(() => globalThis.said))[0], /was not updated.*did not start/s)
+assert.deepEqual(await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; return [w.isVisible(), w.isEnabled()] }), [true, true])
+await app.evaluate(() => { process.mainModule.require('electron-updater').autoUpdater.quitAndInstall = globalThis.real })
+await page.waitForSelector('.update')
+console.log('✓ when the installer does not start, Braid comes back and says so')
+
 const pid = await app.evaluate(() => process.pid)
 const words = 'Typed just before the update ' + Date.now()
 await page.click('.update')

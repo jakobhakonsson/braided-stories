@@ -21,6 +21,7 @@ An Electron app is two programs. The **main process** may touch your files. The
 | Where | What it does |
 |---|---|
 | `electron/store.js` | The database. A chapter's text is stored once; a book order is only a list of chapter ids. |
+| `electron/helping.js`, `electron/helper.js` | Writes backups and Word files in a process of its own, so a slow folder cannot freeze the window |
 | `electron/projects.js` | One folder per project, and moving an older novel into one |
 | `electron/backup.js` | Backups, the readable copy, restoring |
 | `electron/copies.js` | Keeps a Word file for every character up to date |

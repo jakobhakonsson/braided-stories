@@ -101,7 +101,7 @@ class Store {
     this.db = new DatabaseSync(file)
     try {
       // FULL: when a save returns, the bytes are on the disk, even if the power goes.
-      this.db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;')
+      this.db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;')
       this.migrate()
     } catch (error) {
       this.db.close()

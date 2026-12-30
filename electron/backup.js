@@ -77,7 +77,7 @@ function makeBackup(store, dir, { force = false } = {}) {
   if (fs.existsSync(target)) return target // already one from this very second
   // Write under a temporary name first: a half-written file never looks like a backup.
   const temporary = target + '.tmp'
-  fs.rmSync(temporary, { force: true })
+  for (const name of fs.readdirSync(dir)) if (/^Braid .*\.braid\.tmp$/.test(name)) fs.rmSync(path.join(dir, name), { force: true }) // from one that was cut off
   store.db.prepare('VACUUM INTO ?').run(temporary)
   fs.renameSync(temporary, target)
   const readable = path.join(dir, 'Readable copy.html')

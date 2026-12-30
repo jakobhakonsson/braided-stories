@@ -1,11 +1,11 @@
 // The main process: owns the window, the menu, the novel's file and the backups.
-const { app, BrowserWindow, Menu, ipcMain, dialog, screen, shell, nativeTheme, session } = require('electron')
+const { app, powerMonitor, BrowserWindow, Menu, ipcMain, dialog, screen, shell, nativeTheme, session } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const { Store } = require('./store')
 const { makeBackup, swapIn } = require('./backup')
 const { readForImport, EXTENSIONS } = require('./importing')
-const { updateCopies } = require('./copies')
+const { help, helpersDone } = require('./helping')
 const { Projects } = require('./projects')
 const { setUpUpdates } = require('./updating')
 const { collect, toDocx, toEpub, toPrintHtml } = require('./exporting')
@@ -55,16 +55,17 @@ const wordFolder = () => path.join(settings.wordDir, project.folder)
 
 // -- backups ---------------------------------------------------------------
 let backupWarned = false
-function backup(options) {
+/** Answers with the new backup, or null when there was nothing to back up or it failed. */
+async function backup(options) {
   if (!store) return null
   try {
     projects.count(project.id, store)
-    const made = makeBackup(store, backupFolder(), options)
+    const made = await help('backup', store.file, { dir: backupFolder(), ...options })
     backupWarned = false
     return made
   } catch (error) {
     console.error('Backup failed:', error)
-    if (!backupWarned && win) {
+    if (!backupWarned && win && !closing) {
       backupWarned = true
       dialog.showMessageBox(win, {
         type: 'warning', message: 'Braid could not make a backup.',
@@ -93,7 +94,7 @@ async function copyToWord() {
   copying = (async () => {
     clearTimeout(copyAgain)
     try {
-      const { blocked } = await updateCopies(store, { dir: wordFolder(), list: path.join(projects.dir(project.id), 'word-files.json'), orderId: project.settings.order })
+      const { blocked } = await help('copies', store.file, { dir: wordFolder(), list: path.join(projects.dir(project.id), 'word-files.json'), orderId: project.settings.order })
       if (!blocked.length) return null
       return `${blocked.join(' and ')} ${blocked.length > 1 ? 'are' : 'is'} open in another program, so Braid could not update ${blocked.length > 1 ? 'them' : 'it'}.`
     } catch (error) {
@@ -109,8 +110,18 @@ async function copyToWord() {
   copyProblem = problem ?? ''
   return problem
 }
-/** For closing: finish the files, but do not hold anyone up for long. */
-const finishCopies = () => Promise.race([copyToWord(), new Promise((r) => setTimeout(r, 20_000, null))])
+/**
+ * For closing: the last backup and Word files, but a folder that does not answer holds nobody
+ * up for long. Everything is in the novel's own file already.
+ */
+async function finishFiles(options) {
+  const files = Promise.all([backup(options), copyToWord()]).then(([, problem]) => problem)
+  const problem = await Promise.race([files, new Promise((r) => setTimeout(r, PATIENCE, 'The folder for the Word files or the backups does not answer, so Braid did not wait for it.'))])
+  await helpersDone(0) // whatever is still going on now is stopped
+  clearTimeout(copyAgain)
+  return problem
+}
+const PATIENCE = process.env.BRAID_DATA ? 4000 : 20_000
 
 async function chooseWordFolder() {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Folder for the Word files', properties: ['openDirectory', 'createDirectory'], defaultPath: settings.wordDir })
@@ -119,8 +130,13 @@ async function chooseWordFolder() {
   if (!(await copyToWord())) command('toast', 'The Word files are in the new folder. The old ones are still in the old folder.')
 }
 
+async function openFolder(folder) {
+  try { await fs.promises.mkdir(folder, { recursive: true }) } catch { /* then Windows says what is wrong with it */ }
+  shell.openPath(folder)
+}
+
 async function pickBackup(parent) {
-  const options = { title: 'Choose a backup', defaultPath: fs.existsSync(backupFolder()) ? backupFolder() : settings.backupDir, properties: ['openFile'], filters: [{ name: 'Braid backup', extensions: ['braid'] }] }
+  const options = { title: 'Choose a backup', defaultPath: await fs.promises.access(backupFolder()).then(() => backupFolder(), () => settings.backupDir), properties: ['openFile'], filters: [{ name: 'Braid backup', extensions: ['braid'] }] }
   const { canceled, filePaths } = await (parent ? dialog.showOpenDialog(parent, options) : dialog.showOpenDialog(options))
   return canceled ? null : filePaths[0]
 }
@@ -135,13 +151,18 @@ async function restoreBackup() {
   })
   if (response !== 0) return
   if (!(await askWindowToSave())) return void dialog.showErrorBox('Nothing was replaced', 'Your latest changes could not be saved first.')
-  if (!backup({ force: true })) return void dialog.showErrorBox('Nothing was replaced', 'The current novel could not be backed up first.')
+  if (!(await backup({ force: true }))) return void dialog.showErrorBox('Nothing was replaced', 'The current novel could not be backed up first.')
+  // The folder may be slow, so bring the backup over before anything is closed.
+  const local = path.join(projects.dir(project.id), 'chosen.braid')
+  try { await fs.promises.copyFile(file, local) } catch (error) { return void dialog.showErrorBox('That backup could not be read', `Nothing was replaced.\n\n${error.message}`) }
+  await helpersDone(5000)
   store.close()
   try {
-    swapIn(file, projects.database(project.id))
+    swapIn(local, projects.database(project.id))
   } catch (error) {
     dialog.showErrorBox('That backup could not be used', `Nothing was replaced.\n\n${error.message}`)
   }
+  fs.rmSync(local, { force: true })
   store = new Store(projects.database(project.id))
   win.reload()
 }
@@ -186,7 +207,7 @@ async function exportBook(options) {
   const data = format === 'docx' ? await toDocx(book, { page })
     : format === 'epub' ? await toEpub(book, { language: session.defaultSession.getSpellCheckerLanguages()[0] ?? app.getLocale() })
     : await printToPdf(toPrintHtml(book, path.join(__dirname, '..', 'dist', 'assets')), page)
-  try { fs.writeFileSync(filePath, data) } catch (error) {
+  try { await fs.promises.writeFile(filePath, data) } catch (error) {
     throw new Error(['EBUSY', 'EPERM'].includes(error.code) ? 'That file is open in another program. Close it and try again.' : error.message)
   }
   setSetting('exportDir', path.dirname(filePath))
@@ -228,11 +249,8 @@ async function openProject(id) {
 async function leaveProject() {
   if (!store) return true
   if (!(await askWindowToSave())) { dialog.showErrorBox('The project is still open', 'Your latest changes could not be saved, so Braid did not close it.'); return false }
-  backup()
-  const problem = await finishCopies()
+  const problem = await finishFiles()
   if (problem) await dialog.showMessageBox(win, { type: 'info', message: problem, detail: 'Your text is safe in Braid. The Word file is updated the next time you open this project.' })
-  clearTimeout(copyAgain)
-  await copying
   store.close()
   store = null
   project = null
@@ -259,7 +277,7 @@ ipcMain.handle('projects', () => projects.list().map(({ folder, ...p }) => p))
 ipcMain.handle('open-project', (_event, id) => openProject(id))
 ipcMain.handle('create-project', (_event, name) => projects.create(name))
 ipcMain.on('show-projects', showProjects)
-ipcMain.handle('rename-project', (_event, id, name) => {
+ipcMain.handle('rename-project', async (_event, id, name) => {
   const clean = String(name).trim()
   const was = projects.list().find((p) => p.id === id)
   if (!clean || !was || store) return
@@ -270,13 +288,13 @@ ipcMain.handle('rename-project', (_event, id, name) => {
   if (folder === was.folder || moves.some(([from, to]) => fs.existsSync(to) && from.toLowerCase() !== to.toLowerCase())) return
   const done = []
   try {
-    for (const move of moves) { fs.renameSync(...move); done.push(move) }
+    for (const move of moves) { await fs.promises.rename(...move); done.push(move) }
     const list = path.join(projects.dir(id), 'word-files.json')
     if (fs.existsSync(list)) fs.writeFileSync(list, JSON.stringify({ ...JSON.parse(fs.readFileSync(list, 'utf8')), dir: path.join(settings.wordDir, folder) }))
     projects.write(id, { folder })
   } catch (error) {
     console.error('The folders keep their old name:', error.message)
-    for (const [from, to] of done.reverse()) try { fs.renameSync(to, from) } catch { /* then a new folder is made */ }
+    for (const [from, to] of done.reverse()) try { await fs.promises.rename(to, from) } catch { /* then a new folder is made */ }
   }
 })
 ipcMain.handle('delete-project', async (_event, id) => {
@@ -375,12 +393,12 @@ function buildMenu() {
           label: 'Back up now',
           click: async () => {
             await askWindowToSave()
-            const made = backup({ force: true })
+            const made = await backup({ force: true })
             if (made) command('toast', 'Backup made')
           },
         },
-        { label: 'Open backup folder', click: () => { fs.mkdirSync(backupFolder(), { recursive: true }); shell.openPath(backupFolder()) } },
-        { label: 'Open the folder with Word files', click: async () => { await askWindowToSave(); await copyToWord(); fs.mkdirSync(wordFolder(), { recursive: true }); shell.openPath(wordFolder()) } },
+        { label: 'Open backup folder', click: () => openFolder(backupFolder()) },
+        { label: 'Open the folder with Word files', click: async () => { await askWindowToSave(); await copyToWord(); await openFolder(wordFolder()) } },
         { label: 'Change the folder for Word files…', click: chooseWordFolder },
         { label: 'Change backup folder…', click: chooseBackupFolder },
         { label: 'Restore from a backup…', click: restoreBackup },
@@ -468,6 +486,17 @@ function cannotStart(error) {
   app.exit(1)
 }
 
+/** If the window froze after all, leave a note of when and for how long. */
+function watchForFreezes() {
+  let last = Date.now()
+  powerMonitor.on('resume', () => { last = Date.now() })
+  setInterval(() => {
+    const stuck = Date.now() - last - 1000
+    last = Date.now()
+    if (stuck > 3000 && stuck < 3_600_000) fs.appendFile(path.join(DATA, 'error.log'), `${new Date().toISOString()} ${app.getVersion()} did not respond for ${Math.round(stuck / 1000)} s\n`, () => {})
+  }, 1000)
+}
+
 function showWindow() {
   if (!win) return
   if (win.isMinimized()) win.restore()
@@ -509,9 +538,8 @@ function createWindow() {
       if (response === 0) { closing = false; return }
     }
     if (!win.isFullScreen()) setSetting('bounds', win.getNormalBounds())
-    backup()
-    win.hide() // everything is saved; the Word files can take a second
-    const problem = await finishCopies()
+    win.hide() // everything is saved; the backup and the Word files can take a second
+    const problem = await finishFiles()
     if (problem) await dialog.showMessageBox({ type: 'info', message: problem, detail: 'Your text is safe in Braid. The Word file is updated the next time you open Braid.' })
     win.destroy()
   })
@@ -542,7 +570,9 @@ if (!app.requestSingleInstanceLock()) {
     fs.mkdirSync(DATA, { recursive: true })
     // The novel of an older Braid becomes the first project.
     const { panes, order, export: exporting, ...rest } = settings
-    projects.adopt({ settings, backup: (old) => makeBackup(old, settings.backupDir, { force: true }) })
+    const old = path.join(DATA, 'novel.db')
+    const safe = fs.existsSync(old) && (await help('backup', old, { dir: settings.backupDir, force: true }, 30_000).catch((error) => console.error('Backup before moving:', error.message)))
+    projects.adopt({ settings, backup: (novel) => safe || makeBackup(novel, path.join(DATA, 'Backups'), { force: true }) }) // that folder is always on this computer
     if (panes !== undefined || order !== undefined || exporting !== undefined) { for (const key of OF_PROJECT) delete settings[key]; setSetting('theme', rest.theme) }
     updates = setUpUpdates({
       tell: (state) => command('update', state),
@@ -550,16 +580,18 @@ if (!app.requestSingleInstanceLock()) {
         win.setEnabled(false) // or the last letters typed after saving would be lost
         if (store && !(await askWindowToSave())) { win.setEnabled(true); return false }
         if (!win.isFullScreen()) setSetting('bounds', win.getNormalBounds())
-        backup({ force: true })
-        await finishCopies()
         closing = true
+        await finishFiles({ force: true })
+        win.hide() // Windows may check the installer for viruses first, and until then nothing here would respond
         return true
       },
+      back: () => { closing = false; win.setEnabled(true); showWindow() },
     })
     buildMenu()
     createWindow()
     nativeTheme.on('updated', () => { if (process.platform !== 'darwin') win?.setTitleBarOverlay?.(titleBar()) })
-    setInterval(() => { if (!saveIsFailing) { backup(); void copyToWord() } }, BACKUP_EVERY)
+    watchForFreezes()
+    setInterval(() => { if (!saveIsFailing) { void backup(); void copyToWord() } }, BACKUP_EVERY)
   }).catch(cannotStart)
   app.on('window-all-closed', () => { try { store?.close() } finally { app.quit() } })
 }
