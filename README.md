@@ -49,7 +49,7 @@ anyone who has an older version.
 
 - The novel: `%APPDATA%\Braid\novel.db`
 - Backups: `Documents\Braid backups` (changeable in the ⋯ menu)
-- A Word file for every character: `Documents\Braid Word files` (changeable in the ⋯ menu), updated every 15
+- A Word file for every character: `Documents\Braid Word files\My novel` (changeable in the ⋯ menu), updated every 15
   minutes and when Braid closes. These are copies; Braid does not read them back.
 - `Readable copy.html` in the backup folder opens in Word or a browser, without Braid
 

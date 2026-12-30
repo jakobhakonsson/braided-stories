@@ -70,6 +70,7 @@ async function chooseBackupFolder() {
 
 // -- a Word file for every character -------------------------------------------
 let copying = null
+const wordFolder = () => path.join(settings.wordDir, 'My novel') // a folder of its own, so there is room for more books beside it
 let copyAgain = null
 let copyProblem = '' // what the window was last told, so it is told once
 /** Answers with null when all files are up to date, or else with what is wrong. */
@@ -78,7 +79,7 @@ async function copyToWord() {
   copying = (async () => {
     clearTimeout(copyAgain)
     try {
-      const { blocked } = await updateCopies(store, { dir: settings.wordDir, list: path.join(DATA, 'word-files.json'), orderId: settings.order })
+      const { blocked } = await updateCopies(store, { dir: wordFolder(), list: path.join(DATA, 'word-files.json'), orderId: settings.order })
       if (!blocked.length) return null
       return `${blocked.join(' and ')} ${blocked.length > 1 ? 'are' : 'is'} open in another program, so Braid could not update ${blocked.length > 1 ? 'them' : 'it'}.`
     } catch (error) {
@@ -270,7 +271,7 @@ function buildMenu() {
           },
         },
         { label: 'Open backup folder', click: () => { fs.mkdirSync(settings.backupDir, { recursive: true }); shell.openPath(settings.backupDir) } },
-        { label: 'Open the folder with Word files', click: async () => { await askWindowToSave(); await copyToWord(); fs.mkdirSync(settings.wordDir, { recursive: true }); shell.openPath(settings.wordDir) } },
+        { label: 'Open the folder with Word files', click: async () => { await askWindowToSave(); await copyToWord(); fs.mkdirSync(wordFolder(), { recursive: true }); shell.openPath(wordFolder()) } },
         { label: 'Change the folder for Word files…', click: chooseWordFolder },
         { label: 'Change backup folder…', click: chooseBackupFolder },
         { label: 'Restore from a backup…', click: restoreBackup },

@@ -32,7 +32,7 @@ await page.keyboard.press('Escape')
 assert.deepEqual(run.problems, [])
 
 // A Word file per character, written by the menu and again on closing
-const words = f('Word files')
+const words = path.join(f('Word files'), 'My novel')
 await app.evaluate(({ shell }) => { shell.openPath = async (p) => { globalThis.opened = p; return '' } })
 await menu('Open the folder with Word files')
 for (let i = 0; i < 50 && !(await app.evaluate(() => globalThis.opened)); i++) await new Promise((r) => setTimeout(r, 100))
