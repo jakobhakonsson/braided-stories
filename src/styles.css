@@ -155,9 +155,7 @@ main::before { content: ''; position: absolute; inset: 0 0 auto; height: var(--b
 .text { font: calc(var(--book-size) * 1pt * var(--z))/var(--book-spacing) var(--book-font); }
 .tiptap { outline: 0; caret-color: var(--ink); overflow-wrap: break-word; }
 .tiptap p { margin: 0; }
-.paragraphs-indent .tiptap p + p { text-indent: 1.27cm; text-indent: calc(1.27cm * var(--z)); } /* half an inch, as Word does */
-.paragraphs-space .tiptap p + p { margin-top: .67em; }
-.tiptap p[style*='center'], .tiptap p[style*='right'], .tiptap li p { text-indent: 0 !important; }
+.tiptap p + p { margin-top: .67em; } /* 8 pt after 12 pt text, as Word does */
 .tiptap h1, .tiptap h2 { font-size: 1.25em; line-height: 1.25; margin: 1.2em 0 .5em; }
 .tiptap h3 { font-size: 1.08em; line-height: 1.25; margin: 1.1em 0 .4em; }
 .tiptap blockquote { margin: .8em 0; padding: 0 calc(1cm * var(--z)); }

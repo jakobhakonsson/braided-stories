@@ -84,9 +84,8 @@ async function toDocx(book, { page = 'A4' } = {}) {
       ...blocks(c.content.content || []),
     ]),
   ]
-  const { font, size, spacing, paragraphs } = book.format
-  const spaced = paragraphs === 'space'
-  const body = { spacing: { line: Math.round(240 * spacing), after: spaced ? 160 : 0 } }
+  const { font, size, spacing } = book.format
+  const body = { spacing: { line: Math.round(240 * spacing), after: 160 } }
   const pt = (scale) => Math.round(size * scale) * 2 // Word counts in half points
   const levelsOf = (format, text) => [0, 1, 2, 3, 4].map((level) => ({ level, format, text: text(level), alignment: D.AlignmentType.LEFT, style: { paragraph: { indent: { left: 720 * (level + 1), hanging: 360 } } } }))
   const doc = new D.Document({
@@ -100,7 +99,7 @@ async function toDocx(book, { page = 'A4' } = {}) {
         heading3: { run: { font, size: pt(1.08), bold: true, color: '000000' }, paragraph: { spacing: { before: 240, after: 120 } } },
       },
       paragraphStyles: [
-        { id: 'BodyText', name: 'Body Text', basedOn: 'Normal', quickFormat: true, paragraph: { ...body, indent: { firstLine: spaced ? 0 : 720 } } },
+        { id: 'BodyText', name: 'Body Text', basedOn: 'Normal', quickFormat: true, paragraph: body },
         { id: 'FirstParagraph', name: 'First Paragraph', basedOn: 'Normal', next: 'BodyText', quickFormat: true, paragraph: body },
         { id: 'Quote', name: 'Quote', basedOn: 'Normal', quickFormat: true, paragraph: { ...body, indent: { left: 567, right: 567 } } },
         { id: 'Subtitle', name: 'Subtitle', basedOn: 'Normal', next: 'FirstParagraph', quickFormat: true, run: { italics: true, size: pt(1.1) }, paragraph: { spacing: { after: 360 } } },
@@ -130,26 +129,23 @@ const BOOK_CSS = `
 h1 { font-size: 1.5em; line-height: 1.25; margin: 0 0 1.2em; }
 h1 small { display: block; font-size: .6em; font-weight: normal; font-style: italic; margin-top: .5em; }
 h2, h3, h4 { font-size: 1.15em; margin: 1.6em 0 .5em; }
-p { margin: 0; text-indent: 1.5em; }
-p[style*="center"], p[style*="right"], li p { text-indent: 0; }
-.break { text-align: center; text-indent: 0; margin: 1.2em 0; }
-h1 + p, h2 + p, h3 + p, h4 + p, .break + p, blockquote p { text-indent: 0; }
+p { margin: 0 0 .67em; }
+li p { margin: 0; }
+.break { text-align: center; margin: 1.2em 0; }
 blockquote { margin: 1em 1.5em; }
 .titlepage { text-align: center; padding-top: 30%; }
-.titlepage h1 { font-size: 2.2em; margin: 0 0 .5em; }
-.titlepage p { text-indent: 0; }`
+.titlepage h1 { font-size: 2.2em; margin: 0 0 .5em; }`
 const body = (c) => toHtml(c.content)
 const chapterHtml = (c) => `<h1>${escape(c.heading)}${c.sub ? `<small>${escape(c.sub)}</small>` : ''}</h1>\n${body(c)}`
 const titlePage = (book) => (book.title || book.author ? `<section class="titlepage"><h1>${escape(book.title || '')}</h1><p>${escape(book.author || '')}</p></section>` : '')
 
 // -- PDF (this page is printed by Electron) ----------------------------------
 function toPrintHtml(book, fontDir) {
-  const { font, size, spacing, paragraphs } = book.format
+  const { font, size, spacing } = book.format
   const fonts = require('node:fs').readdirSync(fontDir).filter((f) => /^literata-latin(-ext)?-wght-.*\.woff2$/.test(f)).map((f) => `@font-face { font-family: Literata; font-weight: 200 900; font-style: ${f.includes('italic') ? 'italic' : 'normal'}; ${f.includes('latin-ext') ? 'unicode-range: U+100-2BA, U+1E00-1EFF;' : 'unicode-range: U+20-FF, U+131, U+152-153, U+2000-206F, U+20AC, U+2122;'} src: url("${pathToFileURL(path.join(fontDir, f))}"); }`).join('\n')
   return `<!doctype html><html><head><meta charset="utf-8"><title>${escape(book.title || 'Book')}</title><style>${fonts}
 body { font: ${size}pt/${spacing * 1.15} "${font}", ${/Calibri|Arial/.test(font) ? 'sans-serif' : /Courier/.test(font) ? 'monospace' : 'Georgia, serif'}; margin: 0; overflow-wrap: break-word; } p { orphans: 2; widows: 2; } h1, h2, h3, h4 { break-after: avoid; }
 ${BOOK_CSS}
-${paragraphs === 'space' ? 'p { text-indent: 0; margin-bottom: .67em; }' : 'p { text-indent: 1.27cm; }\nh1 + p, h2 + p, h3 + p, h4 + p, .break, .break + p, blockquote p, li p, .titlepage p, p[style*="center"], p[style*="right"] { text-indent: 0; }'}
 section + section { break-before: page; }</style></head><body>${titlePage(book)}${book.chapters.map((c) => `<section>${chapterHtml(c)}</section>`).join('')}</body></html>`
 }
 

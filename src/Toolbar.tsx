@@ -74,7 +74,6 @@ function BookText() {
           <label>Font<select value={format.font} onChange={(e) => set({ font: e.target.value })}>{Object.keys(FONTS).map((f) => <option key={f}>{f}</option>)}</select></label>
           <label>Size<select value={format.size} onChange={(e) => set({ size: Number(e.target.value) })}>{SIZES.map((s) => <option key={s}>{s}</option>)}</select></label>
           <label>Line spacing<select value={format.spacing} onChange={(e) => set({ spacing: Number(e.target.value) })}>{SPACINGS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select></label>
-          <label>New paragraphs<select value={format.paragraphs} onChange={(e) => set({ paragraphs: e.target.value as Format['paragraphs'] })}><option value="indent">First line indented</option><option value="space">Space between</option></select></label>
         </div>
       )}
     </Popover>

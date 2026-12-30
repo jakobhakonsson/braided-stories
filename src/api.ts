@@ -5,7 +5,7 @@ export type Character = { id: string; name: string; colour: string; description:
 export type Chapter = { id: string; characterId: string | null; title: string; synopsis: string; words: number; updatedAt: number }
 export type Order = { id: string; name: string; chapterIds: string[] }
 /** How the whole book's text looks. */
-export type Format = { font: string; size: number; spacing: number; paragraphs: 'indent' | 'space' }
+export type Format = { font: string; size: number; spacing: number }
 export type Comment = { id: string; chapterId: string; author: string; body: string; createdAt: number; resolvedAt: number | null }
 export type Overview = { comments: Comment[]; format: Format; characters: Character[]; chapters: Chapter[]; bin: Chapter[]; orders: Order[] }
 export type Version = { id: string; words: number; at: number }

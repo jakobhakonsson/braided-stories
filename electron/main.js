@@ -1,5 +1,5 @@
 // The main process: owns the window, the menu, the novel's file and the backups.
-const { app, BrowserWindow, Menu, ipcMain, dialog, shell, nativeTheme, session } = require('electron')
+const { app, BrowserWindow, Menu, ipcMain, dialog, screen, shell, nativeTheme, session } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const { Store } = require('./store')
@@ -295,9 +295,33 @@ function contextMenu(_event, params) {
 // -- window ----------------------------------------------------------------
 const titleBar = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#a9a9b2' : '#5c5c66', height: 40 })
 
+/** Where the window was last time, unless that screen is no longer connected. */
+function savedBounds() {
+  const b = settings.bounds
+  if (!b) return {}
+  const { workArea: a } = screen.getDisplayMatching(b)
+  const seen = Math.min(b.x + b.width, a.x + a.width) - Math.max(b.x, a.x) > 100 && b.y >= a.y - 20 && b.y < a.y + a.height - 60
+  return seen ? b : { width: b.width, height: b.height }
+}
+
+/** An app that fails without a word is the worst kind. Say what happened, and keep a note of it. */
+function cannotStart(error) {
+  const log = path.join(DATA, 'error.log')
+  try { fs.appendFileSync(log, `${new Date().toISOString()} ${app.getVersion()} ${error?.stack ?? error}\n`) } catch { /* the message below is enough */ }
+  dialog.showErrorBox('Braid could not start', `Your writing has not been changed. It is in:\n${DATA}\n\n${error?.message ?? error}\n\nDetails: ${log}`)
+  app.exit(1)
+}
+
+function showWindow() {
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
+
 function createWindow() {
   win = new BrowserWindow({
-    width: 1200, height: 820, minWidth: 560, minHeight: 420, ...settings.bounds,
+    width: 1200, height: 820, minWidth: 560, minHeight: 420, ...savedBounds(),
     show: false, title: 'Braid',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#101012' : '#e9e9ec',
     titleBarStyle: 'hidden', titleBarOverlay: titleBar(),
@@ -305,6 +329,9 @@ function createWindow() {
   })
   win.webContents.on('did-finish-load', () => win.webContents.setZoomLevel(0)) // earlier versions zoomed the whole window
   win.once('ready-to-show', () => win.show())
+  setTimeout(() => { if (win && !win.isVisible()) win.show() }, 8000) // never stay invisible
+  win.webContents.once('did-fail-load', (_event, _code, reason) => cannotStart(new Error(`The window did not load: ${reason}`)))
+  win.webContents.on('preload-error', (_event, _file, error) => cannotStart(error))
   win.webContents.on('context-menu', contextMenu)
   // The window shows our own page and nothing else.
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -335,10 +362,21 @@ function createWindow() {
 
 // -- start -----------------------------------------------------------------
 // Two copies of the app writing to one file would overwrite each other's work.
+const RUNNING = path.join(DATA, 'running.json') // which copy is open now
+const me = { version: app.getVersion(), exe: process.execPath }
 if (!app.requestSingleInstanceLock()) {
-  app.quit()
+  // The open copy comes to the front by itself. But if that is another version, say so:
+  // otherwise it looks as if the one you just installed does nothing.
+  let other = null
+  try { other = JSON.parse(fs.readFileSync(RUNNING, 'utf8')) } catch { /* versions before 0.7.0 leave no note */ }
+  if (other?.version !== me.version || other?.exe !== me.exe) {
+    dialog.showErrorBox('Another version of Braid is open', `Close ${other ? `Braid ${other.version}` : 'the older Braid window'} first, then open this one (${me.version}) again.\n\nIf you cannot find its window, end “Braid” or “Electron” in Task Manager (Ctrl+Shift+Esc).`)
+  }
+  app.exit()
 } else {
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } })
+  try { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(RUNNING, JSON.stringify(me)) } catch { /* only a note */ }
+  app.on('quit', () => fs.rmSync(RUNNING, { force: true }))
+  app.on('second-instance', showWindow)
   app.whenReady().then(async () => {
     nativeTheme.themeSource = settings.theme
     if (!(await openStore())) return app.quit()
@@ -347,6 +385,6 @@ if (!app.requestSingleInstanceLock()) {
     nativeTheme.on('updated', () => { if (process.platform !== 'darwin') win?.setTitleBarOverlay?.(titleBar()) })
     backup()
     setInterval(() => { if (!saveIsFailing) backup() }, BACKUP_EVERY)
-  })
+  }).catch(cannotStart)
   app.on('window-all-closed', () => { try { store?.close() } finally { app.quit() } })
 }

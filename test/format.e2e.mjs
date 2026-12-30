@@ -22,6 +22,8 @@ const perLine = await page.$eval(`${text} p:nth-child(2)`, (p) => {
   for (let i = 0; i < node.length; i++) { r.setStart(node, i); r.setEnd(node, i + 1); tops.push(Math.round(r.getBoundingClientRect().top)) }
   const lines = [...new Set(tops)]; return tops.filter((t) => t === lines[1]).length // the first full line without an indent
 })
+const second = await page.$eval(`${text} p:nth-child(2)`, (p) => [getComputedStyle(p).textIndent, getComputedStyle(p).marginTop])
+assert.deepEqual(second, ['0px', '10.72px'], 'no indent, and a small gap, like Word')
 assert.ok(perLine > 70, 'characters per line: ' + perLine)
 step(`an A4 page with 2.54 cm margins, 12 pt text, about ${Math.round(perLine)} characters a line`)
 
@@ -69,7 +71,7 @@ await theme('dark'); await tool('Light page'); await wait(100)
 await shot(page, '5-light-page-dark-app'); await tool('Dark page'); await shot(page, '5-dark')
 step('the page turns light or dark on its own')
 
-await tool('Font'); await page.selectOption('.form label:nth-of-type(1) select', 'Georgia'); await page.selectOption('.form label:nth-of-type(2) select', '14'); await page.selectOption('.form label:nth-of-type(4) select', 'space')
+await tool('Font'); await page.selectOption('.form label:nth-of-type(1) select', 'Georgia'); await page.selectOption('.form label:nth-of-type(2) select', '14')
 await page.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector('.tiptap')).fontSize) > 18.6)
 await page.keyboard.press('Escape')
 await page.click('.status .icon-button[aria-label^="Larger page"]')

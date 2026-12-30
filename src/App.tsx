@@ -197,7 +197,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
 
   return (
     <AppContext value={api}>
-      <div className={`app ${sidebar && !fullScreen ? 'with-sidebar' : ''} ${fullScreen ? 'full' : ''} page-${pageIsDark ? 'dark' : 'light'} paragraphs-${overview.format.paragraphs}`} style={pageStyle(overview.format, zoom)}
+      <div className={`app ${sidebar && !fullScreen ? 'with-sidebar' : ''} ${fullScreen ? 'full' : ''} page-${pageIsDark ? 'dark' : 'light'}`} style={pageStyle(overview.format, zoom)}
         onWheel={(e) => { if (e.ctrlKey) setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)) }}
         onKeyDown={(e) => { if (e.key === 'Escape' && fullScreen && !finding) bridge.toggleFullScreen() }}>
         <div className="drag" />

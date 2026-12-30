@@ -70,7 +70,7 @@ const MIGRATIONS = [
   `,
 ]
 
-const DEFAULT_FORMAT = { font: 'Times New Roman', size: 12, spacing: 1.15, paragraphs: 'indent' }
+const DEFAULT_FORMAT = { font: 'Times New Roman', size: 12, spacing: 1.15 }
 
 const emptyDoc = () => ({ type: 'doc', content: [{ type: 'paragraph', attrs: { id: randomUUID() } }] })
 
@@ -175,9 +175,9 @@ class Store {
     const row = this.one(`SELECT value FROM meta WHERE key = 'format'`)
     return { ...DEFAULT_FORMAT, ...(row ? JSON.parse(row.value) : {}) }
   }
-  setFormat({ font, size, spacing, paragraphs }) {
+  setFormat({ font, size, spacing }) {
     if (!(size >= 6 && size <= 72) || !(spacing >= 0.8 && spacing <= 3)) throw new Error('That size does not work.')
-    this.write(() => this.run(`INSERT INTO meta VALUES ('format', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, JSON.stringify({ font, size, spacing, paragraphs })))
+    this.write(() => this.run(`INSERT INTO meta VALUES ('format', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, JSON.stringify({ font, size, spacing })))
   }
 
   content(id) {

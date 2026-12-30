@@ -38,7 +38,11 @@ jobs:
           "BRAID_APP=$($exe.FullName)" >> $env:GITHUB_ENV
           New-Item -ItemType Directory -Force shots | Out-Null
           $exe.FullName
+      - name: Open it from the Start menu
+        shell: pwsh
+        run: ./test/start.ps1
       - run: node test/app.e2e.mjs
+        if: ${{ !cancelled() }}
       - run: node test/arrange.e2e.mjs
         if: ${{ !cancelled() }}
       - run: node test/large.e2e.mjs
