@@ -5,7 +5,7 @@ import { NameForm } from './CharacterPicker'
 import { useApp } from './context'
 import { dragSource, useDropList } from './drag'
 import { Popover } from './Popover'
-import { Icon, IconButton, titleOf } from './ui'
+import { Icon, IconButton } from './ui'
 import { unplaced, type View } from './views'
 
 type Props = {
@@ -21,7 +21,7 @@ type Props = {
 }
 
 export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newChapter }: Props) {
-  const { overview, order, byId, place, unplace } = useApp()
+  const { overview, order, byId, places, place, unplace } = useApp()
   const loose = unplaced(overview, order)
   const looseIds = loose.map((c) => c.id)
   const book = useDropList(order.chapterIds, place)
@@ -33,7 +33,7 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newCha
 
   const row = (id: string, n: number | null, list: typeof book, ids: string[], move: (id: string, before: string | null) => void) => {
     const c = byId.get(id)!
-    const who = overview.characters.find((x) => x.id === c.characterId)
+    const { label, note } = places.get(id)!
     const at = ids.indexOf(id)
     const keys = (e: KeyboardEvent) => {
       if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
@@ -43,12 +43,11 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newCha
     }
     return (
       <li key={id} data-row={id} className={`row ${list.mark(id)}`} {...dragSource(id)} onKeyDown={keys}>
-        <button type="button" className="main" aria-current={id === current} title={`${titleOf(c)} · ${who?.name ?? 'No character'}\nDrag to move. Double-click to open it on its own.`}
+        <button type="button" className="main" aria-current={id === current} title={`${[label, note].filter(Boolean).join(' · ')}\nDrag to move. Double-click to open it on its own.`}
           onClick={(e) => goTo(id, e.ctrlKey)} onDoubleClick={() => open({ kind: 'chapter', id }, false)}>
           {n !== null && <span className="n">{n}</span>}
           <Badge id={c.characterId} />
-          <span className="label"><b>{titleOf(c)}</b></span>
-          {who && <small className="who">{who.name}</small>}
+          <span className="label"><b>{label}</b>{note && <small>{note}</small>}</span>
         </button>
         <RowMenu id={id} placed={n !== null} />
       </li>

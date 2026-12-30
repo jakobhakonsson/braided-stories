@@ -66,12 +66,11 @@ for (const at of [2, 5]) {
 step('lists and strikethrough survive')
 step('bold, italic, breaks and special letters survive; paragraphs have ids')
 
-async function exportAs(format, heading) {
+async function exportAs(format) {
   const out = f(`out.${format}`)
   await nextSave(out)
   await page.click('.export')
   await page.click(`.choice label:has([value=${format}])`)
-  await page.selectOption('label:has-text("Chapter headings") select', heading)
   await page.fill('.modal label:has-text("Book title") input', 'Snow & Salt')
   await page.fill('.modal label:has-text("Author") input', 'J. Writer')
   if (format === 'docx') await shot(page, '3-export')
@@ -80,19 +79,19 @@ async function exportAs(format, heading) {
   assert.equal(await page.locator('.modal .problem').count(), 0)
   return out
 }
-const word = sh('pandoc', await exportAs('docx', 'both'), '-t', 'markdown', '--wrap=none')
-assert.match(word, /# Anna\s+(::: .*\n)?\s*The road north/)
+const word = sh('pandoc', await exportAs('docx'), '-t', 'markdown', '--wrap=none')
+assert.match(word, /^# Anna\s+Snow had/m); assert.ok(!word.includes('The road north'), 'a working title stays out of the book')
 assert.match(word, /Snow had \*fallen\* & the \*\*road\*\* was gone\./)
 assert.match(word, /1\.\s+First\s+2\.\s+Second/); assert.match(word, /-\s+~~Dot~~/)
 assert.equal(word.match(/^# (Anna|Bran|Cleo)$/gm).length, 8)
 step('Word export, read back by pandoc')
 
-const pdf = sh('pdftotext', '-layout', await exportAs('pdf', 'number'), '-')
-assert.match(pdf, /Snow & Salt/); assert.match(pdf, /Chapter 8/); assert.match(pdf, /“Æbler og øl,” said Åse\./)
+const pdf = sh('pdftotext', '-layout', await exportAs('pdf'), '-')
+assert.match(pdf, /Snow & Salt/); assert.ok(pdf.match(/^\s*Anna$/gm).length > 1); assert.match(pdf, /“Æbler og øl,” said Åse\./)
 assert.match(sh('pdffonts', f('out.pdf')), /Liberation ?Serif|Times/i)
 step('PDF export, read back by pdftotext, in the chosen font')
 
-const epub = await exportAs('epub', 'character')
+const epub = await exportAs('epub')
 assert.match(sh('pandoc', epub, '-t', 'plain', '--wrap=none'), /“Æbler og øl,” said Åse\./)
 if (process.env.EPUBCHECK) { execFileSync('java', ['-jar', process.env.EPUBCHECK, epub, '-q'], { stdio: 'inherit' }); step('EPUB passes the official epubcheck') }
 step('EPUB export, read back by pandoc')

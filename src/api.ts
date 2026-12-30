@@ -9,6 +9,7 @@ export type Format = { font: string; size: number; spacing: number }
 export type Comment = { id: string; chapterId: string; author: string; body: string; createdAt: number; resolvedAt: number | null }
 /** A line between two chapters in the chart. It has no direction. */
 export type Link = { id: string; a: string; b: string; note: string }
+export type Rearranged = { chapters: { id: string; title: string; content: JSONContent }[]; made: string[]; [more: string]: unknown }
 export type Overview = { links: Link[]; comments: Comment[]; format: Format; characters: Character[]; chapters: Chapter[]; bin: Chapter[]; orders: Order[] }
 export type Version = { id: string; words: number; at: number }
 
@@ -29,6 +30,10 @@ type Store = {
   deleteComment(id: string, deleted: boolean): void
   setFormat(format: Format): void
   createCharacter(name: string): string
+  /** Both answer with what undoRearrange needs to put everything back. */
+  splitChapter(id: string, pieces: { title: string; line?: string; content: JSONContent }[]): Rearranged
+  joinChapters(id: string, second: string, content: JSONContent): Rearranged
+  undoRearrange(before: Rearranged): void
   createLink(one: string, other: string, note?: string): string
   setLinkNote(id: string, note: string): void
   deleteLink(id: string): void

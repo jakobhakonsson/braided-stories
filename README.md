@@ -33,6 +33,7 @@ An Electron app is two programs. The **main process** may touch your files. The
 | `src/comments.ts`, `src/CommentLayer.tsx` | Comments: a mark in the text, the words in the database |
 | `src/Chart.tsx` | The chart: a dot per chapter, and the lines between them |
 | `src/Characters.tsx` | The Characters tab, and the picture and description above a character's chapters |
+| `src/splitting.ts` | Recognises lines like "Chapter 4", and cuts or joins texts |
 | `src/styles.css` | All colours, sizes and spacing. The variables are at the top. |
 
 Start with `src/views.ts`: it is short, and it is the idea the whole app rests on.
@@ -72,5 +73,6 @@ is synced by OneDrive, the backups are too.
 | Bold, italic, underline, strikethrough | Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+Shift+S |
 | Open in the other half | Ctrl+click in the sidebar |
 | Open a chapter on its own | Double-click in the sidebar |
+| Split or join chapters | Right-click in the text |
 | Connect two chapters | In the Characters tab, drag from one dot to another |
 | Move a chapter | Drag, or Alt+Up / Alt+Down in the sidebar |

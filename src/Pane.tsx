@@ -10,7 +10,7 @@ import { useApp } from './context'
 import { dragSource, useDropList } from './drag'
 import { editorFor } from './hub'
 import { Popover } from './Popover'
-import { Icon, IconButton, titleOf } from './ui'
+import { Icon, IconButton } from './ui'
 import { chaptersIn, unplaced, viewName, type View } from './views'
 
 export type PaneHandle = { root: HTMLElement | null; scrollTo: (id: string, focus?: boolean) => void }
@@ -61,7 +61,8 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
         if (Math.abs(gap) > 1) box.scrollTop += gap
         if (pending && editorFor(id, box)) {
           pending = false
-          target.querySelector<HTMLTextAreaElement>('.title')?.focus({ preventScroll: true })
+          const title = target.querySelector<HTMLTextAreaElement>('.title:not(.private)')
+          if (title) title.focus({ preventScroll: true }); else editorFor(id, box)!.commands.focus('start', { scrollIntoView: false })
         }
       }
       if (performance.now() < until) requestAnimationFrame(chase)
@@ -98,8 +99,7 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
   const tools = (c: Chapter) => {
     if (!isDocument) return null
     const at = order.chapterIds.indexOf(c.id)
-    if (at < 0) return <div className="tools shown"><small>Not in the book</small></div>
-    if (view.kind === 'character') return <div className="tools shown"><small>Chapter {at + 1} in the book</small></div>
+    if (at < 0 || view.kind !== 'book') return null
     return (
       <div className="tools">
         <IconButton icon="up" label="Move up" disabled={at === 0} onClick={() => place(c.id, order.chapterIds[at - 1])} />
@@ -154,7 +154,7 @@ function Lazy({ words, root, eager, children }: { words: number; root: React.Ref
 
 /** The space between two chapters in the book: drop one here, or press + to put one in. */
 function Gap({ before, after, first }: { before: string | null; after: string | null; first?: boolean }) {
-  const { overview, order, place, createChapter } = useApp()
+  const { overview, order, places, place, createChapter } = useApp()
   const drop = useDropList([], (id) => { if (id !== before && id !== after) place(id, before) })
   const loose = unplaced(overview, order)
   const add = () => createChapter({ placed: true, afterId: after })
@@ -167,7 +167,7 @@ function Gap({ before, after, first }: { before: string | null; after: string | 
           {loose.length > 0 && <h4>Not in the book</h4>}
           {loose.map((c) => (
             <div className="option" key={c.id}><button type="button" className="main" onClick={() => { close(); place(c.id, before) }}>
-              <Badge id={c.characterId} /><span>{titleOf(c)}</span>
+              <Badge id={c.characterId} /><span>{places.get(c.id)?.label}</span>
             </button></div>
           ))}
           {first && !loose.length && <p className="hint">Every chapter is already in the book.</p>}

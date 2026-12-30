@@ -125,7 +125,7 @@ assert.match(text(second), /WALKED/)
 step('the cursor moves between chapters')
 
 await page.click('.title >> nth=0'); await page.keyboard.press('End'); await page.keyboard.type(' again')
-await page.waitForFunction(() => document.querySelector('ol .row b').textContent.endsWith(' again'))
+await page.waitForFunction(() => document.querySelector('ol .row small').textContent.endsWith(' again'))
 await page.click('.new'); await wait(400)
 await page.keyboard.type('Freshly made')
 await page.waitForFunction(() => [...document.querySelectorAll('ol .row b')].some((b) => b.textContent === 'Freshly made'))

@@ -267,6 +267,91 @@ class Store {
     return { words }
   }
 
+  // -- splitting and joining -------------------------------------------------
+  // Both answer with a note of how things were, which `undoRearrange` puts back.
+  remember(ids) {
+    return {
+      chapters: ids.map((id) => ({ id, title: this.one('SELECT title FROM chapters WHERE id = ?', id).title, content: this.content(id) })),
+      comments: ids.flatMap((id) => this.all('SELECT id, chapter_id AS chapterId FROM comments WHERE chapter_id = ?', id)),
+      made: [], binned: [], links: [],
+    }
+  }
+  /** Comments belong to the chapter that has their mark. */
+  moveComments(content, chapterId) {
+    const marked = new Set()
+    const look = (node) => { for (const m of node.marks ?? []) if (m.type === 'comment') marked.add(m.attrs.id); node.content?.forEach(look) }
+    look(content)
+    for (const id of marked) this.run('UPDATE comments SET chapter_id = ? WHERE id = ?', chapterId, id)
+  }
+  /** The first piece stays in this chapter. The others become new ones, right after it in every book. */
+  splitChapter(id, pieces) {
+    const [first, ...rest] = pieces
+    const row = this.one('SELECT title, content, character_id AS characterId FROM chapters WHERE id = ? AND deleted_at IS NULL', id)
+    if (!row || !rest.length) throw new Error('There is nothing to split.')
+    const size = (doc) => countWords(plainText(doc))
+    if (pieces.reduce((n, p) => n + size(p.content) + countWords(p.line ?? ''), 0) // the line "Chapter 4" has left the text
+      < size(JSON.parse(row.content))) throw new Error('Refused: some words would be lost.')
+    const undo = this.remember([id])
+    this.write(() => {
+      this.keepVersion(id)
+      const now = this.now()
+      this.run('UPDATE chapters SET title = ?, content = ?, words = ?, updated_at = ? WHERE id = ?', first.title, JSON.stringify(first.content), size(first.content), now, id)
+      let last = id
+      for (const { title, content } of rest) {
+        const next = this.createChapter({ characterId: row.characterId, title, content })
+        for (const { id: order } of this.all('SELECT id FROM orders')) {
+          const ids = this.orderIds(order)
+          const at = ids.indexOf(last)
+          if (at >= 0) { ids.splice(at + 1, 0, next); this.writeOrder(order, ids) }
+        }
+        const { rank } = this.one('SELECT rank FROM chapters WHERE id = ?', last)
+        this.run('UPDATE chapters SET rank = rank + 1 WHERE rank > ?', rank)
+        this.run('UPDATE chapters SET rank = ? WHERE id = ?', rank + 1, next)
+        this.moveComments(content, next)
+        undo.made.push(next)
+        last = next
+      }
+      this.moveComments(first.content, id) // a comment across a cut stays with its beginning
+    })
+    return undo
+  }
+  /** `content` is the text of both. The second chapter goes to the bin, with its own text still in it. */
+  joinChapters(id, second, content) {
+    const size = (doc) => countWords(plainText(doc))
+    if (size(content) < size(this.content(id)) + size(this.content(second))) throw new Error('Refused: some words would be lost.')
+    const undo = this.remember([id, second])
+    this.write(() => {
+      this.keepVersion(id)
+      this.run('UPDATE chapters SET content = ?, words = ?, updated_at = ? WHERE id = ?', JSON.stringify(content), size(content), this.now(), id)
+      this.run('UPDATE comments SET chapter_id = ? WHERE chapter_id = ?', id, second)
+      for (const link of this.all('SELECT a, b, note FROM links WHERE a = ? OR b = ?', second, second)) {
+        const other = link.a === second ? link.b : link.a
+        if (other === id || this.one('SELECT 1 FROM links WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', id, other, other, id)) continue
+        undo.links.push(this.createLink(id, other, link.note))
+      }
+      this.deleteChapter(second)
+      undo.binned.push(second)
+    })
+    return undo
+  }
+  undoRearrange({ chapters, comments, made, binned, links }) {
+    this.write(() => {
+      for (const { id, title, content } of chapters) {
+        this.keepVersion(id)
+        this.run('UPDATE chapters SET title = ?, content = ?, words = ?, updated_at = ? WHERE id = ?', title, JSON.stringify(content), countWords(plainText(content)), this.now(), id)
+      }
+      for (const c of comments) this.run('UPDATE comments SET chapter_id = ? WHERE id = ?', c.chapterId, c.id)
+      binned.forEach((id) => this.restoreChapter(id))
+      links.forEach((id) => this.deleteLink(id))
+      // Something written in a new chapter since then is kept in the bin.
+      for (const id of made) {
+        const row = this.one('SELECT created_at = updated_at AS untouched FROM chapters WHERE id = ?', id)
+        if (row?.untouched && !this.one('SELECT 1 FROM comments WHERE chapter_id = ?', id)) this.run('DELETE FROM chapters WHERE id = ?', id)
+        else this.deleteChapter(id)
+      }
+    })
+  }
+
   deleteChapter(id) { this.write(() => this.run('UPDATE chapters SET deleted_at = ? WHERE id = ?', this.now(), id)) }
   restoreChapter(id) { this.write(() => this.run('UPDATE chapters SET deleted_at = NULL WHERE id = ?', id)) }
 

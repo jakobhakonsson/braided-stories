@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { store } from './api'
 import { useApp } from './context'
 import { bestSplit, splitDocument, toElements, type ImportFile, type Split } from './importing'
+import { noteFrom } from './splitting'
 import { Modal, words } from './ui'
 import type { View } from './views'
 
@@ -25,7 +26,7 @@ export function ImportDialog({ files, onClose, show }: { files: ImportFile[]; on
   const count = chosen.flat().length
 
   const run = () => act(async () => {
-    const ids = await store.importChapters(chosen.map((chapters, i) => ({ character: choices[i].character, chapters: chapters.map(({ title, content, comments }) => ({ title, content, comments })) })).filter((f) => f.chapters.length), placed ? order.id : null)
+    const ids = await store.importChapters(chosen.map((chapters, i) => ({ character: choices[i].character, chapters: chapters.map(({ title, content, comments }) => ({ title: choices[i].character.trim() ? noteFrom(title, choices[i].character) : title, content, comments })) })).filter((f) => f.chapters.length), placed ? order.id : null)
     toast(`Imported ${count} ${count === 1 ? 'chapter' : 'chapters'}`)
     // Show what just came in, instead of whatever was open before.
     const now = await store.overview()

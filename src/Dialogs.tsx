@@ -3,13 +3,13 @@ import { Editor, EditorContent } from '@tiptap/react'
 import { store, type Chapter, type Version } from './api'
 import { readOnlyExtensions } from './editing'
 import { editorFor, saveAll } from './hub'
-import { Modal, titleOf, words } from './ui'
+import { Modal, words } from './ui'
 import { useApp } from './context'
 
 const when = (at: number) => new Date(at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 export function VersionsDialog({ chapter, onClose }: { chapter: Chapter; onClose: () => void }) {
-  const { act, toast } = useApp()
+  const { act, toast, places } = useApp()
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
   const [editor, setEditor] = useState<Editor | null>(null)
@@ -39,7 +39,7 @@ export function VersionsDialog({ chapter, onClose }: { chapter: Chapter; onClose
   })
 
   return (
-    <Modal title={`Older versions of ${titleOf(chapter)}`} onClose={onClose} className="versions">
+    <Modal title={`Older versions of ${places.get(chapter.id)?.label}`} onClose={onClose} className="versions">
       {versions?.length === 0 && <p className="hint">None yet. While you write, Braid keeps a version every five minutes, and always before a large deletion.</p>}
       {!!versions?.length && (
         <div className="split">
@@ -57,12 +57,12 @@ export function VersionsDialog({ chapter, onClose }: { chapter: Chapter; onClose
 }
 
 export function BinDialog({ onClose, onRestored }: { onClose: () => void; onRestored: (id: string) => void }) {
-  const { overview, act } = useApp()
+  const { overview, act, places } = useApp()
   return (
     <Modal title="Deleted chapters" onClose={onClose}>
       {overview.bin.length === 0 ? <p className="hint">Nothing here. Deleted chapters are kept here until you want them back.</p> : (
         <ul className="bin">{overview.bin.map((c) => (
-          <li key={c.id}><span>{titleOf(c)}<small>{words(c.words)}</small></span>
+          <li key={c.id}><span>{[places.get(c.id)?.label, places.get(c.id)?.note].filter(Boolean).join(' · ')}<small>{words(c.words)}</small></span>
             <button type="button" onClick={() => void act(async () => { await store.restoreChapter(c.id); onRestored(c.id) })}>Restore</button></li>
         ))}</ul>
       )}

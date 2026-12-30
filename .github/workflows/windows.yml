@@ -55,6 +55,8 @@ jobs:
         if: ${{ !cancelled() }}
       - run: node test/characters.e2e.mjs
         if: ${{ !cancelled() }}
+      - run: node test/split.e2e.mjs
+        if: ${{ !cancelled() }}
       - run: node test/realmouse.e2e.mjs
         if: ${{ !cancelled() }}
       - run: node test/files.e2e.mjs

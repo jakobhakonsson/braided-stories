@@ -5,8 +5,8 @@ import { saveAll } from './hub'
 import { Modal } from './ui'
 import type { View } from './views'
 
-export type ExportSettings = { format: 'docx' | 'pdf' | 'epub'; heading: 'title' | 'number' | 'character' | 'both'; page: 'A4' | 'A5' | 'Letter'; title: string; author: string; comments: boolean }
-const DEFAULTS: ExportSettings = { format: 'docx', heading: 'title', page: 'A4', title: '', author: '', comments: false }
+export type ExportSettings = { format: 'docx' | 'pdf' | 'epub'; page: 'A4' | 'A5' | 'Letter'; title: string; author: string; comments: boolean }
+const DEFAULTS: ExportSettings = { format: 'docx', page: 'A4', title: '', author: '', comments: false }
 
 export function ExportDialog({ view, saved, onClose }: { view: View; saved?: Partial<ExportSettings>; onClose: () => void }) {
   const { overview, order, toast } = useApp()
@@ -40,10 +40,6 @@ export function ExportDialog({ view, saved, onClose }: { view: View; saved?: Par
             <label key={value}><input type="radio" name="format" value={value} checked={form.format === value} onChange={() => set({ format: value })} />{name}</label>
           ))}
         </fieldset>
-        <label>Chapter headings<select value={form.heading} onChange={(e) => set({ heading: e.target.value as any })}>
-          <option value="title">Chapter title</option><option value="number">Number, then title</option>
-          <option value="character">Character name</option><option value="both">Character name, then title</option>
-        </select></label>
         {form.format !== 'epub' && <label>Page size<select value={form.page} onChange={(e) => set({ page: e.target.value as any })}><option>A4</option><option>A5</option><option>Letter</option></select></label>}
         <label>Book title<input value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder="Leave empty for no title page" /></label>
         <label>Author<input value={form.author} onChange={(e) => set({ author: e.target.value })} spellCheck={false} /></label>

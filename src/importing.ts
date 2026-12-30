@@ -4,6 +4,7 @@ import { DOMParser as EditorParser } from '@tiptap/pm/model'
 import type { JSONContent } from '@tiptap/core'
 import { commentIds } from './comments'
 import { schema } from './editing'
+import { isChapterLine as fits } from './splitting'
 
 export type ImportFile = { name: string; notes?: boolean } & (
   | { kind: 'html'; html: string; comments?: string } | { kind: 'odt'; content: string; styles: string } | { kind: 'text'; text: string } | { kind: 'error'; error: string })
@@ -166,8 +167,7 @@ function readOdt(content: string, stylesXml: string, box: HTMLElement) {
 
 // -- cutting it into chapters ----------------------------------------------------
 const isPage = (e: Element) => e.nodeName === 'HR' && e.className === PAGE
-const CHAPTER_LINE = /^(chapter|kapitel|part|del|prologue|epilogue|prolog|epilog)\b/i
-const isChapterLine = (e: Element) => /^(P|H\d)$/.test(e.nodeName) && e.textContent!.trim().length < 80 && CHAPTER_LINE.test(e.textContent!.trim())
+const isChapterLine = (e: Element) => /^(P|H\d)$/.test(e.nodeName) && fits(e.textContent!)
 
 /** The heading size used for chapters: the largest one that appears more than once. */
 function chapterLevel(box: HTMLElement) {

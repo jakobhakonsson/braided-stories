@@ -165,7 +165,7 @@ async function openStore() {
 // -- talking to the window -------------------------------------------------
 const ALLOWED = new Set([
   'overview', 'content', 'createChapter', 'importChapters', 'updateChapter', 'saveContent', 'deleteChapter', 'restoreChapter',
-  'snapshot', 'versions', 'versionContent', 'setFormat', 'saveComment', 'resolveComment', 'deleteComment', 'createLink', 'setLinkNote', 'deleteLink', 'createCharacter', 'renameCharacter', 'updateCharacter', 'picture', 'deleteCharacter',
+  'snapshot', 'versions', 'versionContent', 'setFormat', 'saveComment', 'resolveComment', 'deleteComment', 'splitChapter', 'joinChapters', 'undoRearrange', 'createLink', 'setLinkNote', 'deleteLink', 'createCharacter', 'renameCharacter', 'updateCharacter', 'picture', 'deleteCharacter',
   'placeChapter', 'unplaceChapter', 'createOrder', 'renameOrder', 'deleteOrder',
 ])
 ipcMain.handle('store', (_event, method, args) => {
@@ -294,6 +294,13 @@ function contextMenu(_event, params) {
     items.push({ label: 'Add to dictionary', click: () => session.defaultSession.addWordToSpellCheckerDictionary(params.misspelledWord) }, { type: 'separator' })
   }
   items.push({ role: 'cut', enabled: params.editFlags.canCut }, { role: 'copy', enabled: params.editFlags.canCopy }, { role: 'paste', enabled: params.editFlags.canPaste }, { role: 'pasteAndMatchStyle', label: 'Paste without formatting', enabled: params.editFlags.canPaste })
+  if (params.isEditable && ['none', undefined].includes(params.formControlType)) { // the text of a chapter, not a title or a search field
+    const at = { x: params.x, y: params.y }
+    items.push({ type: 'separator' },
+      { label: 'Split: start a new chapter at this paragraph', click: () => command('split-here', at) },
+      { label: 'Join with this character’s previous chapter', click: () => command('join-previous', at) },
+      { label: 'Find “Chapter 1” lines and split there…', click: () => command('find-chapters', at) })
+  }
   Menu.buildFromTemplate(items).popup({ window: win })
 }
 

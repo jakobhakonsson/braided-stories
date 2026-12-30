@@ -7,7 +7,7 @@ const D = require('docx')
 const { escape, toHtml } = require('./backup')
 
 /** Gather what to export. `what` is {kind:'book', orderId} or {kind:'character', id, orderId}. */
-function collect(store, { what, heading, title, author, comments: withComments = false }) {
+function collect(store, { what, title, author, comments: withComments = false }) {
   const { chapters, characters, orders, comments } = store.overview()
   const byId = new Map(chapters.map((c) => [c.id, c]))
   const placed = orders.find((o) => o.id === what.orderId).chapterIds
@@ -18,13 +18,8 @@ function collect(store, { what, heading, title, author, comments: withComments =
     chapters: list.map((id, i) => {
       const c = byId.get(id)
       const who = characters.find((x) => x.id === c.characterId)?.name ?? ''
-      const [main, sub] = {
-        title: [c.title || `Chapter ${i + 1}`, ''],
-        number: [`Chapter ${i + 1}`, c.title],
-        character: [who || c.title || `Chapter ${i + 1}`, ''],
-        both: [who || c.title || `Chapter ${i + 1}`, who ? c.title : ''],
-      }[heading]
-      return { heading: main, sub, content: store.content(id) }
+      // The title of a character's chapter is a note to the writer, and stays out of the book.
+      return { heading: who || c.title || `Chapter ${i + 1}`, content: store.content(id) }
     }),
   }
 }
@@ -80,7 +75,6 @@ async function toDocx(book, { page = 'A4' } = {}) {
     ...(book.author ? [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.TextRun(book.author)] })] : []),
     ...book.chapters.flatMap((c, i) => [
       new D.Paragraph({ heading: D.HeadingLevel.HEADING_1, pageBreakBefore: i > 0 || !!(book.title || book.author), children: [new D.TextRun(c.heading)] }),
-      ...(c.sub ? [new D.Paragraph({ style: 'Subtitle', children: [new D.TextRun(c.sub)] })] : []),
       ...blocks(c.content.content || []),
     ]),
   ]
@@ -127,7 +121,6 @@ async function toDocx(book, { page = 'A4' } = {}) {
 // -- shared HTML -------------------------------------------------------------
 const BOOK_CSS = `
 h1 { font-size: 1.5em; line-height: 1.25; margin: 0 0 1.2em; }
-h1 small { display: block; font-size: .6em; font-weight: normal; font-style: italic; margin-top: .5em; }
 h2, h3, h4 { font-size: 1.15em; margin: 1.6em 0 .5em; }
 p { margin: 0 0 .67em; }
 li p { margin: 0; }
@@ -136,7 +129,7 @@ blockquote { margin: 1em 1.5em; }
 .titlepage { text-align: center; padding-top: 30%; }
 .titlepage h1 { font-size: 2.2em; margin: 0 0 .5em; }`
 const body = (c) => toHtml(c.content)
-const chapterHtml = (c) => `<h1>${escape(c.heading)}${c.sub ? `<small>${escape(c.sub)}</small>` : ''}</h1>\n${body(c)}`
+const chapterHtml = (c) => `<h1>${escape(c.heading)}</h1>\n${body(c)}`
 const titlePage = (book) => (book.title || book.author ? `<section class="titlepage"><h1>${escape(book.title || '')}</h1><p>${escape(book.author || '')}</p></section>` : '')
 
 // -- PDF (this page is printed by Electron) ----------------------------------
@@ -160,7 +153,7 @@ async function toEpub(book, { language = 'en', now = new Date() } = {}) {
   const front = titlePage(book)
   const pages = [
     ...(front ? [{ id: 'titlepage', html: xhtml(title, front) }] : []),
-    ...book.chapters.map((c, i) => ({ id: `chapter-${i + 1}`, label: [c.heading, c.sub].filter(Boolean).join(': '), html: xhtml(c.heading, `<section>${chapterHtml(c)}</section>`) })),
+    ...book.chapters.map((c, i) => ({ id: `chapter-${i + 1}`, label: c.heading, html: xhtml(c.heading, `<section>${chapterHtml(c)}</section>`) })),
   ]
   // The format demands that this file comes first and is not compressed.
   zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' })

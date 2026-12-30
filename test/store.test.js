@@ -191,3 +191,39 @@ test('a line between two chapters has no direction and survives the bin', () => 
   assert.deepEqual(store.overview().links, [])
   store.close()
 })
+
+test('split and join: comments, lines and every book follow, and both can be undone', () => {
+  const { store, order, clock } = setup()
+  const said = (text, comment) => ({ type: 'paragraph', content: [{ type: 'text', text, ...(comment ? { marks: [{ type: 'comment', attrs: { id: comment } }] } : {}) }] })
+  const whole = { type: 'doc', content: [said('first half', 'c1'), said('second half', 'c2')] }
+  const anna = store.createCharacter('Anna')
+  const a = store.createChapter({ characterId: anna, title: 'A', content: whole, orderId: order })
+  const z = store.createChapter({ title: 'Z', orderId: order })
+  const copy = store.createOrder('Other', order)
+  store.saveComment({ id: 'c1', chapterId: a, body: '1' }); store.saveComment({ id: 'c2', chapterId: a, body: '2' })
+  const state = () => { const o = store.overview(); return { chapters: o.chapters.map((c) => [c.id, c.title, c.words, c.characterId]), orders: o.orders.map((x) => x.chapterIds), comments: o.comments.map((c) => [c.id, c.chapterId]), links: o.links.map((l) => [l.a, l.b]), text: store.content(a) } }
+  const before = state()
+  const pieces = [{ title: 'A', content: { type: 'doc', content: [whole.content[0]] } }, { title: 'B', content: { type: 'doc', content: [whole.content[1]] } }]
+  assert.throws(() => store.splitChapter(a, [pieces[0], { title: '', content: doc('') }]), /lost/)
+  const undo = store.splitChapter(a, pieces)
+  const b = undo.made[0]
+  for (const o of store.overview().orders) assert.equal(o.chapterIds.indexOf(b), o.chapterIds.indexOf(a) + 1)
+  assert.deepEqual(store.overview().comments.map((c) => c.chapterId), [a, b])
+  assert.equal(store.overview().chapters.find((c) => c.id === b).characterId, anna)
+  const chapters = store.overview().chapters.map((c) => c.id); assert.equal(chapters.indexOf(b), chapters.indexOf(a) + 1)
+
+  store.createLink(b, z, 'they meet')
+  const apart = state()
+  const undoJoin = store.joinChapters(a, b, whole)
+  assert.deepEqual(store.overview().comments.map((c) => c.chapterId), [a, a])
+  assert.equal(store.overview().links[0].note, 'they meet')
+  assert.ok([store.overview().links[0].a, store.overview().links[0].b].includes(a))
+  clock.t += 1000
+  store.undoRearrange(undoJoin)
+  assert.deepEqual(state(), apart)
+  store.deleteLink(store.overview().links[0].id)
+  store.undoRearrange(undo)
+  assert.deepEqual(state(), before)
+  assert.ok(copy)
+  store.close()
+})

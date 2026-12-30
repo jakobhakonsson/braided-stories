@@ -82,6 +82,21 @@ export function register(id: string, editor: Editor) {
   }
 }
 
+/** Shows a text that the store has already saved. It cannot be undone with Ctrl+Z, which would bring back half of a change. */
+export function show(id: string, doc: JSONContent) {
+  clearTimeout(timers.get(id))
+  dirty.delete(id)
+  held.delete(id)
+  if (!dirty.size && state === 'saving') setState('saved')
+  for (const editor of open.get(id) ?? []) editor.chain().setMeta(MIRRORED, true).setMeta('addToHistory', false).setContent(doc).run()
+}
+/** No typing in these chapters while they are being rearranged. Returns the function that ends it. */
+export function lock(ids: string[]) {
+  const editors = ids.flatMap((id) => [...(open.get(id) ?? [])])
+  editors.forEach((editor) => editor.setEditable(false, false))
+  return () => editors.forEach((editor) => { if (!editor.isDestroyed) editor.setEditable(true, false) })
+}
+
 function markDirty(id: string) {
   const since = dirty.get(id) ?? Date.now()
   dirty.set(id, since)

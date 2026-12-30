@@ -1,7 +1,6 @@
 // Small shared pieces.
 import type React from 'react'
 import { useEffect, useRef, type ReactNode } from 'react'
-import type { Chapter } from './api'
 
 const paths: Record<string, string> = {
   sidebar: 'M2.5 3.5h11v9h-11zM6.5 3.5v9',
@@ -60,6 +59,5 @@ export function Modal({ title, onClose, children, className = '' }: { title: str
   )
 }
 
-export const titleOf = (chapter?: Chapter) => chapter?.title.trim() || 'Untitled'
 export const number = (n: number) => n.toLocaleString()
 export const words = (n: number) => `${number(n)} ${n === 1 ? 'word' : 'words'}`

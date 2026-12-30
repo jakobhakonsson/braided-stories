@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { Editor } from '@tiptap/react'
-import { bridge, store, type Overview } from './api'
+import type { Editor, JSONContent } from '@tiptap/react'
+import { bridge, store, type Overview, type Rearranged } from './api'
 import { drawComments, markForComment } from './comments'
 import { AppContext, type App as AppApi } from './context'
-import { openEditors, saveAll, saveState, setWordsListener } from './hub'
+import { editorFor, load, lock, openEditors, saveAll, saveState, setWordsListener, show as showText } from './hub'
 import { BinDialog, VersionsDialog } from './Dialogs'
 import { ExportDialog } from './ExportDialog'
 import { FindBar } from './FindBar'
@@ -12,10 +12,12 @@ import type { ImportFile } from './importing'
 import { Pane, type PaneHandle } from './Pane'
 import { Sidebar } from './Sidebar'
 import { clampZoom, pageStyle, stepZoom, ZOOMS } from './format'
+import { SplitDialog } from './SplitDialog'
+import { chapterLines, cut, join } from './splitting'
 import { Popover } from './Popover'
 import { Toolbar } from './Toolbar'
-import { Icon, IconButton, number, titleOf, words } from './ui'
-import { chaptersIn, exists, type View } from './views'
+import { Icon, IconButton, number, words } from './ui'
+import { chaptersIn, exists, places as namePlaces, type View } from './views'
 
 type PaneState = { key: number; view: View; current: string | null }
 let paneKeys = 0
@@ -56,6 +58,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
 
   const order = overview.orders.find((o) => o.id === orderId) ?? overview.orders[0]
   const byId = useMemo(() => new Map(overview.chapters.map((c) => [c.id, c])), [overview])
+  const places = useMemo(() => namePlaces(overview, order), [overview, order])
+  const nameOf = (id: string) => places.get(id)?.label ?? 'Untitled'
   const focused = panes.find((p) => p.key === focusedKey) ?? panes[0]
   const chapter = focused.current ? byId.get(focused.current) : undefined
 
@@ -109,15 +113,63 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     setActiveComment(id)
   }
 
+  // -- splitting and joining -------------------------------------------------
+  const [splitting, setSplitting] = useState<{ id: string; doc: JSONContent } | null>(null)
+  /** Which chapter, and which of its blocks, is at this place in the window. */
+  const textAt = ({ x, y }: { x: number; y: number }) => {
+    const box = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-chapter]')
+    const id = box?.dataset.chapter
+    const editor = id && editorFor(id, box)
+    if (!editor) return null
+    const pos = editor.view.posAtCoords({ left: x, top: y })?.pos
+    return pos !== undefined ? { id, block: editor.state.doc.resolve(pos).index(0) } : null
+  }
+  /** Saves, changes the store, then shows the result. Typing waits for that moment. */
+  const rearrange = async (ids: string[], work: () => Promise<Rearranged | void>) => {
+    const unlock = lock(ids)
+    try {
+      if (!(await saveAll())) throw new Error('Your latest changes could not be saved first.')
+      const before = await work()
+      for (const id of ids) showText(id, await store.content(id))
+      return before
+    } finally { unlock() }
+  }
+  const undoRearranged = (ids: string[], before: Rearranged) => () => rearrange(ids, () => store.undoRearrange(before))
+  const nameOwner = (id: string) => places.get(id)?.owner ?? undefined
+  const splitAt = (id: string, at: number[], many: boolean) => act(async () => {
+    const pieces = cut(await load(id), at, byId.get(id)!.title, nameOwner(id))
+    const before = await rearrange([id], () => store.splitChapter(id, pieces))
+    if (!before) return
+    setSplitting(null)
+    const characterId = byId.get(id)!.characterId
+    if (focused.view.kind === 'chapter') show(focused.key, characterId ? { kind: 'character', id: characterId } : { kind: 'chapter', id: before.made[0] })
+    if (!many) scrollSoon(focused.key, before.made[0])
+    undoable(many ? `Split into ${pieces.length} chapters` : 'Split into two chapters', undoRearranged([id], before))
+  })
+  const joinPrevious = (id: string) => {
+    const characterId = byId.get(id)!.characterId
+    const theirs = [...order.chapterIds.map((c) => byId.get(c)!), ...overview.chapters.filter((c) => !order.chapterIds.includes(c.id))].filter((c) => c.characterId === characterId)
+    const previous = theirs[theirs.findIndex((c) => c.id === id) - 1]
+    if (!previous) return toast('There is no earlier chapter to join it with')
+    return act(async () => {
+      const both = join(await load(previous.id), await load(id), nameOwner(id) ? '' : byId.get(id)!.title)
+      const before = await rearrange([previous.id, id], () => store.joinChapters(previous.id, id, both))
+      if (!before) return
+      if (focused.view.kind === 'chapter') show(focused.key, { kind: 'chapter', id: previous.id })
+      undoable(`Joined with “${nameOf(previous.id)}”`, undoRearranged([previous.id, id], before))
+    })
+  }
+
   const api: AppApi = {
+    suggestSplit: (id) => void load(id).then((doc) => (chapterLines(doc).some((p) => p > 0) ? setSplitting({ id, doc }) : toast('No lines like “Chapter 1” in this chapter'))),
     commenting: { active: activeComment, setActive: setActiveComment, draft, setDraft, showResolved },
-    overview, order, byId, act, toast,
+    overview, order, byId, places, act, toast,
     place: (id, before) => {
       const was = where(id)
       if (was === before || id === before) return
       void act(async () => {
         await store.placeChapter(order.id, id, before)
-        undoable(was === undefined ? `“${titleOf(byId.get(id))}” is in the book` : `Moved “${titleOf(byId.get(id))}”`,
+        undoable(was === undefined ? `“${nameOf(id)}” is in the book` : `Moved “${nameOf(id)}”`,
           () => (was === undefined ? store.unplaceChapter(order.id, id) : store.placeChapter(order.id, id, was)))
       })
     },
@@ -125,7 +177,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       const was = where(id)
       void act(async () => {
         await (before === undefined ? store.unplaceChapter(order.id, id) : store.unplaceChapter(order.id, id, before))
-        if (was !== undefined) undoable(`“${titleOf(byId.get(id))}” is out of the book`, () => store.placeChapter(order.id, id, was))
+        if (was !== undefined) undoable(`“${nameOf(id)}” is out of the book`, () => store.placeChapter(order.id, id, was))
       })
     },
     createChapter: ({ characterId, placed, afterId }) => void act(async () => {
@@ -140,7 +192,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       const at = order.chapterIds.indexOf(id)
       const next = order.chapterIds[at + 1] ?? order.chapterIds[at - 1]
       setPanes((all) => all.map((p) => (p.view.kind === 'chapter' && p.view.id === id ? { ...pane(next && at >= 0 ? { kind: 'chapter', id: next } : { kind: 'book' }), key: p.key } : p)))
-      undoable(`Deleted “${titleOf(byId.get(id))}”`, () => store.restoreChapter(id))
+      undoable(`Deleted “${nameOf(id)}”`, () => store.restoreChapter(id))
     }),
   }
 
@@ -180,6 +232,17 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     'resolved-comments': () => { setShowResolved(!showResolved); toast(showResolved ? 'Resolved comments are hidden' : 'Showing resolved comments') },
     find: () => { if (!['board', 'characters'].includes(focused.view.kind)) setFinding(true) },
     update: (state) => setUpdate(state),
+    'split-here': (at) => {
+      const found = textAt(at)
+      if (!found) return
+      if (!found.block) return toast('This is already the start of the chapter')
+      void splitAt(found.id, [found.block], false)
+    },
+    'join-previous': (at) => { const found = textAt(at); if (found) void joinPrevious(found.id) },
+    'find-chapters': (at) => {
+      const found = textAt(at)
+      if (found) api.suggestSplit(found.id)
+    },
     characters: () => show(focused.key, { kind: 'characters' }),
     board: () => show(focused.key, { kind: 'board' }),
     versions: () => { if (chapter) setDialog('versions') },
@@ -246,6 +309,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
         </main>
         {dialog === 'versions' && chapter && <VersionsDialog chapter={chapter} onClose={() => setDialog(null)} />}
         {dialog === 'bin' && <BinDialog onClose={() => setDialog(null)} onRestored={() => {}} />}
+        {splitting && <SplitDialog title={nameOf(splitting.id)} doc={splitting.doc} onClose={() => setSplitting(null)} onSplit={(at) => void splitAt(splitting.id, at, true)} />}
         {dialog === 'export' && <ExportDialog view={exportView} saved={exportSettings.current} onClose={() => { setDialog(null); void bridge.settings().then((now) => { exportSettings.current = now.export }) }} />}
         {importing && <ImportDialog files={importing} show={(view) => show(focused.key, view)} onClose={() => setImporting(null)} />}
         {toastState && <div className="toast" role="status">{toastState.text}{toastState.undo && <button type="button" onClick={toastState.undo}>Undo</button>}</div>}

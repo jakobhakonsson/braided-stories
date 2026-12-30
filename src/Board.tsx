@@ -6,7 +6,7 @@ import { CharacterPicker } from './CharacterPicker'
 import { TitleField } from './ChapterEditor'
 import { useApp } from './context'
 import { dragSource, useDropList } from './drag'
-import { Icon, IconButton, titleOf, words } from './ui'
+import { Icon, IconButton, words } from './ui'
 import { unplaced } from './views'
 
 export function Board({ current, onCurrent, open }: { current: string | null; onCurrent: (id: string) => void; open: (id: string, aside: boolean) => void }) {
@@ -32,7 +32,8 @@ export function Board({ current, onCurrent, open }: { current: string | null; on
 }
 
 function Card({ chapter, n, mark, current, onCurrent, open }: { chapter: Chapter; n: number | null; mark: string; current: boolean; onCurrent: (id: string) => void; open: (id: string, aside: boolean) => void }) {
-  const { overview, act } = useApp()
+  const { overview, act, places } = useApp()
+  const { label, own } = places.get(chapter.id)!
   const [typing, setTyping] = useState(false) // a card you are typing in must not start a drag when you select text
   const [text, setText] = useState(chapter.synopsis)
   useEffect(() => { if (!typing) setText(chapter.synopsis) }, [chapter.synopsis, typing])
@@ -43,10 +44,11 @@ function Card({ chapter, n, mark, current, onCurrent, open }: { chapter: Chapter
       <header>
         {n !== null && <span className="n">{n}</span>}
         <CharacterPicker value={chapter.characterId} onChange={(characterId) => void act(() => store.updateChapter(chapter.id, { characterId }))} />
-        <IconButton icon="open" label={`Open ${titleOf(chapter)} (Ctrl+click: to the side)`} onClick={(e) => open(chapter.id, !!e?.ctrlKey)} />
+        {own && <span className="n own">{own}</span>}
+        <IconButton icon="open" label={`Open ${label} (Ctrl+click: to the side)`} onClick={(e) => open(chapter.id, !!e?.ctrlKey)} />
       </header>
       <TitleField chapter={chapter} onEnter={() => {}} />
-      <textarea className="synopsis" value={text} placeholder="What happens here?" aria-label={`Summary of ${titleOf(chapter)}`}
+      <textarea className="synopsis" value={text} placeholder="What happens here?" aria-label={`Summary of ${label}`}
         onChange={(e) => { setText(e.target.value); const synopsis = e.target.value; void act(() => store.updateChapter(chapter.id, { synopsis })) }} />
       <small>{words(chapter.words)}</small>
     </li>

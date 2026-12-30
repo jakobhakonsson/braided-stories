@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { store, type Chapter, type Link } from './api'
 import { useApp } from './context'
-import { Icon, titleOf } from './ui'
+import { Icon } from './ui'
 import { chaptersIn } from './views'
 
 const COLUMN = 150, ROW = 60, HEAD = 122, DOT = 24 // pixels; DOT matches .dot in styles.css
@@ -24,7 +24,7 @@ function curve(a: Point, b: Point) {
 }
 
 export function Chart({ heading, tail, openChapter }: { heading: (id: string) => React.ReactNode; tail: React.ReactNode; openChapter: (id: string, aside: boolean) => void }) {
-  const { overview, order, act, toast, createChapter } = useApp()
+  const { overview, order, places, act, toast, createChapter } = useApp()
   const box = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState<{ from: string; to: Point; over: string | null } | null>(null)
   const [dot, setDot] = useState<string | null>(null) // pointed at
@@ -97,7 +97,7 @@ export function Chart({ heading, tail, openChapter }: { heading: (id: string) =>
           {columns.map((c, i) => c.chapters.length > 1 && <line key={c.id ?? ''} className="spine" style={{ stroke: c.colour }} x1={(i + 0.5) * COLUMN} x2={(i + 0.5) * COLUMN} y1={HEAD + ROW / 2} y2={HEAD + (c.chapters.length - 0.5) * ROW} />)}
           {links.map(({ link, a, b, d }) => (
             <g key={link.id} data-link={link.id} tabIndex={0} role="button" className={`link ${[line, editing].includes(link.id) || dot === link.a || dot === link.b ? 'lit' : ''}`}
-              aria-label={`${a.name}, ${titleOf(a.chapter)}, is connected to ${b.name}, ${titleOf(b.chapter)}. ${link.note}`}
+              aria-label={`${places.get(link.a)!.label} is connected to ${places.get(link.b)!.label}. ${link.note}`}
               onPointerEnter={() => setLine(link.id)} onPointerLeave={() => setLine(null)} onFocus={() => setLine(link.id)} onBlur={() => setLine(null)}
               onClick={() => setEditing(link.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setEditing(link.id) } }}>
               <path className="wide" d={d} /><path d={d} />
@@ -109,7 +109,7 @@ export function Chart({ heading, tail, openChapter }: { heading: (id: string) =>
           <button key={chapter.id} type="button" data-dot={chapter.id}
             className={`dot ${order.chapterIds.includes(chapter.id) ? '' : 'hollow'} ${near.has(chapter.id) || draft?.from === chapter.id || draft?.over === chapter.id ? 'lit' : ''}`}
             style={{ '--accent': c.colour, left: (i + 0.5) * COLUMN - DOT / 2, top: HEAD + (row + 0.5) * ROW - DOT / 2 } as any}
-            aria-label={`${c.name}, chapter ${row + 1}: ${titleOf(chapter)}`}
+            aria-label={`${c.name}, chapter ${row + 1}. ${places.get(chapter.id)!.note}`}
             onPointerDown={(e) => press(e, chapter.id)} onClick={(e) => { if (e.detail === 0) openChapter(chapter.id, e.ctrlKey) /* from the keyboard */ }}
             onPointerEnter={() => setDot(chapter.id)} onPointerLeave={() => setDot(null)} onFocus={() => setDot(chapter.id)} onBlur={() => setDot(null)}>{row + 1}</button>
         )))}
@@ -117,7 +117,7 @@ export function Chart({ heading, tail, openChapter }: { heading: (id: string) =>
           <button key={c.id} type="button" className="icon-button more" title={`New chapter for ${c.name}`} aria-label={`New chapter for ${c.name}`} style={{ left: (i + 0.5) * COLUMN - 14, top: HEAD + (c.chapters.length + 0.5) * ROW - 14 }}
             onClick={() => createChapter({ characterId: c.id, placed: false })}><Icon name="plus" /></button>
         ))}
-        {shownDot && <div className="tip" style={{ left: shownDot.x + DOT / 2 + 8, top: shownDot.y }}><b>{titleOf(shownDot.chapter)}</b>
+        {shownDot && <div className="tip" style={{ left: shownDot.x + DOT / 2 + 8, top: shownDot.y }}><b>{places.get(shownDot.chapter.id)!.label}</b>{places.get(shownDot.chapter.id)!.note && <span>{places.get(shownDot.chapter.id)!.note}</span>}
           <small>{order.chapterIds.includes(shownDot.chapter.id) ? `Chapter ${order.chapterIds.indexOf(shownDot.chapter.id) + 1} in the book` : 'Not in the book'}</small></div>}
         {shownLine && !draft && <div className="tip note" style={{ left: shownLine.middle.x, top: shownLine.middle.y }}>{shownLine.link.note || <em>No note yet. Click to write one.</em>}</div>}
         {edited && <NoteEditor key={edited.link.id} link={edited.link} title={`${edited.a.name} ${edited.a.row + 1} and ${edited.b.name} ${edited.b.row + 1}`}
