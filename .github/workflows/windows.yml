@@ -1,0 +1,58 @@
+# Builds the installer on a real Windows machine, installs it there, and drives the
+# installed app through the tests. The download appears at the bottom of the run's page.
+name: Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      SHOTS: ${{ github.workspace }}/shots
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - name: Install it
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release/Braid-Setup-*.exe
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter Braid.exe | Select-Object -First 1
+          if (-not $exe) { throw 'The installer did not install Braid.exe' }
+          "BRAID_APP=$($exe.FullName)" >> $env:GITHUB_ENV
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $exe.FullName
+      - run: node test/app.e2e.mjs
+      - run: node test/arrange.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node test/large.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node test/board.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node test/files.e2e.mjs
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: Braid-installer
+          path: release/Braid-Setup-*.exe
+          compression-level: 0
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots
+          path: shots
