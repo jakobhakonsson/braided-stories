@@ -8,6 +8,7 @@ const paths: Record<string, string> = {
   plus: 'M8 3.5v9M3.5 8h9',
   minus: 'M3.5 8h9',
   close: 'M4.5 4.5l7 7M11.5 4.5l-7 7',
+  back: 'M9.5 4.5L6 8l3.5 3.5',
   up: 'M4.5 9.5L8 6l3.5 3.5',
   down: 'M4.5 6.5L8 10l3.5-3.5',
   full: 'M6 2.5H2.5V6M10 2.5h3.5V6M6 13.5H2.5V10M10 13.5h3.5V10',

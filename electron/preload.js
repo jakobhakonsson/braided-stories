@@ -4,6 +4,13 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('braid', {
   store: (method, ...args) => ipcRenderer.invoke('store', method, args),
+  projects: () => ipcRenderer.invoke('projects'),
+  openRecent: () => ipcRenderer.invoke('open-recent'),
+  openProject: (id) => ipcRenderer.invoke('open-project', id),
+  createProject: (name) => ipcRenderer.invoke('create-project', name),
+  renameProject: (id, name) => ipcRenderer.invoke('rename-project', id, name),
+  deleteProject: (id) => ipcRenderer.invoke('delete-project', id),
+  showProjects: () => ipcRenderer.send('show-projects'),
   settings: () => ipcRenderer.invoke('settings'),
   setSetting: (key, value) => ipcRenderer.invoke('set-setting', key, value),
   exportBook: (options) => ipcRenderer.invoke('export', options),

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { store } from './api'
+import { bridge, store } from './api'
 import { Badge } from './Badge'
 import { NameForm } from './CharacterPicker'
 import { useApp } from './context'
@@ -18,9 +18,10 @@ type Props = {
   goTo: (id: string, aside: boolean) => void
   chooseOrder: (id: string) => void
   newChapter: () => void
+  project: string
 }
 
-export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newChapter }: Props) {
+export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newChapter, project }: Props) {
   const { overview, order, byId, places, place, unplace } = useApp()
   const loose = unplaced(overview, order)
   const looseIds = loose.map((c) => c.id)
@@ -56,6 +57,7 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newCha
 
   return (
     <nav className="sidebar" aria-label="Chapters" inert={hidden}>
+      <button type="button" className="to-projects" title="All projects (Ctrl+Shift+P)" onClick={() => bridge.showProjects()}><Icon name="back" /><span>{project}</span></button>
       <div className="heading tabs">
         <button type="button" className="main" aria-current={view.kind === 'book'} onClick={(e) => open({ kind: 'book' }, e.ctrlKey)}>Book</button>
         <button type="button" className="main" aria-current={view.kind === 'board'} onClick={(e) => open({ kind: 'board' }, e.ctrlKey)}>Corkboard</button>

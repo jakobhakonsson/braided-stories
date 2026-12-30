@@ -6,6 +6,7 @@ const { Store } = require('./store')
 const { makeBackup, swapIn } = require('./backup')
 const { readForImport, EXTENSIONS } = require('./importing')
 const { updateCopies } = require('./copies')
+const { Projects } = require('./projects')
 const { setUpUpdates } = require('./updating')
 const { collect, toDocx, toEpub, toPrintHtml } = require('./exporting')
 
@@ -13,12 +14,13 @@ const { collect, toDocx, toEpub, toPrintHtml } = require('./exporting')
 if (process.env.BRAID_DATA) app.setPath('userData', process.env.BRAID_DATA)
 
 const DATA = app.getPath('userData')
-const DATABASE = path.join(DATA, 'novel.db')
+const projects = new Projects(DATA)
 const SETTINGS = path.join(DATA, 'settings.json')
 const BACKUP_EVERY = 15 * 60_000
 
 let win = null
-let store = null
+let store = null // the open project's database, or null on the start page
+let project = null // { id, name, folder, settings }
 let closing = false
 let updates = null
 let saveIsFailing = false
@@ -27,8 +29,6 @@ let saveIsFailing = false
 const settings = {
   theme: 'system',
   sidebar: true,
-  panes: null,
-  order: null,
   bounds: null,
   backupDir: process.env.BRAID_DATA ? path.join(DATA, 'Backups') : path.join(app.getPath('documents'), 'Braid backups'),
   wordDir: process.env.BRAID_DATA ? path.join(DATA, 'Word files') : path.join(app.getPath('documents'), 'Braid Word files'),
@@ -41,11 +41,25 @@ function setSetting(key, value) {
   fs.renameSync(SETTINGS + '.tmp', SETTINGS)
 }
 
+// Some settings belong to one book: which chapters were open, which order, how it was exported.
+const OF_PROJECT = ['panes', 'order', 'export']
+function setProjectSetting(key, value) {
+  if (!project) return
+  project.settings[key] = value
+  const file = path.join(projects.dir(project.id), 'settings.json')
+  fs.writeFileSync(file + '.tmp', JSON.stringify(project.settings, null, 2))
+  fs.renameSync(file + '.tmp', file)
+}
+const backupFolder = () => path.join(settings.backupDir, project.folder)
+const wordFolder = () => path.join(settings.wordDir, project.folder)
+
 // -- backups ---------------------------------------------------------------
 let backupWarned = false
 function backup(options) {
+  if (!store) return null
   try {
-    const made = makeBackup(store, settings.backupDir, options)
+    projects.count(project.id, store)
+    const made = makeBackup(store, backupFolder(), options)
     backupWarned = false
     return made
   } catch (error) {
@@ -70,16 +84,16 @@ async function chooseBackupFolder() {
 
 // -- a Word file for every character -------------------------------------------
 let copying = null
-const wordFolder = () => path.join(settings.wordDir, 'My novel') // a folder of its own, so there is room for more books beside it
 let copyAgain = null
 let copyProblem = '' // what the window was last told, so it is told once
 /** Answers with null when all files are up to date, or else with what is wrong. */
 async function copyToWord() {
   await copying // one at a time
+  if (!store) return null
   copying = (async () => {
     clearTimeout(copyAgain)
     try {
-      const { blocked } = await updateCopies(store, { dir: wordFolder(), list: path.join(DATA, 'word-files.json'), orderId: settings.order })
+      const { blocked } = await updateCopies(store, { dir: wordFolder(), list: path.join(projects.dir(project.id), 'word-files.json'), orderId: project.settings.order })
       if (!blocked.length) return null
       return `${blocked.join(' and ')} ${blocked.length > 1 ? 'are' : 'is'} open in another program, so Braid could not update ${blocked.length > 1 ? 'them' : 'it'}.`
     } catch (error) {
@@ -106,7 +120,7 @@ async function chooseWordFolder() {
 }
 
 async function pickBackup(parent) {
-  const options = { title: 'Choose a backup', defaultPath: settings.backupDir, properties: ['openFile'], filters: [{ name: 'Braid backup', extensions: ['braid'] }] }
+  const options = { title: 'Choose a backup', defaultPath: fs.existsSync(backupFolder()) ? backupFolder() : settings.backupDir, properties: ['openFile'], filters: [{ name: 'Braid backup', extensions: ['braid'] }] }
   const { canceled, filePaths } = await (parent ? dialog.showOpenDialog(parent, options) : dialog.showOpenDialog(options))
   return canceled ? null : filePaths[0]
 }
@@ -124,11 +138,11 @@ async function restoreBackup() {
   if (!backup({ force: true })) return void dialog.showErrorBox('Nothing was replaced', 'The current novel could not be backed up first.')
   store.close()
   try {
-    swapIn(file, DATABASE)
+    swapIn(file, projects.database(project.id))
   } catch (error) {
     dialog.showErrorBox('That backup could not be used', `Nothing was replaced.\n\n${error.message}`)
   }
-  store = new Store(DATABASE)
+  store = new Store(projects.database(project.id))
   win.reload()
 }
 
@@ -179,27 +193,101 @@ async function exportBook(options) {
   return path.basename(filePath)
 }
 
-// -- opening the novel -----------------------------------------------------
-async function openStore() {
-  fs.mkdirSync(DATA, { recursive: true })
+// -- opening and leaving a project ----------------------------------------------
+async function openProject(id) {
+  if (store) throw new Error('Another project is still open.')
+  const found = projects.list().find((p) => p.id === id)
+  if (!found) throw new Error('That project is no longer there.')
+  project = { id, name: found.name, folder: found.folder, settings: {} }
+  try { project.settings = JSON.parse(fs.readFileSync(path.join(projects.dir(id), 'settings.json'), 'utf8')) } catch { /* the first time */ }
+  const file = projects.database(id)
   for (;;) {
     try {
-      store = new Store(DATABASE)
-      return true
+      store = new Store(file)
+      break
     } catch (error) {
       // Never start over with an empty novel here: that would look like everything was lost.
-      const { response } = await dialog.showMessageBox({
-        type: 'error', buttons: ['Restore a backup…', 'Show the files', 'Quit'], defaultId: 0, cancelId: 2,
-        message: 'Braid could not open your novel.', detail: `${error.message}\n\nNothing has been changed. The file is:\n${DATABASE}`,
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'error', buttons: ['Restore a backup…', 'Show the files', 'Cancel'], defaultId: 0, cancelId: 2,
+        message: `Braid could not open “${project.name}”.`, detail: `${error.message}\n\nNothing has been changed. The file is:\n${file}`,
       })
-      if (response === 1) shell.showItemInFolder(DATABASE)
-      if (response !== 0) return false
-      const file = await pickBackup(null)
-      if (!file) continue
-      try { swapIn(file, DATABASE) } catch (e) { dialog.showErrorBox('That backup could not be used', e.message) }
+      if (response === 1) shell.showItemInFolder(file)
+      const chosen = response === 0 ? await pickBackup(win) : null
+      if (response !== 0) { project = null; return false }
+      if (!chosen) continue
+      try { swapIn(chosen, file) } catch (e) { dialog.showErrorBox('That backup could not be used', e.message) }
     }
   }
+  projects.write(id, { openedAt: Date.now() })
+  backup()
+  setTimeout(copyToWord, 4000)
+  buildMenu()
+  return true
 }
+/** Everything is saved, backed up and copied before the project closes. False: it stays open. */
+async function leaveProject() {
+  if (!store) return true
+  if (!(await askWindowToSave())) { dialog.showErrorBox('The project is still open', 'Your latest changes could not be saved, so Braid did not close it.'); return false }
+  backup()
+  const problem = await finishCopies()
+  if (problem) await dialog.showMessageBox(win, { type: 'info', message: problem, detail: 'Your text is safe in Braid. The Word file is updated the next time you open this project.' })
+  clearTimeout(copyAgain)
+  await copying
+  store.close()
+  store = null
+  project = null
+  buildMenu()
+  return true
+}
+let leaving = false
+async function showProjects() {
+  if (!store || leaving || closing) return
+  leaving = true
+  win.setEnabled(false) // or the last letters typed after saving would be lost
+  try { if (await leaveProject()) win.reload() } finally { leaving = false; win.setEnabled(true); win.focus() }
+}
+// Braid opens where you left off. After that, the arrow back leads to the start page.
+let started = false
+ipcMain.handle('open-recent', async () => {
+  const [recent] = projects.list()
+  if (started || store || !recent) return
+  started = true
+  await openProject(recent.id)
+})
+
+ipcMain.handle('projects', () => projects.list().map(({ folder, ...p }) => p))
+ipcMain.handle('open-project', (_event, id) => openProject(id))
+ipcMain.handle('create-project', (_event, name) => projects.create(name))
+ipcMain.on('show-projects', showProjects)
+ipcMain.handle('rename-project', (_event, id, name) => {
+  const clean = String(name).trim()
+  const was = projects.list().find((p) => p.id === id)
+  if (!clean || !was || store) return
+  projects.write(id, { name: clean, folder: was.folder })
+  // The folders with backups and Word files follow, if nothing in them is in use.
+  const folder = projects.freeFolder(clean, id)
+  const moves = [settings.backupDir, settings.wordDir].map((dir) => [path.join(dir, was.folder), path.join(dir, folder)]).filter(([from]) => fs.existsSync(from))
+  if (folder === was.folder || moves.some(([from, to]) => fs.existsSync(to) && from.toLowerCase() !== to.toLowerCase())) return
+  const done = []
+  try {
+    for (const move of moves) { fs.renameSync(...move); done.push(move) }
+    const list = path.join(projects.dir(id), 'word-files.json')
+    if (fs.existsSync(list)) fs.writeFileSync(list, JSON.stringify({ ...JSON.parse(fs.readFileSync(list, 'utf8')), dir: path.join(settings.wordDir, folder) }))
+    projects.write(id, { folder })
+  } catch (error) {
+    console.error('The folders keep their old name:', error.message)
+    for (const [from, to] of done.reverse()) try { fs.renameSync(to, from) } catch { /* then a new folder is made */ }
+  }
+})
+ipcMain.handle('delete-project', async (_event, id) => {
+  const found = projects.list().find((p) => p.id === id)
+  if (!found || store) return
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: ['Move to Recycle Bin', 'Cancel'], defaultId: 1, cancelId: 1,
+    message: `Delete “${found.name}”?`, detail: 'The whole project goes to the Recycle Bin. Its backups and Word files stay where they are.',
+  })
+  if (response === 0) await shell.trashItem(projects.dir(id))
+})
 
 // -- talking to the window -------------------------------------------------
 const ALLOWED = new Set([
@@ -209,11 +297,13 @@ const ALLOWED = new Set([
 ])
 ipcMain.handle('store', (_event, method, args) => {
   if (!ALLOWED.has(method)) throw new Error('Unknown request: ' + method)
+  if (!store) throw new Error('No project is open.')
   return store[method](...args)
 })
-ipcMain.handle('settings', () => settings)
+ipcMain.handle('settings', () => ({ ...settings, ...project?.settings, project: project && { id: project.id, name: project.name } }))
 ipcMain.handle('set-setting', (_event, key, value) => {
-  if (['sidebar', 'panes', 'order', 'export', 'zoom', 'page'].includes(key)) setSetting(key, value)
+  if (OF_PROJECT.includes(key)) setProjectSetting(key, value)
+  else if (['sidebar', 'zoom', 'page'].includes(key)) setSetting(key, value)
 })
 ipcMain.on('toggle-full-screen', () => win.setFullScreen(!win.isFullScreen()))
 ipcMain.on('save-failed', (_event, failed) => { saveIsFailing = failed })
@@ -253,10 +343,12 @@ function buildMenu() {
     .map((code) => ({ code, label: label(code) })).sort((a, b) => a.label.localeCompare(b.label))
   const active = session.defaultSession.getSpellCheckerLanguages()
 
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
+  const template = [
     {
       label: 'File',
       submenu: [
+        { label: 'All projects', accelerator: 'CmdOrCtrl+Shift+P', click: showProjects },
+        { type: 'separator' },
         { label: 'New chapter', accelerator: 'CmdOrCtrl+N', click: () => command('new-chapter') },
         { type: 'separator' },
         { label: 'Import…', accelerator: 'CmdOrCtrl+O', click: importFiles },
@@ -270,7 +362,7 @@ function buildMenu() {
             if (made) command('toast', 'Backup made')
           },
         },
-        { label: 'Open backup folder', click: () => { fs.mkdirSync(settings.backupDir, { recursive: true }); shell.openPath(settings.backupDir) } },
+        { label: 'Open backup folder', click: () => { fs.mkdirSync(backupFolder(), { recursive: true }); shell.openPath(backupFolder()) } },
         { label: 'Open the folder with Word files', click: async () => { await askWindowToSave(); await copyToWord(); fs.mkdirSync(wordFolder(), { recursive: true }); shell.openPath(wordFolder()) } },
         { label: 'Change the folder for Word files…', click: chooseWordFolder },
         { label: 'Change backup folder…', click: chooseBackupFolder },
@@ -323,7 +415,11 @@ function buildMenu() {
         },
       })),
     },
-  ]))
+  ]
+  // On the start page, only what makes sense without a book.
+  const general = /^(Check for updates|Quit|Full screen|App colours)/
+  if (!store) for (const menu of template.slice(0, 3)) for (const item of menu.submenu) if (item.label && !general.test(item.label)) item.enabled = false
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
 function contextMenu(_event, params) {
@@ -397,7 +493,7 @@ function createWindow() {
     if (closing) return
     event.preventDefault()
     closing = true
-    const saved = await askWindowToSave()
+    const saved = !store || (await askWindowToSave())
     if (!saved) {
       const { response } = await dialog.showMessageBox(win, {
         type: 'warning', buttons: ['Keep Braid open', 'Close anyway'], defaultId: 0, cancelId: 0,
@@ -436,12 +532,16 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', showWindow)
   app.whenReady().then(async () => {
     nativeTheme.themeSource = settings.theme
-    if (!(await openStore())) return app.quit()
+    fs.mkdirSync(DATA, { recursive: true })
+    // The novel of an older Braid becomes the first project.
+    const { panes, order, export: exporting, ...rest } = settings
+    projects.adopt({ settings, backup: (old) => makeBackup(old, settings.backupDir, { force: true }) })
+    if (panes !== undefined || order !== undefined || exporting !== undefined) { for (const key of OF_PROJECT) delete settings[key]; setSetting('theme', rest.theme) }
     updates = setUpUpdates({
       tell: (state) => command('update', state),
       leave: async () => {
         win.setEnabled(false) // or the last letters typed after saving would be lost
-        if (!(await askWindowToSave())) { win.setEnabled(true); return false }
+        if (store && !(await askWindowToSave())) { win.setEnabled(true); return false }
         if (!win.isFullScreen()) setSetting('bounds', win.getNormalBounds())
         backup({ force: true })
         await finishCopies()
@@ -452,8 +552,6 @@ if (!app.requestSingleInstanceLock()) {
     buildMenu()
     createWindow()
     nativeTheme.on('updated', () => { if (process.platform !== 'darwin') win?.setTitleBarOverlay?.(titleBar()) })
-    backup()
-    setTimeout(copyToWord, 4000)
     setInterval(() => { if (!saveIsFailing) { backup(); void copyToWord() } }, BACKUP_EVERY)
   }).catch(cannotStart)
   app.on('window-all-closed', () => { try { store?.close() } finally { app.quit() } })

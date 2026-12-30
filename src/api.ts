@@ -9,6 +9,7 @@ export type Format = { font: string; size: number; spacing: number }
 export type Comment = { id: string; chapterId: string; author: string; body: string; createdAt: number; resolvedAt: number | null }
 /** A line between two chapters in the chart. It has no direction. */
 export type Link = { id: string; a: string; b: string; note: string }
+export type Project = { id: string; name: string; openedAt: number; words: number | null; chapters: number | null }
 export type Rearranged = { chapters: { id: string; title: string; content: JSONContent }[]; made: string[]; [more: string]: unknown }
 export type Overview = { links: Link[]; comments: Comment[]; format: Format; characters: Character[]; chapters: Chapter[]; bin: Chapter[]; orders: Order[] }
 export type Version = { id: string; words: number; at: number }
@@ -50,6 +51,16 @@ type Store = {
 
 type Bridge = {
   store(method: string, ...args: unknown[]): Promise<any>
+  projects(): Promise<Project[]>
+  /** Opens the project used last, but only when Braid has just started. */
+  openRecent(): Promise<void>
+  /** False when it could not be opened and the person chose to leave it. */
+  openProject(id: string): Promise<boolean>
+  createProject(name: string): Promise<string>
+  renameProject(id: string, name: string): Promise<void>
+  deleteProject(id: string): Promise<void>
+  /** Save, close this project and go to the start page. */
+  showProjects(): void
   settings(): Promise<Record<string, any>>
   setSetting(key: string, value: unknown): Promise<void>
   /** Resolves to the file name, or null if the save dialog was cancelled. */

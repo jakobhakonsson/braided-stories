@@ -123,14 +123,14 @@ main::before { content: ''; position: absolute; inset: 0 0 auto; height: var(--b
 @container main (max-width: 930px) {
   .toolbar { top: var(--bar) !important; left: 0 !important; right: 0; padding: 0 8px; background: var(--side); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
   .toolbar > :last-child { position: sticky; right: 0; background: var(--side); }
-  .panes { margin-top: var(--bar); }
-  .full .panes { margin-top: 0; }
+  .toolbar ~ .panes { margin-top: var(--bar); }
+  .full .toolbar ~ .panes { margin-top: 0; }
 }
 /* With the sidebar hidden, its buttons need room in that row too. */
 @container main (max-width: 1115px) {
   .app:not(.with-sidebar) .toolbar { top: var(--bar) !important; left: 0 !important; right: 0; padding: 0 8px; background: var(--side); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-  .app:not(.with-sidebar) .panes { margin-top: var(--bar); }
-  .app.full:not(.with-sidebar) .panes { margin-top: 0; }
+  .app:not(.with-sidebar) .toolbar ~ .panes { margin-top: var(--bar); }
+  .app.full:not(.with-sidebar) .toolbar ~ .panes { margin-top: 0; }
 }
 
 /* -- the page: A4, with Word's margins. --z is the zoom. -- */
@@ -230,6 +230,29 @@ main::before { content: ''; position: absolute; inset: 0 0 auto; height: var(--b
 .new-card button:hover { color: var(--ink); border-color: var(--soft); }
 .card.drop-here::before, .drop-last .new-card::before { content: ''; position: absolute; top: 0; bottom: 0; left: -9px; right: auto; width: 2px; height: auto; border-radius: 1px; background: var(--ink); }
 .new-card { position: relative; }
+
+/* -- start page -- */
+.start { height: 100%; overflow: auto; }
+.start main { container: none; display: block; width: min(560px, 100% - 48px); height: auto; margin: 0 auto; padding: 16vh 0 60px; background: none; }
+.start main::before { display: none; }
+.start li:has(.project:focus-visible) { outline: 2px solid var(--ink); outline-offset: 1px; }
+.start .project:focus-visible { outline: none; }
+.start h1 { font: 600 34px/1.2 'Literata Variable', Georgia, serif; margin: 0 0 28px; }
+.start ul { display: grid; gap: 8px; margin-bottom: 20px; }
+.start li { display: flex; align-items: center; gap: 2px; padding-right: 8px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); }
+.start li > .icon-button { opacity: 0; }
+.start li:hover > .icon-button, .start li > .icon-button:focus-visible { opacity: 1; }
+.start li > form { flex: 1; padding: 14px 10px; }
+.project { flex: 1; min-width: 0; text-align: left; padding: 14px 18px; border-radius: 10px; display: grid; gap: 3px; }
+.project b { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start main > form { display: flex; gap: 8px; }
+.start main > form input { flex: 1; min-width: 0; background: var(--page); border: 1px solid var(--line); border-radius: 7px; padding: 9px 12px; }
+.start .primary { display: flex; align-items: center; gap: 7px; }
+.update-row { margin-top: 28px; }
+.to-projects { flex: none; align-self: flex-start; max-width: 100%; margin: 0 0 6px; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 4px 8px 4px 4px; border-radius: 6px; font-weight: 600; }
+.to-projects span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.to-projects svg { flex: none; }
+.to-projects:hover { background: var(--hover); }
 
 /* -- splitting -- */
 .split-hint { display: flex; align-items: center; gap: 4px; margin-bottom: 20px; padding: 6px 6px 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); font-size: 13px; }

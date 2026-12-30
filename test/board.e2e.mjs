@@ -46,6 +46,13 @@ await page.click('.cards >> nth=0 >> .new-card button'); await wait(300)
 await page.keyboard.type('Brand new')
 await page.waitForFunction(() => [...document.querySelectorAll('ol .row b')].at(-1).textContent === 'Brand new')
 step('open a card here or to the side; new cards')
+// The toolbar shows only beside text
+if (await page.locator('.pane').count() > 1) { await page.locator('.pane [aria-label^=Close]').last().click(); await wait(200) }
+const shown = async (view, expected) => { await page.click(`.tabs button:text-is("${view}")`); await wait(200); assert.equal(await page.locator('.toolbar').count(), expected, view) }
+await shown('Corkboard', 0); await shown('Characters', 0); await shown('Book', 1)
+await page.click('.tabs button:text-is("Corkboard")', { modifiers: ['Control'] }); await wait(200)
+assert.equal(await page.locator('.toolbar').count(), 1)
+step('the toolbar is there for text, also side by side, and gone on the corkboard and chart')
 assert.deepEqual(run.problems, [])
 await quit(run)
 console.log('Stage 4 passed')

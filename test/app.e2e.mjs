@@ -45,7 +45,7 @@ await page.click('.tiptap'); await page.keyboard.press('Control+End')
 await page.keyboard.type('QUITNOW')
 await quit(run)
 assert.match(JSON.stringify(query(data, 'SELECT content FROM chapters')), /QUITNOW/)
-assert.ok(fs.readdirSync(path.join(data, 'Backups')).filter((f) => f.endsWith('.braid')).length >= 1)
+assert.ok(fs.readdirSync(path.join(data, 'Backups', 'My novel')).filter((f) => f.endsWith('.braid')).length >= 1)
 step('closing right after a keystroke saves it, and makes a backup')
 
 run = await start(data); page = run.page

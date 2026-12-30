@@ -15,6 +15,7 @@ import { clampZoom, pageStyle, stepZoom, ZOOMS } from './format'
 import { SplitDialog } from './SplitDialog'
 import { chapterLines, cut, join } from './splitting'
 import { Popover } from './Popover'
+import { UpdateButton } from './UpdateButton'
 import { Toolbar } from './Toolbar'
 import { Icon, IconButton, number, words } from './ui'
 import { chaptersIn, exists, places as namePlaces, type View } from './views'
@@ -43,7 +44,6 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const [importing, setImporting] = useState<ImportFile[] | null>(null)
   const [exportView, setExportView] = useState<View>({ kind: 'book' })
   const exportSettings = useRef(settings.export)
-  const [update, setUpdate] = useState<{ version: string; percent?: number } | null>(null)
   const [finding, setFinding] = useState(false)
   const [toastState, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
   const active = useRef<Editor | null>(null)
@@ -231,7 +231,6 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     comment,
     'resolved-comments': () => { setShowResolved(!showResolved); toast(showResolved ? 'Resolved comments are hidden' : 'Showing resolved comments') },
     find: () => { if (!['board', 'characters'].includes(focused.view.kind)) setFinding(true) },
-    update: (state) => setUpdate(state),
     'split-here': (at) => {
       const found = textAt(at)
       if (!found) return
@@ -258,6 +257,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   useEffect(() => bridge.onCommand((name, value) => latest.current[name]?.(value)), [])
 
   const inView = chaptersIn(focused.view, overview, order)
+  // The toolbar is for text, so it only shows when a pane has some.
+  const hasText = panes.some((p) => ['book', 'character', 'chapter'].includes(p.view.kind) && chaptersIn(p.view, overview, order).length > 0)
   const sum = (list: { words: number }[]) => list.reduce((n, c) => n + c.words, 0)
 
   return (
@@ -272,9 +273,9 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
           <IconButton icon="menu" label="Menu" onClick={() => bridge.openMenu()} />
           <button type="button" className="export" title="Export the book as Word, PDF or e-book (Ctrl+E)" onClick={() => { setExportView({ kind: 'book' }); setDialog('export') }}><Icon name="export" />Export</button>
         </div>
-        <Sidebar view={focused.view} current={focused.current} hidden={!sidebar || fullScreen} open={open} goTo={goTo} chooseOrder={chooseOrder} newChapter={newChapter} />
+        <Sidebar project={settings.project.name} view={focused.view} current={focused.current} hidden={!sidebar || fullScreen} open={open} goTo={goTo} chooseOrder={chooseOrder} newChapter={newChapter} />
         <main>
-          <Toolbar editor={editor} dark={pageIsDark} setDark={setPageDark} comment={comment} />
+          {hasText && <Toolbar editor={editor} dark={pageIsDark} setDark={setPageDark} comment={comment} />}
           {finding && <FindBar key={focused.key} chapterIds={inView.map((c) => c.id)} pane={() => handles.current.get(focused.key)?.root}
             reveal={(id) => handles.current.get(focused.key)?.scrollTo(id)} onClose={() => { setFinding(false); active.current?.commands.focus() }} />}
           <div className="panes">
@@ -288,9 +289,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
             ))}
           </div>
           <footer className="status">
-            {update && (update.percent === undefined
-              ? <button type="button" className="update" title="Braid saves your text, installs the update and opens again" onClick={() => bridge.update()}>Update to {update.version}</button>
-              : <span className="updating" role="status">{update.percent < 100 ? `Downloading the update, ${update.percent}%` : 'Installing. Braid opens again by itself.'}</span>)}
+            <UpdateButton />
             {saving === 'failed'
               ? <strong role="alert">Not saved. Braid keeps trying; don’t close it yet.</strong>
               : <>{chapter && <span>{words(chapter.words)}</span>}

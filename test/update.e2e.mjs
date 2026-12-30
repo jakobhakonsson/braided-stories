@@ -9,7 +9,7 @@ import http from 'node:http'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { _electron } from 'playwright-core'
-import { wait } from './harness.mjs'
+import { projectDir, wait } from './harness.mjs'
 
 const name = fs.readdirSync('release').find((f) => /^Braid-Setup-.*\.exe$/.test(f))
 const setup = fs.readFileSync(path.join('release', name))
@@ -33,6 +33,8 @@ const running = () => execFileSync('powershell', ['-NoProfile', '-Command', '@(G
 const app = await _electron.launch({ executablePath: process.env.BRAID_APP, args: ['--no-sandbox'], env: { ...process.env, BRAID_UPDATES: `http://127.0.0.1:${server.address().port}` } })
 const page = await app.firstWindow(); page.setDefaultTimeout(30000)
 await app.evaluate(({ dialog }) => { globalThis.said = []; dialog.showMessageBox = async (o) => { globalThis.said.push(o.message + ' ' + o.detail); return { response: 0 } } })
+await page.waitForSelector('.app, .start')
+if (await page.locator('.start').count()) { await page.fill('.start input', 'My novel'); await page.keyboard.press('Enter'); await page.waitForSelector('.app') }
 await page.waitForSelector('.update')
 console.log('✓ offers the update:', await page.textContent('.update'))
 
@@ -52,7 +54,7 @@ console.log('✓ closed itself')
 let now = ''
 for (let i = 0; i < 120 && !now; i++) { await wait(500); now = running() }
 assert.ok(now && now !== String(pid), 'reopened')
-const db = new DatabaseSync(path.join(process.env.APPDATA, 'Braid', 'novel.db'))
+const db = new DatabaseSync(path.join(projectDir(path.join(process.env.APPDATA, 'Braid')), 'novel.db'))
 const text = db.prepare('SELECT content FROM chapters').all().map((r) => r.content).join(); db.close()
 assert.ok(text.includes(words), 'the last words are saved')
 console.log('✓ installed, open again, and the last words are there')

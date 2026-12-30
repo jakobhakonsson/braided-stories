@@ -28,6 +28,17 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist
+      # Someone with a novel in an older version, in the real data folder, installs this one over it.
+      - name: Write in 0.10.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.10.0 --pattern '*.exe' --dir older
+          Start-Process (Get-ChildItem older/*.exe).FullName -ArgumentList '/S' -Wait
+          $env:BRAID_APP = (Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter Braid.exe | Select-Object -First 1).FullName
+          node test/upgrade.mjs before
+          if ($LASTEXITCODE) { exit 1 }
       - name: Install it
         shell: pwsh
         run: |
@@ -38,6 +49,8 @@ jobs:
           "BRAID_APP=$($exe.FullName)" >> $env:GITHUB_ENV
           New-Item -ItemType Directory -Force shots | Out-Null
           $exe.FullName
+      - name: The novel from 0.10.0 is still there
+        run: node test/upgrade.mjs after
       - name: Open it from the Start menu
         shell: pwsh
         run: ./test/start.ps1
@@ -58,6 +71,8 @@ jobs:
       - run: node test/split.e2e.mjs
         if: ${{ !cancelled() }}
       - run: node test/realmouse.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node test/projects.e2e.mjs
         if: ${{ !cancelled() }}
       - run: node test/files.e2e.mjs
         if: ${{ !cancelled() }}

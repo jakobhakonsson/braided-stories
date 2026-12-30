@@ -21,6 +21,7 @@ An Electron app is two programs. The **main process** may touch your files. The
 | Where | What it does |
 |---|---|
 | `electron/store.js` | The database. A chapter's text is stored once; a book order is only a list of chapter ids. |
+| `electron/projects.js` | One folder per project, and moving an older novel into one |
 | `electron/backup.js` | Backups, the readable copy, restoring |
 | `electron/copies.js` | Keeps a Word file for every character up to date |
 | `electron/main.js` | Window, menu, closing safely |
@@ -47,9 +48,10 @@ anyone who has an older version.
 
 ## Where your writing is
 
-- The novel: `%APPDATA%\Braid\novel.db`
-- Backups: `Documents\Braid backups` (changeable in the ⋯ menu)
-- A Word file for every character: `Documents\Braid Word files\My novel` (changeable in the ⋯ menu), updated every 15
+- Your projects: `%APPDATA%\Braid\projects`, one folder with one `novel.db` for each
+- The novel from before 0.11, kept after it was moved into a project: `%APPDATA%\Braid\before projects ….db`
+- Backups: `Documents\Braid backups\<project>` (changeable in the ⋯ menu)
+- A Word file for every character: `Documents\Braid Word files\<project>` (changeable in the ⋯ menu), updated every 15
   minutes and when Braid closes. These are copies; Braid does not read them back.
 - `Readable copy.html` in the backup folder opens in Word or a browser, without Braid
 

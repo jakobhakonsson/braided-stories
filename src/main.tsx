@@ -4,9 +4,17 @@ import '@fontsource-variable/literata/wght-italic.css'
 import './styles.css'
 import { bridge, store } from './api'
 import { App } from './App'
+import { Start } from './Start'
 
 const root = createRoot(document.getElementById('root')!)
-Promise.all([store.overview(), bridge.settings()]).then(
-  ([initial, settings]) => root.render(<App initial={initial} settings={settings} />),
-  (error) => root.render(<p className="problem">Braid could not start: {String(error)}</p>),
-)
+async function showProject() {
+  const [initial, settings] = await Promise.all([store.overview(), bridge.settings()])
+  root.render(<App initial={initial} settings={settings} />)
+}
+// Leaving a project reloads the window, so nothing of one book can linger into the next.
+async function begin() {
+  await bridge.openRecent().catch(console.error) // then the start page shows, with the project still there
+  if ((await bridge.settings()).project) return showProject()
+  root.render(<Start initial={await bridge.projects()} open={async (id) => { if (await bridge.openProject(id)) await showProject() }} />)
+}
+begin().catch((error) => root.render(<p className="problem">Braid could not start: {String(error)}</p>))
