@@ -17,12 +17,11 @@ type Props = {
   /** Click on a chapter: scroll to it if the document on screen contains it, otherwise open it. */
   goTo: (id: string, aside: boolean) => void
   chooseOrder: (id: string) => void
-  newChapter: () => void
   project: string
 }
 
-export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newChapter, project }: Props) {
-  const { overview, order, byId, places, place, unplace } = useApp()
+export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, project }: Props) {
+  const { overview, order, byId, places, place, unplace, createChapter } = useApp()
   const loose = unplaced(overview, order)
   const looseIds = loose.map((c) => c.id)
   const book = useDropList(order.chapterIds, place)
@@ -68,11 +67,12 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newCha
       <div className="heading">
         <OrderMenu choose={chooseOrder} />
       </div>
-      <div className="chapters" ref={list}>
-        <ol className={`list ${book.mark(null)}`} aria-label="Chapters in the book" {...book.zone}>
+      <div className="chapters" ref={list} {...book.zone}>
+        <ol className={`list ${book.mark(null)}`} aria-label="Chapters in the book">
           {order.chapterIds.map((id, i) => row(id, i + 1, book, order.chapterIds, place))}
           {!order.chapterIds.length && <li className="hint">Drag chapters here to put them in the book.</li>}
         </ol>
+        <button type="button" className="new" title="New chapter at the end of the book" onClick={() => createChapter({ placed: true })}><Icon name="plus" />New chapter</button>
       </div>
       {/* Takes no space while empty, but opens up as a place to drop a chapter during a drag. */}
       <section className={`shelf ${looseIds.length ? '' : 'empty'}`} {...shelf.zone}>
@@ -95,7 +95,6 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newCha
           ))}
         </ul>
       </section>}
-      <button type="button" className="new" onClick={newChapter}><Icon name="plus" />New chapter</button>
     </nav>
   )
 }

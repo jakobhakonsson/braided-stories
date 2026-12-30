@@ -184,7 +184,11 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       const id = await store.createChapter({ characterId, orderId: placed ? order.id : null, afterId })
       setOverview(await store.overview())
       if (['chapter', 'characters'].includes(focused.view.kind)) show(focused.key, { kind: 'chapter', id })
-      else scrollSoon(focused.key, id, true)
+      else {
+        // It would not show among a character's chapters, unless it is theirs
+        if (focused.view.kind === 'character' && focused.view.id !== characterId) change(focused.key, { view: { kind: 'book' }, current: id })
+        scrollSoon(focused.key, id, true)
+      }
     }),
     deleteChapter: (id) => void act(async () => {
       await saveAll()
@@ -273,7 +277,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
           <IconButton icon="menu" label="Menu" onClick={() => bridge.openMenu()} />
           <button type="button" className="export" title="Export the book as Word, PDF or e-book (Ctrl+E)" onClick={() => { setExportView({ kind: 'book' }); setDialog('export') }}><Icon name="export" />Export</button>
         </div>
-        <Sidebar project={settings.project.name} view={focused.view} current={focused.current} hidden={!sidebar || fullScreen} open={open} goTo={goTo} chooseOrder={chooseOrder} newChapter={newChapter} />
+        <Sidebar project={settings.project.name} view={focused.view} current={focused.current} hidden={!sidebar || fullScreen} open={open} goTo={goTo} chooseOrder={chooseOrder} />
         <main>
           {hasText && <Toolbar editor={editor} dark={pageIsDark} setDark={setPageDark} comment={comment} />}
           {finding && <FindBar key={focused.key} chapterIds={inView.map((c) => c.id)} pane={() => handles.current.get(focused.key)?.root}

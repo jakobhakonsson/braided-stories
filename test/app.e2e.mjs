@@ -56,9 +56,10 @@ await page.keyboard.type('Ice')
 await page.keyboard.press('Enter')
 await page.keyboard.type('one two three')
 await page.click('ol .row:nth-child(1) .main') // switch immediately, no pause
-await page.waitForFunction(() => document.querySelector('.tiptap')?.textContent.includes('QUITNOW'))
-await page.click('ol .row:nth-child(2) .main')
-await page.waitForFunction(() => document.querySelector('.tiptap')?.textContent.includes('one two three'))
+// The list opens the whole book, so both are there
+await page.waitForFunction(() => { const t = [...document.querySelectorAll('.section .tiptap')].map((x) => x.textContent); return t.length === 2 && t[0].includes('QUITNOW') && t[1].includes('one two three') })
+await page.locator('ol .row:nth-child(2) .main').dblclick() // on its own
+await page.waitForFunction(() => document.querySelectorAll('.tiptap').length === 1 && document.querySelector('.tiptap').textContent.includes('one two three'))
 step('switching chapters mid-sentence keeps the text')
 
 const long = 'The snow kept falling on the old road. '.repeat(12)
