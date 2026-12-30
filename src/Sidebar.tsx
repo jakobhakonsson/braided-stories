@@ -62,7 +62,7 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newCha
       <button type="button" className="to-projects" title="All projects (Ctrl+Shift+P)" onClick={() => bridge.showProjects()}><Icon name="back" /><span>{project}</span></button>
       <div className="heading tabs">
         <button type="button" className="main" aria-current={view.kind === 'book'} onClick={(e) => open({ kind: 'book' }, e.ctrlKey)}>Book</button>
-        <button type="button" className="main" aria-current={view.kind === 'board'} onClick={(e) => open({ kind: 'board' }, e.ctrlKey)}>Corkboard</button>
+        <button type="button" className="main" aria-current={view.kind === 'board'} onClick={(e) => open({ kind: 'board' }, e.ctrlKey)}>Outline</button>
         <button type="button" className="main" aria-current={view.kind === 'characters' || view.kind === 'character'} onClick={(e) => open({ kind: 'characters' }, e.ctrlKey)}>Characters</button>
       </div>
       <div className="heading">

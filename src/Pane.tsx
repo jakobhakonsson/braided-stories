@@ -23,7 +23,7 @@ type Props = {
   onCurrent: (id: string) => void
   onEditor: (editor: Editor) => void
   onEditorGone: (editor: Editor) => void
-  /** The chapter picked on the corkboard, and how to open one from there. */
+  /** The chapter picked on the outline, and how to open one from there. */
   current: string | null
   openCharacter: (id: string, aside: boolean) => void
   openChapter: (id: string, aside: boolean) => void

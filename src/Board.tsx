@@ -1,7 +1,9 @@
-// The corkboard: every chapter as a card. The cards are the same rows as in the
+// The outline: every chapter as a card, from top to bottom, as tall as what is written on it.
+// The cards are the same rows as in the
 // sidebar and the book, so moving one here moves it everywhere.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { store, type Chapter } from './api'
+import { Badge } from './Badge'
 import { CharacterPicker } from './CharacterPicker'
 import { TitleField } from './ChapterEditor'
 import { useApp } from './context'
@@ -12,8 +14,8 @@ import { unplaced } from './views'
 export function Board({ current, onCurrent, open }: { current: string | null; onCurrent: (id: string) => void; open: (id: string, aside: boolean) => void }) {
   const { overview, order, byId, place, unplace, createChapter } = useApp()
   const loose = unplaced(overview, order).map((c) => c.id)
-  const book = useDropList(order.chapterIds, place, 'x')
-  const shelf = useDropList(loose, unplace, 'x')
+  const book = useDropList(order.chapterIds, place)
+  const shelf = useDropList(loose, unplace)
 
   const cards = (ids: string[], list: typeof book, numbered: boolean) => (
     <ul className={`cards ${list.mark(null) && 'drop-last'}`} {...list.zone}>
@@ -34,6 +36,7 @@ export function Board({ current, onCurrent, open }: { current: string | null; on
 function Card({ chapter, n, mark, current, onCurrent, open }: { chapter: Chapter; n: number | null; mark: string; current: boolean; onCurrent: (id: string) => void; open: (id: string, aside: boolean) => void }) {
   const { overview, act, places } = useApp()
   const { label, own } = places.get(chapter.id)!
+  const synopsis = useRef<HTMLTextAreaElement>(null)
   const [typing, setTyping] = useState(false) // a card you are typing in must not start a drag when you select text
   const [text, setText] = useState(chapter.synopsis)
   useEffect(() => { if (!typing) setText(chapter.synopsis) }, [chapter.synopsis, typing])
@@ -42,15 +45,17 @@ function Card({ chapter, n, mark, current, onCurrent, open }: { chapter: Chapter
     <li data-row={chapter.id} data-card={chapter.id} className={`card ${mark}`} aria-current={current} style={{ '--accent': colour } as any}
       {...dragSource(chapter.id)} draggable={!typing} onFocus={(e) => { setTyping(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement); onCurrent(chapter.id) }} onBlur={() => setTyping(false)}>
       <header>
-        {n !== null && <span className="n">{n}</span>}
+        <span className="n">{n}</span>
+        <Badge id={chapter.characterId} />
         <CharacterPicker value={chapter.characterId} onChange={(characterId) => void act(() => store.updateChapter(chapter.id, { characterId }))} />
-        {own && <span className="n own">{own}</span>}
+        {own && <span className="own">{own}</span>}
+        <TitleField chapter={chapter} onEnter={() => synopsis.current?.focus()} />
+        <span className="icon-button grip" title="Drag to move" aria-hidden="true"><Icon name="grip" /></span>
+        <small>{words(chapter.words)}</small>
         <IconButton icon="open" label={`Open ${label} (Ctrl+click: to the side)`} onClick={(e) => open(chapter.id, !!e?.ctrlKey)} />
       </header>
-      <TitleField chapter={chapter} onEnter={() => {}} />
-      <textarea className="synopsis" value={text} placeholder="What happens here?" aria-label={`Summary of ${label}`}
+      <textarea ref={synopsis} className="synopsis" rows={1} value={text} placeholder="What happens here?" aria-label={`Summary of ${label}`}
         onChange={(e) => { setText(e.target.value); const synopsis = e.target.value; void act(() => store.updateChapter(chapter.id, { synopsis })) }} />
-      <small>{words(chapter.words)}</small>
     </li>
   )
 }

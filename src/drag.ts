@@ -30,14 +30,13 @@ function scrollNearEdge(e: DragEvent) {
  * A list that accepts chapters. Put `data-row={id}` on its rows. While dragging,
  * `before` is the row the chapter would land in front of, or null for the end.
  */
-export function useDropList(ids: string[], onDrop: (id: string, before: string | null) => void, axis: 'y' | 'x' = 'y') {
+export function useDropList(ids: string[], onDrop: (id: string, before: string | null) => void) {
   const [before, setBefore] = useState<string | null | undefined>(undefined)
   const find = (e: DragEvent) => {
     const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-row]')]
     for (const row of rows) {
       const r = row.getBoundingClientRect()
-      const inFront = axis === 'y' ? e.clientY < r.top + r.height / 2 : e.clientY < r.bottom && e.clientX < r.left + r.width / 2
-      if (inFront || (axis === 'x' && e.clientY < r.top)) return row.dataset.row!
+      if (e.clientY < r.top + r.height / 2) return row.dataset.row!
     }
     return null
   }

@@ -71,7 +71,7 @@ is synced by OneDrive, the backups are too.
 | Import / Export | Ctrl+O / Ctrl+E |
 | Sidebar | F9 |
 | Side by side | F8 |
-| Corkboard | Ctrl+Shift+B |
+| Outline | Ctrl+Shift+B |
 | Characters | Ctrl+Shift+H |
 | Full screen | F11 |
 | Page zoom | Ctrl+mouse wheel, Ctrl+Plus, Ctrl+Minus, Ctrl+0 |
