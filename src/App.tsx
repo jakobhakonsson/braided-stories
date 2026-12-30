@@ -56,6 +56,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const pageIsDark = pageTheme ? pageTheme === 'dark' : appIsDark
   const setPageDark = (dark: boolean) => { const next = dark ? 'dark' : 'light'; setPageTheme(next); void bridge.setSetting('page', next) }
   const handles = useRef(new Map<number, PaneHandle>())
+  const [chartBy, setChartBy] = useState<'character' | 'book'>(settings.chartBy === 'book' ? 'book' : 'character')
   const saving = useSyncExternalStore(saveState.subscribe, saveState.get)
 
   const order = overview.orders.find((o) => o.id === orderId) ?? overview.orders[0]
@@ -165,7 +166,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const api: AppApi = {
     suggestSplit: (id) => void load(id).then((doc) => (chapterLines(doc).some((p) => p > 0) ? setSplitting({ id, doc }) : toast('No lines like “Chapter 1” in this chapter'))),
     commenting: { active: activeComment, setActive: setActiveComment, draft, setDraft, showResolved },
-    overview, order, byId, places, act, toast,
+    overview, order, byId, places, act, toast, chooseOrder,
+    chartBy, setChartBy: (by) => { setChartBy(by); void bridge.setSetting('chartBy', by) },
     place: (id, before) => {
       const was = where(id)
       if (was === before || id === before) return
@@ -211,7 +213,9 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const setZoom = (z: number) => { const next = clampZoom(z); setZoomState(next); void bridge.setSetting('zoom', next) }
   /** The page is 210 mm wide, which is 794 screen dots at 100%. */
   const fitWidth = () => setZoom(((handles.current.get(focused.key)?.root?.clientWidth ?? 842) - 48) / 794)
-  const toggleSidebar = () => { void bridge.setSetting('sidebar', !sidebar); setSidebar(!sidebar) }
+  // The list of chapters and the formatting are for writing. The outline and the chart show the same chapters themselves.
+  const writing = panes.some((p) => !['board', 'characters'].includes(p.view.kind))
+  const toggleSidebar = () => { if (!writing) return; void bridge.setSetting('sidebar', !sidebar); setSidebar(!sidebar) }
 
   // -- listening -----------------------------------------------------------
   useEffect(() => {
@@ -263,27 +267,35 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   useEffect(() => bridge.onCommand((name, value) => latest.current[name]?.(value)), [])
 
   const inView = chaptersIn(focused.view, overview, order)
-  // The toolbar is for text, so it only shows when a pane has some.
   const hasText = panes.some((p) => ['book', 'character', 'chapter'].includes(p.view.kind) && chaptersIn(p.view, overview, order).length > 0)
   const sum = (list: { words: number }[]) => list.reduce((n, c) => n + c.words, 0)
 
+  const tab = (name: string, view: View, kinds: string[]) => <button type="button" aria-current={kinds.includes(focused.view.kind)} title="Ctrl+click: to the side" onClick={(e) => open(view, e.ctrlKey)}>{name}</button>
+
   return (
     <AppContext value={api}>
-      <div className={`app ${sidebar && !fullScreen ? 'with-sidebar' : ''} ${fullScreen ? 'full' : ''} page-${pageIsDark ? 'dark' : 'light'}`} style={pageStyle(overview.format, zoom)}
+      <div className={`app ${writing ? 'writing' : ''} ${writing && sidebar && !fullScreen ? 'with-sidebar' : ''} ${fullScreen ? 'full' : ''} page-${pageIsDark ? 'dark' : 'light'}`} style={pageStyle(overview.format, zoom)}
         onWheel={(e) => { if (e.ctrlKey) setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)) }}
         onKeyDown={(e) => { if (e.key === 'Escape' && fullScreen && !finding) bridge.toggleFullScreen() }}>
         <TopStrip project={settings.project.name} version={settings.version} />
         <MenuBar />
         <div className="bar">
           <IconButton icon="back" label="All projects (Ctrl+Shift+P)" onClick={() => bridge.showProjects()} />
-          <IconButton icon="sidebar" label="Sidebar (F9)" onClick={toggleSidebar} />
-          <IconButton icon="split" label="Side by side (F8)" onClick={split} />
+          <nav className="tabs" aria-label="Views">
+            {tab('Book', { kind: 'book' }, ['book', 'chapter'])}
+            {tab('Outline', { kind: 'board' }, ['board'])}
+            {tab('Characters', { kind: 'characters' }, ['characters', 'character'])}
+          </nav>
           <Spelling />
           <button type="button" className="export" title="Export the book as Word, PDF or e-book (Ctrl+E)" onClick={() => { setExportView({ kind: 'book' }); setDialog('export') }}><Icon name="export" />Export</button>
         </div>
-        <Sidebar view={focused.view} current={focused.current} hidden={!sidebar || fullScreen} open={open} goTo={goTo} chooseOrder={chooseOrder} />
-        <main>
+        {writing && <div className="format-bar">
+          <IconButton icon="sidebar" label="Sidebar (F9)" onClick={toggleSidebar} />
+          <IconButton icon="split" label="Side by side (F8)" onClick={split} />
           {hasText && <Toolbar editor={editor} dark={pageIsDark} setDark={setPageDark} comment={comment} />}
+        </div>}
+        <Sidebar view={focused.view} current={focused.current} hidden={!writing || !sidebar || fullScreen} open={open} goTo={goTo} />
+        <main>
           {finding && <FindBar key={focused.key} chapterIds={inView.map((c) => c.id)} pane={() => handles.current.get(focused.key)?.root}
             reveal={(id) => handles.current.get(focused.key)?.scrollTo(id)} onClose={() => { setFinding(false); active.current?.commands.focus() }} />}
           <div className="panes">

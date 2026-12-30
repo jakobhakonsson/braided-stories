@@ -338,7 +338,7 @@ ipcMain.handle('store', (_event, method, args) => {
 ipcMain.handle('settings', () => ({ ...settings, ...project?.settings, version: app.getVersion(), project: project && { id: project.id, name: project.name } }))
 ipcMain.handle('set-setting', (_event, key, value) => {
   if (OF_PROJECT.includes(key)) setProjectSetting(key, value)
-  else if (['sidebar', 'zoom', 'page'].includes(key)) setSetting(key, value)
+  else if (['sidebar', 'zoom', 'page', 'chartBy'].includes(key)) setSetting(key, value)
 })
 ipcMain.on('toggle-full-screen', () => win.setFullScreen(!win.isFullScreen()))
 ipcMain.on('save-failed', (_event, failed) => { saveIsFailing = failed })

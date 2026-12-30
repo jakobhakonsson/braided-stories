@@ -33,7 +33,7 @@ assert.deepEqual((await page.$$eval('.section', (s) => s.map((x) => x.dataset.se
 await shot(page, '2-character')
 await page.click(`[data-section="${ids[0]}"] .tiptap p:first-child`, { position: { x: 40, y: 10 } })
 await page.keyboard.press('Home'); await page.keyboard.type('FROMANNA ')
-await page.click('.sidebar .heading > .main')
+await page.click('.tabs button:text-is("Book")')
 await page.waitForFunction((id) => document.querySelector(`[data-section="${id}"] .tiptap`)?.textContent.includes('FROMANNA'), ids[0])
 await page.click(`[data-section="${ids[0]}"] .tiptap p:first-child`, { position: { x: 40, y: 10 } })
 await page.keyboard.press('Home'); await page.keyboard.type('FROMBOOK ')
@@ -55,7 +55,7 @@ assert.ok(n((await active())[0]) > 1, 'the list follows'); await page.mouse.whee
 assert.deepEqual(await active(), [ids[0]])
 step('a chapter in the order opens the book there, and the list follows while scrolling')
 
-await page.click('.sidebar .heading > .main')
+await page.click('.tabs button:text-is("Book")')
 await page.dragAndDrop(`.row[data-row="${ids[5]}"]`, `.row[data-row="${ids[1]}"]`, { targetPosition: { x: 60, y: 4 } })
 await page.waitForFunction((id) => document.querySelectorAll('ol .row')[1].dataset.row === id, ids[5])
 assert.deepEqual((await order()).map(n), [0, 5, 1, 2, 3, 4])
@@ -128,7 +128,7 @@ await page.click('.pane:nth-child(2) .pane-head .icon-button')
 await page.waitForFunction(() => document.querySelectorAll('.pane').length === 1)
 
 // Arrow keys walk from one chapter to the next.
-await page.click('.sidebar .heading > .main')
+await page.click('.tabs button:text-is("Book")')
 const [first, second] = await order()
 await page.waitForSelector(`[data-section="${second}"] .tiptap`)
 await page.click(`[data-section="${first}"] .tiptap p:last-child`)

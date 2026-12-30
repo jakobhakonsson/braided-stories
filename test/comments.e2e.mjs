@@ -37,7 +37,7 @@ await page.click('.commented >> nth=1')
 await page.waitForFunction(() => document.querySelector('.comment.active p')?.textContent === 'Check the timeline here.')
 await page.click('.comment.active [aria-label="Edit comment"]'); await page.keyboard.press('Control+a'); await page.keyboard.type('Changed'); await page.click('.comment .primary')
 await page.waitForFunction(() => document.querySelector('.comment.active p')?.textContent === 'Changed')
-await page.click('.sidebar .heading > .main'); await page.waitForFunction(() => [...document.querySelectorAll('.comment p')].some((p) => p.textContent === 'Changed'))
+await page.click('.tabs button:text-is("Book")'); await page.waitForFunction(() => [...document.querySelectorAll('.comment p')].some((p) => p.textContent === 'Changed'))
 step('the same comments in the character document and the book; click the text to find its comment; edit')
 
 await page.click(`${text} > p:nth-of-type(1)`, { position: { x: 3, y: 8 } }); await page.keyboard.press('Home'); await page.keyboard.type('Before. ')

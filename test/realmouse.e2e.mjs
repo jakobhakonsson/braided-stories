@@ -23,9 +23,9 @@ const check = (name, ok) => { console.log(ok ? '✓' : '✗', name); if (!ok) fa
 
 // First prove the mouse works at all here, on something well away from the top bar.
 await click('.new'); check('control: New chapter', await page.locator('ol .row').count() === 7)
-await click('.bar [aria-label^=Sidebar]'); check('sidebar button', await page.locator('.with-sidebar').count() === 0)
-await click('.bar [aria-label^=Sidebar]'); check('sidebar button, sidebar closed', await page.locator('.with-sidebar').count() === 1)
-await click('.bar [aria-label^=Side\\ by]'); check('side by side button', await page.locator('.pane').count() === 2)
+await click('.format-bar [aria-label^=Sidebar]'); check('sidebar button', await page.locator('.with-sidebar').count() === 0)
+await click('.format-bar [aria-label^=Sidebar]'); check('sidebar button, sidebar closed', await page.locator('.with-sidebar').count() === 1)
+await click('.format-bar [aria-label^=Side\\ by]'); check('side by side button', await page.locator('.pane').count() === 2)
 // The menus are in the strip that moves the window
 await click('.menubar button:text-is("Edit")'); check('Edit menu', await page.locator('.menu').count() === 1)
 await click('.menubar button:text-is("File")'); check('from one menu to the next', await page.getAttribute('.menu', 'aria-label') === 'File')
@@ -36,13 +36,13 @@ await click('.tabs button:text-is("Book")')
 if (await page.locator('.toolbar').count()) {
   const before = await page.locator('.page-dark').count()
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1020, height: 640 }))
-  if (await page.locator('.pane').count() === 2) await page.click('.bar [aria-label^=Side\\ by]')
-  if (await page.locator('.with-sidebar').count()) await page.click('.bar [aria-label^=Sidebar]')
+  if (await page.locator('.pane').count() === 2) await page.click('.format-bar [aria-label^=Side\\ by]')
+  if (await page.locator('.with-sidebar').count()) await page.click('.format-bar [aria-label^=Sidebar]')
   await wait(400)
   check('narrow: the whole toolbar is visible', await page.$eval('.toolbar', (t) => t.scrollWidth <= t.clientWidth))
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1140, height: 640 }))
   await wait(400)
-  check('the toolbar is in the second bar', await page.$eval('.toolbar', (t) => t.getBoundingClientRect().top) === 34)
+  check('the toolbar is in the third bar', await page.$eval('.toolbar', (t) => t.getBoundingClientRect().top) === 74)
   await click('.toolbar button[aria-label$=" page"]'); check('toolbar button', await page.locator('.page-dark').count() !== before)
 }
 await quit(run)

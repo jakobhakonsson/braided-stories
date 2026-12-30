@@ -4,11 +4,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { store, type Chapter, type Link } from './api'
 import { useApp } from './context'
+import { OrderMenu } from './OrderMenu'
 import { Icon } from './ui'
 import { chaptersIn } from './views'
 
-const COLUMN = 150, ROW = 60, HEAD = 122, DOT = 24 // pixels; DOT matches .dot in styles.css
+const COLUMN = 150, HEAD = 122, DOT = 24 // pixels; DOT matches .dot in styles.css
 type Point = { x: number; y: number }
+/** `row` counts within the character. */
 type Spot = Point & { chapter: Chapter; column: number; row: number; name: string }
 
 /** The curve between two dots, and its middle, where the note goes. */
@@ -24,7 +26,7 @@ function curve(a: Point, b: Point) {
 }
 
 export function Chart({ heading, tail, openChapter }: { heading: (id: string) => React.ReactNode; tail: React.ReactNode; openChapter: (id: string, aside: boolean) => void }) {
-  const { overview, order, places, act, toast, createChapter } = useApp()
+  const { overview, order, places, act, toast, createChapter, chartBy, setChartBy } = useApp()
   const box = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState<{ from: string; to: Point; over: string | null } | null>(null)
   const [dot, setDot] = useState<string | null>(null) // pointed at
@@ -36,10 +38,29 @@ export function Chart({ heading, tail, openChapter }: { heading: (id: string) =>
     ...overview.characters.map((c) => ({ id: c.id as string | null, name: c.name, colour: c.colour, chapters: chaptersIn({ kind: 'character', id: c.id }, overview, order) })),
     ...(loose.length ? [{ id: null, name: 'No character', colour: 'var(--soft)', chapters: loose }] : []),
   ]
+  // By character, each column counts its own chapters. By book, a row is a place in the book, so
+  // you see who is away for long; what is not in the book has an area of its own below that.
+  const byBook = chartBy === 'book'
+  const ROW = byBook ? 44 : 60, LEFT = byBook ? 56 : 0
+  const inBook = new Map(order.chapterIds.map((id, i) => [id, i]))
+  const LOOSE = HEAD + inBook.size * ROW + 48 // where that area starts
+  const x = (column: number) => LEFT + (column + 0.5) * COLUMN
   const spots = new Map<string, Spot>()
-  columns.forEach((c, column) => c.chapters.forEach((chapter, row) => spots.set(chapter.id, { chapter, column, row, name: c.name, x: (column + 0.5) * COLUMN, y: HEAD + (row + 0.5) * ROW })))
-  const width = columns.length * COLUMN
-  const height = HEAD + (Math.max(0, ...columns.map((c) => c.chapters.length)) + 1) * ROW
+  const ends = columns.map((c, column) => { // where the next chapter of this column would go
+    let below = 0
+    c.chapters.forEach((chapter, row) => {
+      const at = inBook.get(chapter.id)
+      const y = !byBook ? HEAD + (row + 0.5) * ROW : at !== undefined ? HEAD + (at + 0.5) * ROW : LOOSE + (below++ + 0.5) * ROW
+      spots.set(chapter.id, { chapter, column, row, name: c.name, x: x(column), y })
+    })
+    return byBook ? LOOSE + (below + 0.5) * ROW : HEAD + (c.chapters.length + 0.5) * ROW
+  })
+  const spines = columns.flatMap((c, column) => {
+    const ys = c.chapters.filter((chapter) => !byBook || inBook.has(chapter.id)).map((chapter) => spots.get(chapter.id)!.y)
+    return ys.length > 1 ? [{ key: c.id ?? '', colour: c.colour, x: x(column), from: ys[0], to: ys[ys.length - 1] }] : []
+  })
+  const width = LEFT + columns.length * COLUMN
+  const height = Math.max(HEAD, ...ends) + ROW / 2
   const links = overview.links.flatMap((link) => { const a = spots.get(link.a), b = spots.get(link.b); return a && b ? [{ link, a, b, ...curve(a, b) }] : [] })
 
   const connect = (from: string, to: string) => {
@@ -87,14 +108,23 @@ export function Chart({ heading, tail, openChapter }: { heading: (id: string) =>
   const target = draft?.over ? spots.get(draft.over) : undefined
 
   return (
+    <>
+    <div className="chart-bar">
+      <div className="switch" role="group" aria-label="Rows">
+        <button type="button" aria-pressed={!byBook} title="Each character’s own chapters, from the first to the last" onClick={() => setChartBy('character')}>By character</button>
+        <button type="button" aria-pressed={byBook} title="A row for every place in the book" onClick={() => setChartBy('book')}>By book order</button>
+      </div>
+      <OrderMenu />
+    </div>
     <div className={`chart ${draft ? 'drawing' : ''}`} ref={box}>
       <div className="canvas" style={{ minWidth: width + 220, height }}>
-        <div className="heads">
+        <div className="heads" style={{ paddingLeft: LEFT }}>
           {columns.map((c) => <div key={c.id ?? ''} className="head" style={{ width: COLUMN }}>{c.id ? heading(c.id) : <span className="person"><b>{c.name}</b></span>}</div>)}
           <div className="tail">{tail}</div>
         </div>
         <svg width={width} height={height}>
-          {columns.map((c, i) => c.chapters.length > 1 && <line key={c.id ?? ''} className="spine" style={{ stroke: c.colour }} x1={(i + 0.5) * COLUMN} x2={(i + 0.5) * COLUMN} y1={HEAD + ROW / 2} y2={HEAD + (c.chapters.length - 0.5) * ROW} />)}
+          {byBook && order.chapterIds.map((id, i) => <line key={id} className="rule" x1={LEFT} x2={width} y1={HEAD + (i + 0.5) * ROW} y2={HEAD + (i + 0.5) * ROW} />)}
+          {spines.map((s) => <line key={s.key} className="spine" style={{ stroke: s.colour }} x1={s.x} x2={s.x} y1={s.from} y2={s.to} />)}
           {links.map(({ link, a, b, d }) => (
             <g key={link.id} data-link={link.id} tabIndex={0} role="button" className={`link ${[line, editing].includes(link.id) || dot === link.a || dot === link.b ? 'lit' : ''}`}
               aria-label={`${places.get(link.a)!.label} is connected to ${places.get(link.b)!.label}. ${link.note}`}
@@ -105,16 +135,18 @@ export function Chart({ heading, tail, openChapter }: { heading: (id: string) =>
           ))}
           {draft && from && <path className="draft" d={curve(from, target ?? draft.to).d} />}
         </svg>
-        {columns.map((c, i) => c.chapters.map((chapter, row) => (
+        {byBook && order.chapterIds.map((id, i) => <span key={id} className="place" style={{ top: HEAD + i * ROW, lineHeight: `${ROW}px` }}>{i + 1}</span>)}
+        {byBook && <h3 className="loose-title" style={{ top: LOOSE - 32, width }}>Not in the book</h3>}
+        {columns.map((c) => c.chapters.map((chapter, row) => (
           <button key={chapter.id} type="button" data-dot={chapter.id}
             className={`dot ${order.chapterIds.includes(chapter.id) ? '' : 'hollow'} ${near.has(chapter.id) || draft?.from === chapter.id || draft?.over === chapter.id ? 'lit' : ''}`}
-            style={{ '--accent': c.colour, left: (i + 0.5) * COLUMN - DOT / 2, top: HEAD + (row + 0.5) * ROW - DOT / 2 } as any}
+            style={{ '--accent': c.colour, left: spots.get(chapter.id)!.x - DOT / 2, top: spots.get(chapter.id)!.y - DOT / 2 } as any}
             aria-label={`${c.name}, chapter ${row + 1}. ${places.get(chapter.id)!.note}`}
             onPointerDown={(e) => press(e, chapter.id)} onClick={(e) => { if (e.detail === 0) openChapter(chapter.id, e.ctrlKey) /* from the keyboard */ }}
             onPointerEnter={() => setDot(chapter.id)} onPointerLeave={() => setDot(null)} onFocus={() => setDot(chapter.id)} onBlur={() => setDot(null)}>{row + 1}</button>
         )))}
         {columns.map((c, i) => c.id && (
-          <button key={c.id} type="button" className="icon-button more" title={`New chapter for ${c.name}`} aria-label={`New chapter for ${c.name}`} style={{ left: (i + 0.5) * COLUMN - 14, top: HEAD + (c.chapters.length + 0.5) * ROW - 14 }}
+          <button key={c.id} type="button" className="icon-button more" title={`New chapter for ${c.name}`} aria-label={`New chapter for ${c.name}`} style={{ left: x(i) - 14, top: ends[i] - 14 }}
             onClick={() => createChapter({ characterId: c.id, placed: false })}><Icon name="plus" /></button>
         ))}
         {shownDot && <div className="tip" style={{ left: shownDot.x + DOT / 2 + 8, top: shownDot.y }}><b>{places.get(shownDot.chapter.id)!.label}</b>{places.get(shownDot.chapter.id)!.note && <span>{places.get(shownDot.chapter.id)!.note}</span>}
@@ -124,6 +156,7 @@ export function Chart({ heading, tail, openChapter }: { heading: (id: string) =>
           left={Math.max(8, Math.min(edited.middle.x - 130, width + 220 - 268))} top={edited.middle.y + 14} close={() => setEditing(null)} />}
       </div>
     </div>
+    </>
   )
 }
 

@@ -54,14 +54,8 @@ await page.evaluate(() => { document.querySelector('.pane .scroll').scrollTop = 
 await shot(page, '5-light')
 step('bold, italic, underline, strikethrough, undo, redo, alignment, styles, lists')
 
-const fits = () => page.$eval('.toolbar', (t) => { const last = t.lastElementChild.getBoundingClientRect(), box = t.getBoundingClientRect(); return [Math.round(box.top), Math.round(box.right - last.right)] })
-for (const width of [1062, 1020, 1200]) {
-  await run.app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setSize(w, 900), width); await wait(250)
-  for (const sidebar of ['open', 'closed']) {
-    const [top, room] = await fits(); assert.ok(room >= 0, `${width} ${sidebar}: the toolbar is cut off by ${-room}`); console.log('  ', width, sidebar, 'row', top > 40 ? 2 : 1, 'room', room)
-    await page.click('.bar [aria-label^=Sidebar]'); await wait(300)
-  }
-}
+const fits = () => page.$eval('.toolbar', (t) => Math.round(t.clientWidth - t.scrollWidth))
+for (const width of [900, 1020, 1200]) { await run.app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setSize(w, 900), width); await wait(250); assert.ok(await fits() >= 0, `${width}: the toolbar is cut off`) }
 await tool('Dark page')
 const colours = () => page.evaluate(() => [getComputedStyle(document.querySelector('.chapter')).backgroundColor, getComputedStyle(document.querySelector('.tiptap')).color, getComputedStyle(document.querySelector('.sidebar')).backgroundColor])
 let [bg, ink, side] = await colours(); assert.deepEqual([bg, ink, side], ['rgb(31, 31, 35)', 'rgb(220, 220, 224)', 'rgb(245, 245, 246)'])
@@ -87,7 +81,7 @@ step('font, size and zoom, remembered after a restart')
 
 await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(820, 700)); await page.keyboard.press('Control+0'); await wait(300)
 await shot(page, '5-narrow')
-assert.ok(await page.evaluate(() => { const b = document.querySelector('.toolbar').getBoundingClientRect(); return b.top >= 74 && document.querySelector('.chapter').getBoundingClientRect().top >= 114 }))
-step('a narrow window gives the toolbar its own row')
+const last = await page.$eval('.toolbar', (t) => { const l = t.lastElementChild.getBoundingClientRect(); return [l.right, innerWidth] }); assert.ok(last[0] <= last[1], last.join())
+step('in a narrow window the last button stays in view')
 assert.deepEqual(run.problems, [])
 await quit(run); console.log('Format passed')

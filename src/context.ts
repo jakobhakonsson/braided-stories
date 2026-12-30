@@ -22,6 +22,10 @@ export type App = {
   places: Map<string, Place>
   /** Do something to the store, then reload the lists. Failures are shown, never swallowed. */
   act: (work: () => Promise<unknown>) => Promise<void>
+  chooseOrder: (id: string) => void
+  /** What the rows of the chart in the Characters tab stand for. */
+  chartBy: 'character' | 'book'
+  setChartBy: (by: 'character' | 'book') => void
   toast: (text: string, undo?: () => void) => void
   /** Put a chapter in the book before another (null = last), or take it out. Both can be undone. */
   place: (id: string, before: string | null) => void

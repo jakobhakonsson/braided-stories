@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { store } from './api'
+import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { Badge } from './Badge'
-import { NameForm } from './CharacterPicker'
+import { OrderMenu } from './OrderMenu'
 import { useApp } from './context'
 import { dragSource, useDropList } from './drag'
 import { Popover } from './Popover'
-import { Icon, IconButton } from './ui'
+import { Icon } from './ui'
 import { unplaced, type View } from './views'
 
 type Props = {
@@ -16,10 +15,9 @@ type Props = {
   open: (view: View, aside: boolean) => void
   /** Click on a chapter: scroll to it if the document on screen contains it, otherwise open it. */
   goTo: (id: string, aside: boolean) => void
-  chooseOrder: (id: string) => void
 }
 
-export function Sidebar({ view, current, hidden, open, goTo, chooseOrder }: Props) {
+export function Sidebar({ view, current, hidden, open, goTo }: Props) {
   const { overview, order, byId, places, place, unplace, createChapter } = useApp()
   const loose = unplaced(overview, order)
   const looseIds = loose.map((c) => c.id)
@@ -57,13 +55,8 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder }: Prop
 
   return (
     <nav className="sidebar" aria-label="Chapters" inert={hidden}>
-      <div className="heading tabs">
-        <button type="button" className="main" aria-current={view.kind === 'book'} onClick={(e) => open({ kind: 'book' }, e.ctrlKey)}>Book</button>
-        <button type="button" className="main" aria-current={view.kind === 'board'} onClick={(e) => open({ kind: 'board' }, e.ctrlKey)}>Outline</button>
-        <button type="button" className="main" aria-current={view.kind === 'characters' || view.kind === 'character'} onClick={(e) => open({ kind: 'characters' }, e.ctrlKey)}>Characters</button>
-      </div>
       <div className="heading">
-        <OrderMenu choose={chooseOrder} />
+        <OrderMenu />
       </div>
       <div className="chapters" ref={list} {...book.zone}>
         <ol className={`list ${book.mark(null)}`} aria-label="Chapters in the book">
@@ -97,7 +90,7 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder }: Prop
   )
 }
 
-function RowMenu({ id, placed }: { id: string; placed: boolean }) {
+export function RowMenu({ id, placed }: { id: string; placed: boolean }) {
   const { place, unplace, deleteChapter } = useApp()
   const item = (icon: string, text: string, run: () => void, close: () => void) => (
     <div className="option"><button type="button" className="main" onClick={() => { close(); run() }}><Icon name={icon} /><span>{text}</span></button></div>
@@ -107,39 +100,6 @@ function RowMenu({ id, placed }: { id: string; placed: boolean }) {
       {(close) => <>
         {placed ? item('minus', 'Take out of the book', () => unplace(id), close) : item('plus', 'Add to the end of the book', () => place(id, null), close)}
         {item('bin', 'Delete', () => deleteChapter(id), close)}
-      </>}
-    </Popover>
-  )
-}
-
-function OrderMenu({ choose }: { choose: (id: string) => void }) {
-  const { overview, order, act } = useApp()
-  const [renaming, setRenaming] = useState<string | null>(null)
-  const freshName = () => {
-    for (let n = overview.orders.length + 1; ; n++) if (!overview.orders.some((o) => o.name === `Order ${n}`)) return `Order ${n}`
-  }
-  const create = (copy: boolean) => act(async () => {
-    const id = await store.createOrder(freshName(), copy ? order.id : null)
-    choose(id)
-    setRenaming(id)
-  })
-  const remove = (id: string) => act(async () => {
-    await store.deleteOrder(id)
-    if (id === order.id) choose(overview.orders.find((o) => o.id !== id)!.id)
-  })
-  return (
-    <Popover className="orders" buttonClass="order" label="Book orders" button={<><span>{order.name}</span><Icon name="down" /></>}>
-      {(close) => <>
-        {overview.orders.map((o) => renaming === o.id
-          ? <NameForm key={o.id} name={o.name} done={() => setRenaming(null)} save={(name) => act(() => store.renameOrder(o.id, name))}
-              remove={overview.orders.length > 1 ? { label: 'Delete this order (keeps the chapters)', run: () => remove(o.id) } : undefined} />
-          : <div className="option" key={o.id}>
-              <button type="button" className="main" onClick={() => { choose(o.id); close() }}><span>{o.name}</span>{o.id === order.id ? <Icon name="check" /> : <small>{o.chapterIds.length}</small>}</button>
-              <IconButton icon="pencil" label={`Rename ${o.name}`} onClick={() => setRenaming(o.id)} />
-            </div>)}
-        <hr />
-        <div className="option"><button type="button" className="main" onClick={() => void create(true)}><Icon name="plus" /><span>Copy this order</span></button></div>
-        <div className="option"><button type="button" className="main" onClick={() => void create(false)}><Icon name="plus" /><span>New empty order</span></button></div>
       </>}
     </Popover>
   )
