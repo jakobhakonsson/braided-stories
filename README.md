@@ -50,8 +50,8 @@ anyone who has an older version.
 
 - Your projects: `%APPDATA%\Braid\projects`, one folder with one `novel.db` for each
 - The novel from before 0.11, kept after it was moved into a project: `%APPDATA%\Braid\before projects ….db`
-- Backups: `Documents\Braid backups\<project>` (changeable in the ⋯ menu)
-- A Word file for every character: `Documents\Braid Word files\<project>` (changeable in the ⋯ menu), updated every 15
+- Backups: `Documents\Braid backups\<project>` (changeable in the File menu)
+- A Word file for every character: `Documents\Braid Word files\<project>` (changeable in the File menu), updated every 15
   minutes and when Braid closes. These are copies; Braid does not read them back.
 - `Readable copy.html` in the backup folder opens in Word or a browser, without Braid
 

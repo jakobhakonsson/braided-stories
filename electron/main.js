@@ -308,7 +308,17 @@ ipcMain.handle('set-setting', (_event, key, value) => {
 ipcMain.on('toggle-full-screen', () => win.setFullScreen(!win.isFullScreen()))
 ipcMain.on('save-failed', (_event, failed) => { saveIsFailing = failed })
 ipcMain.on('update', () => updates.install())
-ipcMain.on('open-menu', () => Menu.getApplicationMenu().popup({ window: win }))
+// The top bar draws the menus itself, next to the window's own buttons.
+const KEYS = { cut: 'Ctrl+X', copy: 'Ctrl+C', paste: 'Ctrl+V', pasteandmatchstyle: 'Ctrl+Shift+V' }
+const keysOf = (item) => KEYS[item.role?.toLowerCase()] ?? item.accelerator?.replace('CmdOrCtrl', 'Ctrl').replace('+=', '++') ?? ''
+ipcMain.handle('menus', () => Menu.getApplicationMenu().items.map(({ label, submenu }) => ({
+  label,
+  entries: submenu.items.map((item, index) => ({ index, type: item.type, label: item.label.replace('&', ''), keys: keysOf(item), enabled: item.enabled, checked: item.checked, visible: item.visible })).filter((e) => e.visible),
+})))
+ipcMain.on('run-menu', (_event, menu, index) => {
+  const item = Menu.getApplicationMenu().items[menu]?.submenu.items[index]
+  if (item?.enabled) item.click({}, win, win.webContents)
+})
 
 ipcMain.handle('export', (_event, options) => exportBook(options))
 
@@ -336,13 +346,20 @@ function setTheme(theme) {
   nativeTheme.themeSource = theme
 }
 
-function buildMenu() {
+ipcMain.handle('languages', () => {
   const names = new Intl.DisplayNames(['en'], { type: 'language' })
-  const label = (code) => { try { return names.of(code) } catch { return code } }
-  const languages = session.defaultSession.availableSpellCheckerLanguages
-    .map((code) => ({ code, label: label(code) })).sort((a, b) => a.label.localeCompare(b.label))
-  const active = session.defaultSession.getSpellCheckerLanguages()
-
+  const on = session.defaultSession.getSpellCheckerLanguages()
+  return session.defaultSession.availableSpellCheckerLanguages.map((code) => {
+    let label = code
+    try { label = names.of(code) } catch { /* a code it does not know */ }
+    return { code, label, on: on.includes(code) }
+  }).sort((a, b) => a.label.localeCompare(b.label))
+})
+ipcMain.on('set-language', (_event, code, on) => {
+  const rest = session.defaultSession.getSpellCheckerLanguages().filter((c) => c !== code)
+  session.defaultSession.setSpellCheckerLanguages(on ? [...rest, code] : rest)
+})
+function buildMenu() {
   const template = [
     {
       label: 'File',
@@ -405,20 +422,10 @@ function buildMenu() {
         })),
       ],
     },
-    {
-      label: 'Spelling',
-      submenu: languages.map(({ code, label: text }) => ({
-        label: text, type: 'checkbox', checked: active.includes(code),
-        click: (item) => {
-          const now = session.defaultSession.getSpellCheckerLanguages()
-          session.defaultSession.setSpellCheckerLanguages(item.checked ? [...now, code] : now.filter((c) => c !== code))
-        },
-      })),
-    },
   ]
   // On the start page, only what makes sense without a book.
   const general = /^(Check for updates|Quit|Full screen|App colours)/
-  if (!store) for (const menu of template.slice(0, 3)) for (const item of menu.submenu) if (item.label && !general.test(item.label)) item.enabled = false
+  if (!store) for (const menu of template) for (const item of menu.submenu) if (item.label && !general.test(item.label)) item.enabled = false
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
@@ -442,7 +449,7 @@ function contextMenu(_event, params) {
 }
 
 // -- window ----------------------------------------------------------------
-const titleBar = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#a9a9b2' : '#5c5c66', height: 40 })
+const titleBar = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#a9a9b2' : '#5c5c66', height: 33 })
 
 /** Where the window was last time, unless that screen is no longer connected. */
 function savedBounds() {

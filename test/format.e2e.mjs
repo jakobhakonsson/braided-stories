@@ -55,11 +55,11 @@ await shot(page, '5-light')
 step('bold, italic, underline, strikethrough, undo, redo, alignment, styles, lists')
 
 const fits = () => page.$eval('.toolbar', (t) => { const last = t.lastElementChild.getBoundingClientRect(), box = t.getBoundingClientRect(); return [Math.round(box.top), Math.round(box.right - last.right)] })
-for (const width of [1200, 1180, 1460]) {
+for (const width of [1062, 1020, 1200]) {
   await run.app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setSize(w, 900), width); await wait(250)
   for (const sidebar of ['open', 'closed']) {
-    const [top, room] = await fits(); assert.ok(room >= 0, `${width} ${sidebar}: the toolbar is cut off by ${-room}`); console.log('  ', width, sidebar, 'row', top ? 2 : 1, 'room', room)
-    await page.click('.bar button:nth-child(1)'); await wait(300)
+    const [top, room] = await fits(); assert.ok(room >= 0, `${width} ${sidebar}: the toolbar is cut off by ${-room}`); console.log('  ', width, sidebar, 'row', top > 40 ? 2 : 1, 'room', room)
+    await page.click('.bar [aria-label^=Sidebar]'); await wait(300)
   }
 }
 await tool('Dark page')
@@ -87,7 +87,7 @@ step('font, size and zoom, remembered after a restart')
 
 await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(820, 700)); await page.keyboard.press('Control+0'); await wait(300)
 await shot(page, '5-narrow')
-assert.ok(await page.evaluate(() => { const b = document.querySelector('.toolbar').getBoundingClientRect(); return b.top >= 40 && document.querySelector('.chapter').getBoundingClientRect().top >= 80 }))
+assert.ok(await page.evaluate(() => { const b = document.querySelector('.toolbar').getBoundingClientRect(); return b.top >= 74 && document.querySelector('.chapter').getBoundingClientRect().top >= 114 }))
 step('a narrow window gives the toolbar its own row')
 assert.deepEqual(run.problems, [])
 await quit(run); console.log('Format passed')

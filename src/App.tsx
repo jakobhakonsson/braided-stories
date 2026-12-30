@@ -9,9 +9,11 @@ import { ExportDialog } from './ExportDialog'
 import { FindBar } from './FindBar'
 import { ImportDialog } from './ImportDialog'
 import type { ImportFile } from './importing'
+import { MenuBar } from './MenuBar'
 import { Pane, type PaneHandle } from './Pane'
 import { Sidebar } from './Sidebar'
 import { clampZoom, pageStyle, stepZoom, ZOOMS } from './format'
+import { Spelling } from './Spelling'
 import { SplitDialog } from './SplitDialog'
 import { chapterLines, cut, join } from './splitting'
 import { Popover } from './Popover'
@@ -270,14 +272,16 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       <div className={`app ${sidebar && !fullScreen ? 'with-sidebar' : ''} ${fullScreen ? 'full' : ''} page-${pageIsDark ? 'dark' : 'light'}`} style={pageStyle(overview.format, zoom)}
         onWheel={(e) => { if (e.ctrlKey) setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)) }}
         onKeyDown={(e) => { if (e.key === 'Escape' && fullScreen && !finding) bridge.toggleFullScreen() }}>
-        <div className="drag" />
+        <div className="drag"><span className="project-name">{settings.project.name}</span></div>
+        <MenuBar />
         <div className="bar">
+          <IconButton icon="back" label="All projects (Ctrl+Shift+P)" onClick={() => bridge.showProjects()} />
           <IconButton icon="sidebar" label="Sidebar (F9)" onClick={toggleSidebar} />
           <IconButton icon="split" label="Side by side (F8)" onClick={split} />
-          <IconButton icon="menu" label="Menu" onClick={() => bridge.openMenu()} />
+          <Spelling />
           <button type="button" className="export" title="Export the book as Word, PDF or e-book (Ctrl+E)" onClick={() => { setExportView({ kind: 'book' }); setDialog('export') }}><Icon name="export" />Export</button>
         </div>
-        <Sidebar project={settings.project.name} view={focused.view} current={focused.current} hidden={!sidebar || fullScreen} open={open} goTo={goTo} chooseOrder={chooseOrder} />
+        <Sidebar view={focused.view} current={focused.current} hidden={!sidebar || fullScreen} open={open} goTo={goTo} chooseOrder={chooseOrder} />
         <main>
           {hasText && <Toolbar editor={editor} dark={pageIsDark} setDark={setPageDark} comment={comment} />}
           {finding && <FindBar key={focused.key} chapterIds={inView.map((c) => c.id)} pane={() => handles.current.get(focused.key)?.root}

@@ -6,12 +6,12 @@ import { newFolder, projectDir, query, quit, start, wait } from './harness.mjs'
 import { novel } from './fixture.mjs'
 const data = newFolder(); novel(data)
 let run = await start(data); let { app, page } = run
-assert.equal((await page.textContent('.to-projects')).trim(), 'My novel')
+assert.equal((await page.textContent('.project-name')).trim(), 'My novel')
 assert.equal(await page.locator('ol .row').count(), 6)
 console.log('✓ the older novel opens as the first project')
 
 await page.click('.section .tiptap'); await page.keyboard.type('Typed just before leaving. ')
-await page.click('.to-projects'); await page.waitForSelector('.start')
+await page.click('[aria-label^="All projects"]'); await page.waitForSelector('.start')
 assert.match(await page.textContent('.project'), /My novel9 chapters · .*words · Opened today/)
 assert.ok(query(data, 'SELECT content FROM chapters').some((r) => r.content.includes('Typed just before leaving.')))
 if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/9-start.png' })
@@ -19,7 +19,7 @@ console.log('✓ the arrow back saves and shows all projects')
 
 await page.fill('.start main > form input', 'Second book'); await page.click('.start .primary')
 await page.waitForSelector('.app')
-assert.equal((await page.textContent('.to-projects')).trim(), 'Second book')
+assert.equal((await page.textContent('.project-name')).trim(), 'Second book')
 await page.click('.tiptap'); await page.keyboard.type('Another story.')
 if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/9-second.png' })
 await quit(run)
@@ -28,11 +28,11 @@ assert.deepEqual(fs.readdirSync(path.join(data, 'Word files')).sort(), ['My nove
 console.log('✓ a new project, with its own backups and Word files')
 
 run = await start(data); ({ app, page } = run)
-assert.equal((await page.textContent('.to-projects')).trim(), 'Second book')
+assert.equal((await page.textContent('.project-name')).trim(), 'Second book')
 assert.match(await page.textContent('.tiptap'), /^Another story\.$/)
 console.log('✓ Braid opens the project used last')
 
-await page.click('.to-projects'); await page.waitForSelector('.start')
+await page.click('[aria-label^="All projects"]'); await page.waitForSelector('.start')
 assert.match(await page.evaluate(() => document.activeElement.textContent), /Second book/)
 const first = page.locator('.start li').first()
 await first.hover(); await first.locator('[aria-label^=Rename]').click()
@@ -42,7 +42,7 @@ assert.deepEqual(fs.readdirSync(path.join(data, 'Word files')).sort(), ['My nove
 assert.ok(fs.existsSync(path.join(data, 'Backups', 'Winter')))
 await page.click('.project'); await page.waitForSelector('.app')
 await page.click('.tiptap'); await page.keyboard.type('More. ')
-await page.click('.to-projects'); await page.waitForSelector('.start')
+await page.click('[aria-label^="All projects"]'); await page.waitForSelector('.start')
 assert.deepEqual(fs.readdirSync(path.join(data, 'Word files', 'Winter')).sort(), ['About these files.txt', 'No character.docx'])
 console.log('✓ a new name, and the folders follow')
 

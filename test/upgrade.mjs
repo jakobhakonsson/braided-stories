@@ -31,7 +31,7 @@ if (process.argv[2] === 'before') {
 } else {
   const { print: was, at } = JSON.parse(fs.readFileSync(note, 'utf8'))
   const run = await launch()
-  assert.equal((await run.page.textContent('.to-projects')).trim(), 'My novel')
+  assert.equal((await run.page.textContent('.project-name')).trim(), 'My novel')
   assert.ok((await run.page.textContent('.section .tiptap')).includes('Written in the older version.'))
   assert.equal(await run.page.locator('ol .row').count(), 30)
   const backups = JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).backupDir

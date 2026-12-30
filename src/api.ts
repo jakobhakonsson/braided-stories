@@ -9,6 +9,10 @@ export type Format = { font: string; size: number; spacing: number }
 export type Comment = { id: string; chapterId: string; author: string; body: string; createdAt: number; resolvedAt: number | null }
 /** A line between two chapters in the chart. It has no direction. */
 export type Link = { id: string; a: string; b: string; note: string }
+export type Language = { code: string; label: string; on: boolean }
+/** A line in one of the menus of the top bar. `index` is its place in the main process. */
+export type MenuEntry = { index: number; type: 'normal' | 'separator' | 'checkbox' | 'radio'; label: string; keys: string; enabled: boolean; checked: boolean }
+export type TopMenu = { label: string; entries: MenuEntry[] }
 export type Project = { id: string; name: string; openedAt: number; words: number | null; chapters: number | null }
 export type Rearranged = { chapters: { id: string; title: string; content: JSONContent }[]; made: string[]; [more: string]: unknown }
 export type Overview = { links: Link[]; comments: Comment[]; format: Format; characters: Character[]; chapters: Chapter[]; bin: Chapter[]; orders: Order[] }
@@ -65,7 +69,10 @@ type Bridge = {
   setSetting(key: string, value: unknown): Promise<void>
   /** Resolves to the file name, or null if the save dialog was cancelled. */
   exportBook(options: object): Promise<string | null>
-  openMenu(): void
+  languages(): Promise<Language[]>
+  setLanguage(code: string, on: boolean): void
+  menus(): Promise<TopMenu[]>
+  runMenu(menu: number, index: number): void
   toggleFullScreen(): void
   saveFailed(failed: boolean): void
   /** Download the update that was offered, install it and open Braid again. */

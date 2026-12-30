@@ -1,0 +1,72 @@
+// File, Edit and View in the top bar. The menus themselves live in the main
+// process (electron/main.js), which also handles their shortcuts; this only draws them.
+import { useEffect, useRef, useState } from 'react'
+import { bridge, type MenuEntry, type TopMenu } from './api'
+import { Icon } from './ui'
+
+const usable = (e: MenuEntry) => e.type !== 'separator' && e.enabled
+
+export function MenuBar() {
+  const [menus, setMenus] = useState<TopMenu[]>([])
+  const [open, setOpen] = useState<number | null>(null)
+  const [at, setAt] = useState(-1) // the entry chosen with the arrow keys or pointed at
+  const bar = useRef<HTMLDivElement>(null)
+  const state = useRef({ menus, open, at }); state.current = { menus, open, at }
+
+  const show = async (index: number | null, first = false) => {
+    if (index === null) return setOpen(null)
+    const now = await bridge.menus() // what is checked or available may have changed
+    setMenus(now); setOpen(index); setAt(first ? now[index].entries.findIndex(usable) : -1)
+  }
+  const run = (index: number) => { const { open } = state.current; setOpen(null); if (open !== null) bridge.runMenu(open, state.current.menus[open].entries[index].index) }
+
+  useEffect(() => { void bridge.menus().then(setMenus) }, [])
+  // While a menu is open, a click in the strip that moves the window must reach the page, to close it.
+  useEffect(() => { document.body.classList.toggle('menu-open', open !== null); return () => document.body.classList.remove('menu-open') }, [open])
+  useEffect(() => { bar.current?.querySelector('.entry.at')?.scrollIntoView({ block: 'nearest' }) }, [at])
+  useEffect(() => {
+    let alone = false // Alt pressed and released with nothing in between
+    const down = (e: KeyboardEvent) => {
+      const { menus, open, at } = state.current
+      alone = e.key === 'Alt' && !e.ctrlKey && !e.shiftKey && !e.repeat
+      const stop = () => { e.preventDefault(); e.stopPropagation() }
+      if (e.key === 'F10' && !e.shiftKey) { stop(); return void show(open === null ? 0 : null, true) }
+      if (open === null || alone) return
+      const { entries } = menus[open]
+      const step = (d: number) => { let i = at; for (let n = 0; n < entries.length; n++) { i = (i + d + entries.length) % entries.length; if (usable(entries[i])) return setAt(i) } }
+      if (e.key === 'Escape') { stop(); setOpen(null) }
+      else if (e.key === 'ArrowDown') { stop(); step(1) }
+      else if (e.key === 'ArrowUp') { stop(); if (at < 0) setAt(entries.length); step(-1) }
+      else if (e.key === 'ArrowRight') { stop(); void show((open + 1) % menus.length, true) }
+      else if (e.key === 'ArrowLeft') { stop(); void show((open - 1 + menus.length) % menus.length, true) }
+      else if ((e.key === 'Enter' || e.key === ' ') && at >= 0) { stop(); run(at) }
+      else setOpen(null)
+    }
+    const up = (e: KeyboardEvent) => { if (e.key === 'Alt' && alone) { e.preventDefault(); void show(state.current.open === null ? 0 : null, true) } alone = false }
+    const press = (e: PointerEvent) => { alone = false; if (!bar.current?.contains(e.target as Node)) setOpen(null) }
+    const close = () => { alone = false; setOpen(null) }
+    window.addEventListener('keydown', down, true); window.addEventListener('keyup', up, true); window.addEventListener('pointerdown', press, true); window.addEventListener('blur', close); window.addEventListener('resize', close)
+    return () => { window.removeEventListener('keydown', down, true); window.removeEventListener('keyup', up, true); window.removeEventListener('pointerdown', press, true); window.removeEventListener('blur', close); window.removeEventListener('resize', close) }
+  }, [])
+
+  return (
+    // Taking no focus keeps your selection, so Cut and Copy know what to work on.
+    <div className="menubar" role="menubar" ref={bar} onMouseDown={(e) => e.preventDefault()}>
+      {menus.map((menu, i) => (
+        <div key={menu.label}>
+          <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={open === i}
+            onClick={(e) => void show(open === i ? null : i, e.detail === 0)} onPointerEnter={() => { if (open !== null && open !== i) void show(i) }}>{menu.label}</button>
+          {open === i && <div className="menu" role="menu" aria-label={menu.label}>
+            {menu.entries.map((entry, n) => entry.type === 'separator' ? <hr key={n} /> : (
+              <button key={n} type="button" tabIndex={-1} className={`entry ${n === at ? 'at' : ''}`} disabled={!entry.enabled}
+                role={entry.type === 'normal' ? 'menuitem' : entry.type === 'radio' ? 'menuitemradio' : 'menuitemcheckbox'} aria-checked={entry.type === 'normal' ? undefined : entry.checked}
+                onPointerMove={() => setAt(n)} onClick={() => run(n)}>
+                <span className="tick">{entry.checked && <Icon name="check" />}</span><span>{entry.label}</span>{entry.keys && <kbd>{entry.keys}</kbd>}
+              </button>
+            ))}
+          </div>}
+        </div>
+      ))}
+    </div>
+  )
+}

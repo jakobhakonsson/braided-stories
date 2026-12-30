@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { bridge, type Project } from './api'
 import { NameForm } from './CharacterPicker'
+import { MenuBar } from './MenuBar'
 import { Icon, IconButton, number } from './ui'
 import { UpdateButton } from './UpdateButton'
 
@@ -28,7 +29,7 @@ export function Start({ initial, open }: { initial: Project[]; open: (id: string
   return (
     <div className="start">
       <div className="drag" />
-      <div className="bar"><IconButton icon="menu" label="Menu" onClick={() => bridge.openMenu()} /></div>
+      <MenuBar />
       <main>
         <h1>Braid</h1>
         {projects.length > 0 && <ul>
