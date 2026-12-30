@@ -5,6 +5,7 @@ const path = require('node:path')
 const { Store } = require('./store')
 const { makeBackup, swapIn } = require('./backup')
 const { readForImport, EXTENSIONS } = require('./importing')
+const { setUpUpdates } = require('./updating')
 const { collect, toDocx, toEpub, toPrintHtml } = require('./exporting')
 
 // Tests point this somewhere else so they never touch a real novel.
@@ -18,6 +19,7 @@ const BACKUP_EVERY = 15 * 60_000
 let win = null
 let store = null
 let closing = false
+let updates = null
 let saveIsFailing = false
 
 // -- settings --------------------------------------------------------------
@@ -176,6 +178,7 @@ ipcMain.handle('set-setting', (_event, key, value) => {
 })
 ipcMain.on('toggle-full-screen', () => win.setFullScreen(!win.isFullScreen()))
 ipcMain.on('save-failed', (_event, failed) => { saveIsFailing = failed })
+ipcMain.on('update', () => updates.install())
 ipcMain.on('open-menu', () => Menu.getApplicationMenu().popup({ window: win }))
 
 ipcMain.handle('export', (_event, options) => exportBook(options))
@@ -231,6 +234,8 @@ function buildMenu() {
         { label: 'Open backup folder', click: () => { fs.mkdirSync(settings.backupDir, { recursive: true }); shell.openPath(settings.backupDir) } },
         { label: 'Change backup folder…', click: chooseBackupFolder },
         { label: 'Restore from a backup…', click: restoreBackup },
+        { type: 'separator' },
+        { label: 'Check for updates…', click: () => updates.check() },
         { type: 'separator' },
         { label: 'Quit', accelerator: 'CmdOrCtrl+Q', click: () => win.close() },
       ],
@@ -328,6 +333,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true },
   })
   win.webContents.on('did-finish-load', () => win.webContents.setZoomLevel(0)) // earlier versions zoomed the whole window
+  win.webContents.on('did-finish-load', () => updates.resend())
   win.once('ready-to-show', () => win.show())
   setTimeout(() => { if (win && !win.isVisible()) win.show() }, 8000) // never stay invisible
   win.webContents.once('did-fail-load', (_event, _code, reason) => cannotStart(new Error(`The window did not load: ${reason}`)))
@@ -380,6 +386,16 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     nativeTheme.themeSource = settings.theme
     if (!(await openStore())) return app.quit()
+    updates = setUpUpdates({
+      tell: (state) => command('update', state),
+      leave: async () => {
+        if (!(await askWindowToSave())) return false
+        if (!win.isFullScreen()) setSetting('bounds', win.getNormalBounds())
+        backup({ force: true })
+        closing = true
+        return true
+      },
+    })
     buildMenu()
     createWindow()
     nativeTheme.on('updated', () => { if (process.platform !== 'darwin') win?.setTitleBarOverlay?.(titleBar()) })

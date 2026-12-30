@@ -9,7 +9,7 @@ concurrency:
   group: windows
   cancel-in-progress: true
 permissions:
-  contents: read
+  contents: write # to publish the release
 jobs:
   build:
     runs-on: windows-latest
@@ -59,6 +59,9 @@ jobs:
         if: ${{ !cancelled() }}
       - run: node test/files.e2e.mjs
         if: ${{ !cancelled() }}
+      - run: node test/update.e2e.mjs
+        if: ${{ !cancelled() }}
+        timeout-minutes: 4
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -71,3 +74,12 @@ jobs:
         with:
           name: screenshots
           path: shots
+      # Only when every step above passed, once per version, and once the repository is public.
+      - name: Publish the release
+        if: ${{ success() && github.ref == 'refs/heads/main' && !github.event.repository.private }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if gh release view "v$v" > /dev/null 2>&1; then echo "v$v is already out"; exit 0; fi
+          gh release create "v$v" "release/Braid-Setup-$v.exe" release/latest.yml --target "$GITHUB_SHA" --title "Braid $v" --generate-notes

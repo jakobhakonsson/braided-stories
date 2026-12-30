@@ -23,6 +23,7 @@ An Electron app is two programs. The **main process** may touch your files. The
 | `electron/store.js` | The database. A chapter's text is stored once; a book order is only a list of chapter ids. |
 | `electron/backup.js` | Backups, the readable copy, restoring |
 | `electron/main.js` | Window, menu, closing safely |
+| `electron/updating.js` | Finds, downloads and installs a new version, when you ask |
 | `electron/preload.js` | The list of requests the window may make |
 | `electron/importing.js`, `exporting.js` | Reading and writing Word, OpenOffice, PDF, EPUB |
 | `src/hub.ts` | Autosave, and mirroring a chapter that is open twice |
@@ -36,14 +37,21 @@ An Electron app is two programs. The **main process** may touch your files. The
 
 Start with `src/views.ts`: it is short, and it is the idea the whole app rests on.
 
+## Releasing a new version
+
+Raise `version` in `package.json` and push to `main`. GitHub builds the installer on Windows
+and runs every test on it. If they all pass, it becomes a release, and Braid offers it to
+anyone who has an older version.
+
 ## Where your writing is
 
 - The novel: `%APPDATA%\Braid\novel.db`
 - Backups: `Documents\Braid backups` (changeable in the ⋯ menu)
 - `Readable copy.html` in the backup folder opens in Word or a browser, without Braid
 
-The only network traffic is the spelling dictionary, which Electron downloads from Google
-the first time a language is used. Your text is not sent anywhere. If your Documents folder
+There are two kinds of network traffic: the spelling dictionary, which Electron downloads
+from Google the first time a language is used, and the check for a newer version on GitHub,
+at startup and every six hours. Your text is not sent anywhere. If your Documents folder
 is synced by OneDrive, the backups are too.
 
 ## Shortcuts

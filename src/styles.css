@@ -350,3 +350,6 @@ button.person:hover { background: var(--hover); }
 .toast { position: fixed; z-index: 10; bottom: 24px; left: 50%; translate: -50%; background: light-dark(#26262a, #ececf0); color: light-dark(#fff, #18181b); border-radius: 8px; padding: 9px 14px; display: flex; gap: 14px; box-shadow: 0 6px 24px #00000040; }
 .toast button { font-weight: 700; text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.update { margin-right: auto; padding: 3px 10px; border-radius: 5px; background: var(--ink); color: var(--page); font-weight: 600; }
+.updating { margin-right: auto; }

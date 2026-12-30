@@ -64,10 +64,15 @@
       "deleteAppDataOnUninstall": false,
       "differentialPackage": false
     },
-    "publish": null
+    "publish": {
+      "provider": "github",
+      "owner": "jakobhakonsson",
+      "repo": "braid"
+    }
   },
   "dependencies": {
     "docx": "^9.22.0",
+    "electron-updater": "^6.8.11",
     "jszip": "^3.10.2",
     "mammoth": "^1.13.1"
   }

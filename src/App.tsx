@@ -41,6 +41,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const [importing, setImporting] = useState<ImportFile[] | null>(null)
   const [exportView, setExportView] = useState<View>({ kind: 'book' })
   const exportSettings = useRef(settings.export)
+  const [update, setUpdate] = useState<{ version: string; percent?: number } | null>(null)
   const [finding, setFinding] = useState(false)
   const [toastState, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
   const active = useRef<Editor | null>(null)
@@ -178,6 +179,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     comment,
     'resolved-comments': () => { setShowResolved(!showResolved); toast(showResolved ? 'Resolved comments are hidden' : 'Showing resolved comments') },
     find: () => { if (!['board', 'characters'].includes(focused.view.kind)) setFinding(true) },
+    update: (state) => setUpdate(state),
     characters: () => show(focused.key, { kind: 'characters' }),
     board: () => show(focused.key, { kind: 'board' }),
     versions: () => { if (chapter) setDialog('versions') },
@@ -223,6 +225,9 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
             ))}
           </div>
           <footer className="status">
+            {update && (update.percent === undefined
+              ? <button type="button" className="update" title="Braid saves your text, installs the update and opens again" onClick={() => bridge.update()}>Update to {update.version}</button>
+              : <span className="updating" role="status">{update.percent < 100 ? `Downloading the update, ${update.percent}%` : 'Installing. Braid opens again by itself.'}</span>)}
             {saving === 'failed'
               ? <strong role="alert">Not saved. Braid keeps trying; don’t close it yet.</strong>
               : <>{chapter && <span>{words(chapter.words)}</span>}

@@ -52,6 +52,8 @@ type Bridge = {
   openMenu(): void
   toggleFullScreen(): void
   saveFailed(failed: boolean): void
+  /** Download the update that was offered, install it and open Braid again. */
+  update(): void
   onCommand(fn: (command: string, value?: any) => void): () => void
   onSaveNow(fn: () => Promise<boolean>): void
 }
