@@ -14,7 +14,7 @@ export const roughHeight = (words: number) => `calc(var(--z) * ${Math.round(word
 
 /** One chapter: whose it is, its title, its text. Every view is built from these. */
 export function ChapterEditor({ chapter, onActive, onGone, autoFocus, tools, onStep }: { chapter: Chapter; onActive: (id: string, editor: Editor) => void; onGone: (editor: Editor) => void; autoFocus?: boolean; tools?: ReactNode; /** The cursor leaves the text at the bottom (1) or top (-1). */ onStep?: (direction: 1 | -1) => boolean }) {
-  const { overview, act, commenting, places } = useApp()
+  const { overview, act, commenting, places, splitHere } = useApp()
   const { own, book, owner } = places.get(chapter.id)!
   const [editor, setEditor] = useState<Editor | null>(null)
   const [error, setError] = useState('')
@@ -28,6 +28,8 @@ export function ChapterEditor({ chapter, onActive, onGone, autoFocus, tools, onS
   gone.current = onGone
   const leave = useRef(onStep)
   leave.current = onStep
+  const splitting = useRef(splitHere)
+  splitting.current = splitHere
 
   useEffect(() => {
     let cancelled = false
@@ -42,6 +44,7 @@ export function ChapterEditor({ chapter, onActive, onGone, autoFocus, tools, onS
         onContentError: ({ error: problem }) => { throw problem },
         editorProps: {
           handleKeyDown: (view, e) => {
+            if (e.key === 'Enter' && e.ctrlKey && !e.shiftKey && !e.altKey) { splitting.current(made as Editor); return true }
             const direction = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
             if (!direction || e.shiftKey || e.ctrlKey || e.altKey || !leave.current || !view.state.selection.empty) return false
             const { $head } = view.state.selection

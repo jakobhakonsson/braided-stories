@@ -457,26 +457,34 @@ class Store {
     ids.forEach((id, position) => this.run('INSERT INTO order_items VALUES (?, ?, ?)', orderId, id, position))
   }
 
-  /** Put a chapter before `beforeId` in a book (null = last). Moves it if it is already there. */
-  placeChapter(orderId, id, beforeId = null) {
-    if (id === beforeId) return
-    this.write(() => {
-      const ids = this.orderIds(orderId).filter((other) => other !== id)
-      const at = ids.indexOf(beforeId)
-      ids.splice(at < 0 ? ids.length : at, 0, id)
-      this.writeOrder(orderId, ids)
-    })
+  /**
+   * Puts chapters in a book, together, before `beforeId` (null = last), or takes them out.
+   * Their text is untouched. `beforeId` then sorts them among the others that are out.
+   * They keep the order given. Answers with how it was before, or null when nothing changed.
+   */
+  arrange(orderId, ids, placed, beforeId = null) {
+    const before = { placed: this.orderIds(orderId), all: this.all('SELECT id FROM chapters ORDER BY rank').map((r) => r.id) }
+    const insert = (list) => {
+      const rest = list.filter((id) => !ids.includes(id)), at = rest.indexOf(beforeId)
+      rest.splice(at < 0 ? rest.length : at, 0, ...ids)
+      return rest
+    }
+    const next = placed
+      ? { placed: insert(before.placed), all: before.all }
+      : { placed: before.placed.filter((id) => !ids.includes(id)), all: insert(before.all) }
+    if (JSON.stringify(next) === JSON.stringify(before)) return null
+    this.write(() => this.writeArrangement(orderId, next))
+    return before
   }
-  /** Take a chapter out of a book. Its text is untouched. `beforeId` sorts it among the unplaced ones. */
-  unplaceChapter(orderId, id, beforeId) {
-    this.write(() => {
-      this.run('DELETE FROM order_items WHERE order_id = ? AND chapter_id = ?', orderId, id)
-      if (beforeId === undefined || beforeId === id) return
-      const ids = this.all('SELECT id FROM chapters ORDER BY rank').map((r) => r.id).filter((other) => other !== id)
-      const at = ids.indexOf(beforeId)
-      ids.splice(at < 0 ? ids.length : at, 0, id)
-      ids.forEach((chapter, rank) => this.run('UPDATE chapters SET rank = ? WHERE id = ?', rank + 1, chapter))
-    })
+  writeArrangement(orderId, { placed, all }) {
+    this.writeOrder(orderId, placed)
+    all.forEach((id, rank) => this.run('UPDATE chapters SET rank = ? WHERE id = ?', rank + 1, id))
+  }
+  /** Undoes `arrange`. What was added in the meantime stays, at the end. */
+  undoArrange(orderId, was) {
+    const known = new Set(was.all), all = this.all('SELECT id FROM chapters ORDER BY rank').map((r) => r.id)
+    const added = (id) => !known.has(id)
+    this.write(() => this.writeArrangement(orderId, { placed: [...was.placed.filter((id) => all.includes(id)), ...this.orderIds(orderId).filter(added)], all: [...was.all.filter((id) => all.includes(id)), ...all.filter(added)] }))
   }
 
   createOrder(name, copyFrom = null) {

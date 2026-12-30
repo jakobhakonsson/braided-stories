@@ -1,7 +1,6 @@
 // The outline: every chapter as a card, as tall as what is written on it. The book is
 // on the left, from top to bottom, and what is not in it on the right.
-// The cards are the same rows as in the
-// sidebar and the book, so moving one here moves it everywhere.
+// The cards are the same rows as in the sidebar and the book, so moving one here moves it everywhere.
 import { useEffect, useRef, useState } from 'react'
 import { store, type Chapter } from './api'
 import { Badge } from './Badge'
@@ -11,23 +10,48 @@ import { RowMenu } from './Sidebar'
 import { TitleField } from './ChapterEditor'
 import { useApp } from './context'
 import { dragSource, useDropList } from './drag'
+import { useSelectable } from './selection'
 import { Icon, IconButton, words } from './ui'
 import { unplaced } from './views'
 
 export function Board({ current, onCurrent, open }: { current: string | null; onCurrent: (id: string) => void; open: (id: string, aside: boolean) => void }) {
-  const { overview, order, byId, place, unplace, createChapter } = useApp()
-  const loose = unplaced(overview, order).map((c) => c.id)
-  const book = useDropList(order.chapterIds, place)
-  const shelf = useDropList(loose, unplace)
+  const { overview, order, byId, place, unplace, createChapter, filter, setFilter, selection } = useApp()
+  const all = unplaced(overview, order)
+  const owners = [...overview.characters.map((c) => ({ id: c.id as string | null, name: c.name })), { id: null, name: 'No character' }]
+    .map((o) => ({ ...o, count: all.filter((c) => c.characterId === o.id).length })).filter((o) => o.count)
+  const on = filter.filter((id) => owners.some((o) => o.id === id)) // someone with nothing left here cannot hide the rest
+  const loose = all.filter((c) => !on.length || on.includes(c.characterId)).map((c) => c.id)
+  const book = useDropList(place)
+  const shelf = useDropList(unplace)
+
+  const choose = (next: (string | null)[]) => {
+    setFilter(next)
+    const hidden = all.filter((c) => next.length && !next.includes(c.characterId)).map((c) => c.id)
+    selection.set(selection.ids.filter((id) => !hidden.includes(id))) // what you cannot see must not move along
+  }
+  // A chapter that arrives here stays in sight: its character joins the filter.
+  const before = useRef(all)
+  useEffect(() => {
+    const came = all.filter((c) => !before.current.some((b) => b.id === c.id)).map((c) => c.characterId)
+    before.current = all
+    if (on.length && came.some((id) => !on.includes(id))) setFilter([...new Set([...on, ...came])])
+  }, [all.map((c) => c.id).join()])
 
   // Each column scrolls by itself, so a card can go from the end of one to the start of the other.
   const column = (name: string, ids: string[], list: typeof book, inBook: boolean) => (
-    <section className="column" aria-label={name} {...list.zone}>
-      <h2>{inBook ? <OrderMenu /> : name}</h2>
+    <section className="column" aria-label={name} data-list {...list.zone}>
+      <header>
+        <h2>{inBook ? <OrderMenu /> : name}</h2>
+        {!inBook && owners.length > 1 && <div className="filter" role="group" aria-label="Show only the chapters of">
+          <button type="button" aria-pressed={!on.length} onClick={() => choose([])}>All</button>
+          {owners.map((o) => <button key={o.id} type="button" aria-pressed={on.includes(o.id)} title={o.name} aria-label={`${o.name}, ${o.count}`}
+            onClick={() => choose(on.includes(o.id) ? on.filter((id) => id !== o.id) : [...on, o.id])}><Badge id={o.id} />{o.count}</button>)}
+        </div>}
+      </header>
       <ul className={`cards ${list.mark(null) && 'drop-last'}`}>
-        {ids.map((id, i) => <Card key={id} chapter={byId.get(id)!} n={inBook ? i + 1 : null} mark={list.mark(id)} current={id === current} onCurrent={onCurrent} open={open} />)}
+        {ids.map((id, i) => <Card key={id} chapter={byId.get(id)!} list={ids} n={inBook ? i + 1 : null} mark={list.mark(id)} current={id === current} onCurrent={onCurrent} open={open} />)}
         {!ids.length && <li className="hint">{inBook ? 'Drag chapters here to put them in the book.' : 'Drag a chapter here to take it out of the book. Its text is kept.'}</li>}
-        <li className="new-card"><button type="button" onClick={() => createChapter({ placed: inBook })}><Icon name="plus" />New chapter</button></li>
+        <li className="new-card"><button type="button" onClick={() => createChapter({ placed: inBook, characterId: !inBook && on.length === 1 ? on[0] : undefined })}><Icon name="plus" />New chapter</button></li>
       </ul>
     </section>
   )
@@ -39,8 +63,9 @@ export function Board({ current, onCurrent, open }: { current: string | null; on
   )
 }
 
-function Card({ chapter, n, mark, current, onCurrent, open }: { chapter: Chapter; n: number | null; mark: string; current: boolean; onCurrent: (id: string) => void; open: (id: string, aside: boolean) => void }) {
-  const { overview, act, places } = useApp()
+function Card({ chapter, list, n, mark, current, onCurrent, open }: { chapter: Chapter; list: string[]; n: number | null; mark: string; current: boolean; onCurrent: (id: string) => void; open: (id: string, aside: boolean) => void }) {
+  const { overview, act, places, selection } = useApp()
+  const selectable = useSelectable()
   const { label } = places.get(chapter.id)!
   const synopsis = useRef<HTMLTextAreaElement>(null)
   const [typing, setTyping] = useState(false) // a card you are typing in must not start a drag when you select text
@@ -49,7 +74,7 @@ function Card({ chapter, n, mark, current, onCurrent, open }: { chapter: Chapter
   const colour = overview.characters.find((c) => c.id === chapter.characterId)?.colour
   return (
     <li data-row={chapter.id} data-card={chapter.id} className={`card ${n === null ? 'loose' : ''} ${mark}`} aria-current={current} style={{ '--accent': colour } as any}
-      {...dragSource(chapter.id)} draggable={!typing} onFocus={(e) => { setTyping(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement); onCurrent(chapter.id) }} onBlur={() => setTyping(false)}>
+      {...dragSource(chapter.id, selection.dragged)} {...selectable(chapter.id, list)} draggable={!typing} onFocus={(e) => { setTyping(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement); onCurrent(chapter.id) }} onBlur={() => setTyping(false)}>
       <header>
         {n !== null && <span className="n">{n}</span>}
         <Badge id={chapter.characterId} />

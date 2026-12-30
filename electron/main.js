@@ -329,7 +329,7 @@ ipcMain.handle('delete-project', async (_event, id) => {
 const ALLOWED = new Set([
   'overview', 'content', 'createChapter', 'importChapters', 'updateChapter', 'saveContent', 'deleteChapter', 'restoreChapter',
   'snapshot', 'versions', 'versionContent', 'setFormat', 'saveComment', 'resolveComment', 'deleteComment', 'splitChapter', 'joinChapters', 'undoRearrange', 'createLink', 'setLinkNote', 'deleteLink', 'createCharacter', 'renameCharacter', 'updateCharacter', 'picture', 'deleteCharacter',
-  'placeChapter', 'unplaceChapter', 'createOrder', 'renameOrder', 'deleteOrder',
+  'arrange', 'undoArrange', 'createOrder', 'renameOrder', 'deleteOrder',
 ])
 ipcMain.handle('store', (_event, method, args) => {
   if (!ALLOWED.has(method)) throw new Error('Unknown request: ' + method)
@@ -437,6 +437,8 @@ function buildMenu() {
         { label: 'Find', accelerator: 'CmdOrCtrl+F', click: () => command('find') },
         { label: 'Comment', accelerator: 'CmdOrCtrl+Shift+M', click: () => command('comment') },
         { label: 'Show or hide resolved comments', click: () => command('resolved-comments') },
+        { label: 'Split chapter at the cursor', accelerator: 'CmdOrCtrl+Enter', registerAccelerator: false, click: () => command('split-cursor') },
+        { label: 'Split at “Chapter” lines…', click: () => command('find-chapters') },
         { label: 'Older versions of this chapter', accelerator: 'CmdOrCtrl+H', click: () => command('versions') },
         { label: 'Deleted chapters', click: () => command('bin') },
       ],
@@ -473,14 +475,11 @@ function contextMenu(_event, params) {
     if (!items.length) items.push({ label: 'No suggestions', enabled: false })
     items.push({ label: 'Add to dictionary', click: () => session.defaultSession.addWordToSpellCheckerDictionary(params.misspelledWord) }, { type: 'separator' })
   }
+  const at = { x: params.x, y: params.y }
+  const inChapter = params.isEditable && ['none', undefined].includes(params.formControlType) // not a title or a search field
+  if (inChapter) items.push({ label: 'Comment', accelerator: 'CmdOrCtrl+Shift+M', registerAccelerator: false, click: () => command('comment-here', at) }, { type: 'separator' })
   items.push({ role: 'cut', enabled: params.editFlags.canCut }, { role: 'copy', enabled: params.editFlags.canCopy }, { role: 'paste', enabled: params.editFlags.canPaste }, { role: 'pasteAndMatchStyle', label: 'Paste without formatting', enabled: params.editFlags.canPaste })
-  if (params.isEditable && ['none', undefined].includes(params.formControlType)) { // the text of a chapter, not a title or a search field
-    const at = { x: params.x, y: params.y }
-    items.push({ type: 'separator' },
-      { label: 'Split: start a new chapter at this paragraph', click: () => command('split-here', at) },
-      { label: 'Join with this character’s previous chapter', click: () => command('join-previous', at) },
-      { label: 'Find “Chapter 1” lines and split there…', click: () => command('find-chapters', at) })
-  }
+  if (inChapter) items.push({ type: 'separator' }, { label: 'Split chapter here', accelerator: 'CmdOrCtrl+Enter', registerAccelerator: false, click: () => command('split-here', at) })
   Menu.buildFromTemplate(items).popup({ window: win })
 }
 

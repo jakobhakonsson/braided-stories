@@ -31,6 +31,23 @@ assert.deepEqual(layout, { beside: true, apart: true })
 await shot(page, '6-comments')
 step('three comments, beside the page, not overlapping')
 
+// Two easier ways: the button beside the selected text, and the right-click menu
+const drop = async (body) => { await page.keyboard.type(body); await page.keyboard.press('Control+Enter'); await page.waitForFunction((b) => [...document.querySelectorAll('.comment p')].some((p) => p.textContent === b), body); const c = page.locator('.comment', { hasText: body }); await c.hover(); await c.locator('[aria-label^=Delete]').click(); await page.waitForFunction((b) => ![...document.querySelectorAll('.comment p')].some((p) => p.textContent === b), body) }
+await page.click(`${text} > p:nth-of-type(4)`); assert.equal(await page.locator('.add-comment').count(), 0)
+await select(4, 25); const button = await page.locator('.add-comment').boundingBox(), line = await page.$eval(`${text} > p:nth-of-type(4)`, (p) => { const r = p.getBoundingClientRect(); return [r.top, r.right] })
+assert.ok(button.x > line[1] && Math.abs(button.y + 17 - line[0] - 12) < 16, 'beside the first line'); await shot(page, '6-add')
+await page.click('.add-comment'); await page.waitForSelector('.comment textarea'); assert.equal(await page.locator('.add-comment').count(), 0); await drop('From the margin')
+await run.app.evaluate(({ Menu }) => { const real = Menu.buildFromTemplate; Menu.buildFromTemplate = (items) => { const m = real.call(Menu, items); if (items.some((i) => i.label === 'Comment')) m.popup = () => { globalThis.menu = m }; return m } })
+for (const some of [true, false]) { // on a selection, and on one word without selecting
+  const at = await page.$eval(`${text} > p:nth-of-type(5)`, (p) => { const r = p.getBoundingClientRect(); return [r.left + 20, r.top + 10] })
+  if (some) await select(5, 30); else await page.click(`${text} > p:nth-of-type(2)`)
+  await page.mouse.click(at[0], at[1], { button: 'right' }); await wait(200)
+  await run.app.evaluate(() => globalThis.menu.items.find((i) => i.label === 'Comment').click()); await page.waitForSelector('.comment textarea')
+  const about = await page.$eval(`${text} > p:nth-of-type(5) .commented`, (c) => c.textContent); assert.ok(some ? about.length > 20 : /^\S+$/.test(about), about)
+  await drop(some ? 'From the menu' : 'On one word')
+}
+step('a button beside the selection, and Comment in the right-click menu')
+
 await page.click('.sidebar .slim:nth-child(1) .main'); await page.waitForFunction(() => document.querySelectorAll('.section').length === 3)
 await page.waitForFunction(() => document.querySelectorAll('.comment').length === 3)
 await page.click('.commented >> nth=1')

@@ -36,6 +36,7 @@ An Electron app is two programs. The **main process** may touch your files. The
 | `src/Toolbar.tsx`, `src/format.ts` | Formatting, and the font, size and spacing of the whole book |
 | `src/comments.ts`, `src/CommentLayer.tsx` | Comments: a mark in the text, the words in the database |
 | `src/Chart.tsx` | The chart: a dot per chapter, and the lines between them |
+| `src/selection.ts`, `src/SelectionBar.tsx` | Selecting several chapters, and moving them together |
 | `src/OrderMenu.tsx` | The name of the book order, and the menu to choose another |
 | `src/Characters.tsx` | The Characters tab, and the picture and description above a character's chapters |
 | `src/splitting.ts` | Recognises lines like "Chapter 4", and cuts or joins texts |
@@ -71,6 +72,8 @@ is synced by OneDrive, the backups are too.
 | Find in what is on screen | Ctrl+F |
 | Older versions of this chapter | Ctrl+H |
 | Comment on the selected text | Ctrl+Shift+M |
+| Start a new chapter at the cursor | Ctrl+Enter |
+| Select several chapters | Ctrl+click, Shift+click, Ctrl+A |
 | Import / Export | Ctrl+O / Ctrl+E |
 | Sidebar | F9 |
 | Side by side | F8 |

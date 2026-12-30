@@ -1,6 +1,8 @@
 // Typed names for what the main process offers (see electron/preload.js).
 import type { JSONContent } from '@tiptap/core'
 
+/** Which chapters are in a book, and the order of all of them. */
+export type Arrangement = { placed: string[]; all: string[] }
 export type Character = { id: string; name: string; colour: string; description: string; pictureAt: number | null }
 export type Chapter = { id: string; characterId: string | null; title: string; synopsis: string; words: number; updatedAt: number }
 export type Order = { id: string; name: string; chapterIds: string[] }
@@ -46,8 +48,8 @@ type Store = {
   picture(id: string): string | null
   renameCharacter(id: string, name: string): void
   deleteCharacter(id: string): void
-  placeChapter(orderId: string, id: string, beforeId?: string | null): void
-  unplaceChapter(orderId: string, id: string, beforeId?: string | null): void
+  arrange(orderId: string, ids: string[], placed: boolean, beforeId: string | null): Arrangement | null
+  undoArrange(orderId: string, was: Arrangement): void
   createOrder(name: string, copyFrom?: string | null): string
   renameOrder(id: string, name: string): void
   deleteOrder(id: string): void

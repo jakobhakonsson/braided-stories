@@ -51,7 +51,8 @@ await app.evaluate(({ dialog, shell }) => { dialog.showMessageBox = async () => 
 await first.hover(); await first.locator('[aria-label^=Delete]').click(); await wait(300)
 assert.equal(await app.evaluate(() => globalThis.trashed), undefined)
 await app.evaluate(() => { globalThis.answer = 0 })
-await first.locator('[aria-label^=Delete]').click(); await wait(300)
+await first.locator('[aria-label^=Delete]').click()
+for (let i = 0; i < 80 && !(await app.evaluate(() => globalThis.trashed)); i++) await wait(100) // a backup may still be finishing
 assert.equal(await app.evaluate(() => globalThis.trashed), gone)
 console.log('✓ deleting asks first, then uses the Recycle Bin')
 

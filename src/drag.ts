@@ -4,11 +4,19 @@ import { useState, type DragEvent } from 'react'
 
 const TYPE = 'application/x-braid-chapter'
 
-export const dragSource = (id: string) => ({
+/** `pick` says which chapters go along: all that are selected, or just this one. */
+export const dragSource = (id: string, pick = (id: string) => [id]) => ({
   draggable: true,
   onDragStart: (e: DragEvent) => {
     e.stopPropagation()
-    e.dataTransfer.setData(TYPE, id)
+    const ids = pick(id)
+    e.dataTransfer.setData(TYPE, JSON.stringify(ids))
+    if (ids.length > 1) {
+      const label = Object.assign(document.createElement('div'), { className: 'drag-count', textContent: `${ids.length} chapters` })
+      document.body.append(label)
+      e.dataTransfer.setDragImage(label, -12, -8)
+      setTimeout(() => label.remove())
+    }
     e.dataTransfer.effectAllowed = 'move'
     // A moment later: changing the layout while a drag is starting can cancel it.
     const timer = setTimeout(() => document.body.classList.add('dragging'))
@@ -31,7 +39,7 @@ function scrollNearEdge(e: DragEvent) {
  * A list that accepts chapters. Put `data-row={id}` on its rows. While dragging,
  * `before` is the row the chapter would land in front of, or null for the end.
  */
-export function useDropList(ids: string[], onDrop: (id: string, before: string | null) => void) {
+export function useDropList(onDrop: (ids: string[], before: string | null) => void) {
   const [before, setBefore] = useState<string | null | undefined>(undefined)
   const find = (e: DragEvent) => {
     const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-row]')]
@@ -56,14 +64,13 @@ export function useDropList(ids: string[], onDrop: (id: string, before: string |
       },
       onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node)) setBefore(undefined) },
       onDrop: (e: DragEvent) => {
-        const id = e.dataTransfer.getData(TYPE)
-        if (!id) return
+        const ids = e.dataTransfer.getData(TYPE)
+        if (!ids) return
         e.preventDefault()
         e.stopPropagation()
-        let target = find(e)
+        const target = find(e)
         setBefore(undefined)
-        if (target === id) target = ids[ids.indexOf(id) + 1] ?? null // dropped on itself: stays put
-        onDrop(id, target)
+        onDrop(JSON.parse(ids), target)
       },
     },
   }

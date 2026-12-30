@@ -48,10 +48,32 @@ export function CommentLayer({ editor, chapterId }: { editor: Editor; chapterId:
   })
 
   return (
-    <div className="comments" ref={box}>
-      {shown.map((id) => <Card key={id} id={id} chapterId={chapterId} comment={byId.get(id)} editor={editor} />)}
-    </div>
+    <>
+      <div className="comments" ref={box}>
+        {shown.map((id) => <Card key={id} id={id} chapterId={chapterId} comment={byId.get(id)} editor={editor} />)}
+      </div>
+      {!draft && <AddButton editor={editor} add={commenting.add} />}
+    </>
   )
+}
+
+/** In the margin of the page, level with the text you have selected. */
+function AddButton({ editor, add }: { editor: Editor; add: () => void }) {
+  const [top, setTop] = useState<number | null>(null)
+  useEffect(() => {
+    const look = () => {
+      const { from, to } = editor.state.selection
+      const sheet = editor.view.dom.closest('.chapter')
+      if (!sheet || !editor.isFocused || !editor.state.doc.textBetween(from, to, ' ').trim()) return setTop(null)
+      setTop((editor.view.coordsAtPos(from).top + editor.view.coordsAtPos(from).bottom) / 2 - sheet.getBoundingClientRect().top)
+    }
+    const watch = new ResizeObserver(look) // zoom, font and window changes move the text
+    watch.observe(editor.view.dom)
+    editor.on('selectionUpdate', look); editor.on('update', look); editor.on('focus', look); editor.on('blur', look)
+    return () => { watch.disconnect(); editor.off('selectionUpdate', look); editor.off('update', look); editor.off('focus', look); editor.off('blur', look) }
+  }, [editor])
+  if (top === null) return null
+  return <button type="button" className="add-comment" style={{ top }} title="Comment on the selected text (Ctrl+Shift+M)" aria-label="Comment on the selected text" onMouseDown={(e) => e.preventDefault()} onClick={add}><Icon name="comment" /></button>
 }
 
 function Card({ id, chapterId, comment, editor }: { id: string; chapterId: string; comment?: Comment; editor: Editor }) {

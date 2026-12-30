@@ -105,9 +105,9 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
     if (at < 0 || view.kind !== 'book') return null
     return (
       <div className="tools">
-        <IconButton icon="up" label="Move up" disabled={at === 0} onClick={() => place(c.id, order.chapterIds[at - 1])} />
-        <IconButton icon="down" label="Move down" disabled={at === order.chapterIds.length - 1} onClick={() => place(c.id, order.chapterIds[at + 2] ?? null)} />
-        <IconButton icon="minus" label="Take out of the book" onClick={() => unplace(c.id)} />
+        <IconButton icon="up" label="Move up" disabled={at === 0} onClick={() => place([c.id], order.chapterIds[at - 1])} />
+        <IconButton icon="down" label="Move down" disabled={at === order.chapterIds.length - 1} onClick={() => place([c.id], order.chapterIds[at + 2] ?? null)} />
+        <IconButton icon="minus" label="Take out of the book" onClick={() => unplace([c.id])} />
         <span className="icon-button grip" title="Drag to move, for example onto the list on the left" {...dragSource(c.id)}><Icon name="grip" /></span>
       </div>
     )
@@ -158,7 +158,7 @@ function Lazy({ words, root, eager, children }: { words: number; root: React.Ref
 /** The space between two chapters in the book: drop one here, or press + to put one in. */
 function Gap({ before, after, first }: { before: string | null; after: string | null; first?: boolean }) {
   const { overview, order, places, place, createChapter } = useApp()
-  const drop = useDropList([], (id) => { if (id !== before && id !== after) place(id, before) })
+  const drop = useDropList((ids) => place(ids, before))
   const loose = unplaced(overview, order)
   const add = () => createChapter({ placed: true, afterId: after })
   if (first && !before) return null
@@ -169,7 +169,7 @@ function Gap({ before, after, first }: { before: string | null; after: string | 
           {!first && <div className="option"><button type="button" className="main" onClick={() => { close(); add() }}><Icon name="plus" /><span>New chapter</span></button></div>}
           {loose.length > 0 && <h4>Not in the book</h4>}
           {loose.map((c) => (
-            <div className="option" key={c.id}><button type="button" className="main" onClick={() => { close(); place(c.id, before) }}>
+            <div className="option" key={c.id}><button type="button" className="main" onClick={() => { close(); place([c.id], before) }}>
               <Badge id={c.characterId} /><span>{places.get(c.id)?.label}</span>
             </button></div>
           ))}
