@@ -1,33 +1,119 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Editor } from '@tiptap/react'
 import { bridge, store, type Overview } from './api'
-import { AppContext } from './context'
+import { AppContext, type App as AppApi } from './context'
 import { saveAll, saveState, setWordsListener } from './hub'
-import { ChapterEditor } from './ChapterEditor'
 import { BinDialog, VersionsDialog } from './Dialogs'
 import { FindBar } from './FindBar'
-import { Icon, IconButton, number, titleOf, words } from './ui'
+import { Pane, type PaneHandle } from './Pane'
+import { Sidebar } from './Sidebar'
+import { IconButton, number, titleOf, words } from './ui'
+import { chaptersIn, exists, type View } from './views'
+
+type PaneState = { key: number; view: View; current: string | null }
+let paneKeys = 0
+const pane = (view: View): PaneState => ({ key: ++paneKeys, view, current: view.kind === 'chapter' ? view.id : null })
 
 export function App({ initial, settings }: { initial: Overview; settings: Record<string, any> }) {
   const [overview, setOverview] = useState(initial)
-  const [current, setCurrent] = useState<string | null>(() =>
-    initial.chapters.find((c) => c.id === settings.view)?.id ?? initial.orders[0].chapterIds[0] ?? initial.chapters[0]?.id ?? null)
+  const [orderId, setOrderId] = useState<string>(settings.order)
+  const [panes, setPanes] = useState<PaneState[]>(() => {
+    const saved = ((settings.panes ?? []) as View[]).filter((v) => exists(v, initial)).map(pane)
+    if (saved.length) return saved
+    const first = initial.orders[0].chapterIds[0] ?? initial.chapters[0]?.id
+    return [pane(initial.chapters.length === 1 && first ? { kind: 'chapter', id: first } : { kind: 'book' })]
+  })
+  const [focusedKey, setFocusedKey] = useState(panes[0].key)
   const [sidebar, setSidebar] = useState<boolean>(settings.sidebar)
   const [fullScreen, setFullScreen] = useState(false)
   const [dialog, setDialog] = useState<'versions' | 'bin' | null>(null)
   const [finding, setFinding] = useState(false)
   const [toastState, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
   const active = useRef<Editor | null>(null)
+  const handles = useRef(new Map<number, PaneHandle>())
   const saving = useSyncExternalStore(saveState.subscribe, saveState.get)
 
+  const order = overview.orders.find((o) => o.id === orderId) ?? overview.orders[0]
+  const byId = useMemo(() => new Map(overview.chapters.map((c) => [c.id, c])), [overview])
+  const focused = panes.find((p) => p.key === focusedKey) ?? panes[0]
+  const chapter = focused.current ? byId.get(focused.current) : undefined
+
+  // -- doing things --------------------------------------------------------
   const toast = useCallback((text: string, undo?: () => void) => setToast({ text, undo }), [])
   useEffect(() => { if (!toastState) return; const t = setTimeout(() => setToast(null), toastState.undo ? 8000 : 3000); return () => clearTimeout(t) }, [toastState])
 
   const act = useCallback(async (work: () => Promise<unknown>) => {
-    try { await work() } catch (error: any) { toast('That did not work: ' + error.message.replace(/^.*Error: /, '')) }
+    try { await work() } catch (error: any) { toast('That did not work: ' + String(error?.message ?? error).replace(/^.*Error: /, '')) }
     setOverview(await store.overview())
   }, [toast])
+  const undoable = (text: string, undo: () => Promise<unknown>) => toast(text, () => { setToast(null); void act(undo) })
 
+  const change = (key: number, fields: Partial<PaneState>) => setPanes((all) => all.map((p) => (p.key === key ? { ...p, ...fields } : p)))
+  const show = (key: number, view: View) => { change(key, { view, current: view.kind === 'chapter' ? view.id : null }); setFinding(false) }
+  /** Scroll once the document has been drawn with the new chapter in it. */
+  const scrollSoon = (key: number, id: string, focus = false) => setTimeout(() => handles.current.get(key)?.scrollTo(id, focus), 30)
+
+  const open = (view: View, aside: boolean) => {
+    if (!aside) return show(focused.key, view)
+    const other = panes.find((p) => p.key !== focused.key)
+    if (other) return show(other.key, view)
+    setPanes([...panes, pane(view)])
+  }
+  const goTo = (id: string, aside: boolean) => {
+    if (aside) return open({ kind: 'chapter', id }, true)
+    if (focused.view.kind !== 'chapter' && chaptersIn(focused.view, overview, order).some((c) => c.id === id)) {
+      change(focused.key, { current: id })
+      handles.current.get(focused.key)?.scrollTo(id)
+    } else show(focused.key, { kind: 'chapter', id })
+  }
+  const closePane = (key: number) => { const rest = panes.filter((p) => p.key !== key); setPanes(rest); setFocusedKey(rest[0].key) }
+  const split = () => (panes.length > 1 ? closePane(panes.find((p) => p.key !== focused.key)!.key) : open(focused.view.kind === 'book' ? { kind: 'chapter', id: chapter?.id ?? order.chapterIds[0] ?? '' } : { kind: 'book' }, true))
+  const chooseOrder = (id: string) => { setOrderId(id); void bridge.setSetting('order', id) }
+
+  const where = (id: string) => { const at = order.chapterIds.indexOf(id); return at < 0 ? undefined : order.chapterIds[at + 1] ?? null }
+  const api: AppApi = {
+    overview, order, byId, act, toast,
+    place: (id, before) => {
+      const was = where(id)
+      if (was === before || id === before) return
+      void act(async () => {
+        await store.placeChapter(order.id, id, before)
+        undoable(was === undefined ? `“${titleOf(byId.get(id))}” is in the book` : `Moved “${titleOf(byId.get(id))}”`,
+          () => (was === undefined ? store.unplaceChapter(order.id, id) : store.placeChapter(order.id, id, was)))
+      })
+    },
+    unplace: (id, before) => {
+      const was = where(id)
+      void act(async () => {
+        await (before === undefined ? store.unplaceChapter(order.id, id) : store.unplaceChapter(order.id, id, before))
+        if (was !== undefined) undoable(`“${titleOf(byId.get(id))}” is out of the book`, () => store.placeChapter(order.id, id, was))
+      })
+    },
+    createChapter: ({ characterId, placed, afterId }) => void act(async () => {
+      const id = await store.createChapter({ characterId, orderId: placed ? order.id : null, afterId })
+      setOverview(await store.overview())
+      if (focused.view.kind === 'chapter') show(focused.key, { kind: 'chapter', id })
+      else scrollSoon(focused.key, id, true)
+    }),
+    deleteChapter: (id) => void act(async () => {
+      await saveAll()
+      await store.deleteChapter(id)
+      const at = order.chapterIds.indexOf(id)
+      const next = order.chapterIds[at + 1] ?? order.chapterIds[at - 1]
+      setPanes((all) => all.map((p) => (p.view.kind === 'chapter' && p.view.id === id ? { ...pane(next && at >= 0 ? { kind: 'chapter', id: next } : { kind: 'book' }), key: p.key } : p)))
+      undoable(`Deleted “${titleOf(byId.get(id))}”`, () => store.restoreChapter(id))
+    }),
+  }
+
+  const newChapter = () => {
+    const { view } = focused
+    if (view.kind === 'character') return api.createChapter({ characterId: view.id, placed: false })
+    const inBook = !chapter || order.chapterIds.includes(chapter.id)
+    api.createChapter({ placed: inBook, afterId: chapter?.id })
+  }
+  const toggleSidebar = () => { void bridge.setSetting('sidebar', !sidebar); setSidebar(!sidebar) }
+
+  // -- listening -----------------------------------------------------------
   useEffect(() => {
     setWordsListener((id, count) => setOverview((o) => ({ ...o, chapters: o.chapters.map((c) => (c.id === id ? { ...c, words: count } : c)) })))
     bridge.onSaveNow(saveAll)
@@ -35,27 +121,14 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     window.addEventListener('blur', leaving)
     return () => window.removeEventListener('blur', leaving)
   }, [])
-
-  useEffect(() => { void bridge.setSetting('view', current) }, [current])
-
-  const order = overview.orders[0]
-  const byId = useMemo(() => new Map(overview.chapters.map((c) => [c.id, c])), [overview])
-  const chapter = current ? byId.get(current) : undefined
-
-  const newChapter = () => act(async () => setCurrent(await store.createChapter({ orderId: order.id, afterId: current })))
-  const remove = (id: string) => act(async () => {
-    const at = order.chapterIds.indexOf(id)
-    await saveAll()
-    await store.deleteChapter(id)
-    if (id === current) setCurrent(order.chapterIds[at + 1] ?? order.chapterIds[at - 1] ?? null)
-    toast(`Deleted “${titleOf(byId.get(id))}”`, () => { setToast(null); void act(async () => { await store.restoreChapter(id); setCurrent(id) }) })
-  })
-  const toggleSidebar = () => setSidebar((on) => { void bridge.setSetting('sidebar', !on); return !on })
+  const viewsKey = JSON.stringify(panes.map((p) => p.view))
+  useEffect(() => { void bridge.setSetting('panes', JSON.parse(viewsKey)) }, [viewsKey])
 
   const commands: Record<string, (value?: any) => void> = {
-    'new-chapter': () => void newChapter(),
+    'new-chapter': newChapter,
     'toggle-sidebar': toggleSidebar,
     'full-screen': setFullScreen,
+    split,
     find: () => setFinding(true),
     versions: () => { if (chapter) setDialog('versions') },
     bin: () => setDialog('bin'),
@@ -67,47 +140,41 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   latest.current = commands
   useEffect(() => bridge.onCommand((name, value) => latest.current[name]?.(value)), [])
 
+  const inView = chaptersIn(focused.view, overview, order)
+  const sum = (list: { words: number }[]) => list.reduce((n, c) => n + c.words, 0)
+
   return (
-    <AppContext value={{ overview, act, toast }}>
+    <AppContext value={api}>
       <div className={`app ${sidebar && !fullScreen ? 'with-sidebar' : ''} ${fullScreen ? 'full' : ''}`}
         onKeyDown={(e) => { if (e.key === 'Escape' && fullScreen && !finding) bridge.toggleFullScreen() }}>
         <div className="bar">
           <IconButton icon="sidebar" label="Sidebar (Ctrl+\)" onClick={toggleSidebar} />
+          <IconButton icon="split" label="Side by side (Ctrl+Shift+\)" onClick={split} />
           <IconButton icon="menu" label="Menu" onClick={() => bridge.openMenu()} />
         </div>
-        <nav className="sidebar" aria-label="Chapters" inert={!sidebar || fullScreen}>
-          <ol>
-            {order.chapterIds.map((id, i) => {
-              const c = byId.get(id)!
-              const who = overview.characters.find((x) => x.id === c.characterId)
-              return (
-                <li key={id} className="row">
-                  <button type="button" className="main" aria-current={id === current} onClick={() => setCurrent(id)}>
-                    <span className="n">{i + 1}</span>
-                    <span className="label"><b>{titleOf(c)}</b><small>{who && <i className="dot" style={{ background: who.colour }} />}{who?.name ?? 'No character'}</small></span>
-                  </button>
-                  <IconButton icon="bin" label={`Delete ${titleOf(c)}`} onClick={() => void remove(id)} />
-                </li>
-              )
-            })}
-          </ol>
-          <button type="button" className="new" onClick={() => void newChapter()}><Icon name="plus" />New chapter</button>
-        </nav>
+        <Sidebar view={focused.view} current={focused.current} hidden={!sidebar || fullScreen} open={open} goTo={goTo} chooseOrder={chooseOrder} newChapter={newChapter} />
         <main>
-          {finding && chapter && <FindBar chapterIds={[chapter.id]} reveal={() => {}} onClose={() => { setFinding(false); active.current?.commands.focus() }} />}
-          <div className="scroll">
-            {chapter ? <ChapterEditor key={chapter.id} chapter={chapter} autoFocus onActive={(_id, editor) => { active.current = editor }} />
-              : <div className="nothing"><p>No chapters.</p><button type="button" className="primary" onClick={() => void newChapter()}>New chapter</button></div>}
+          {finding && <FindBar key={focused.key} chapterIds={inView.map((c) => c.id)} pane={() => handles.current.get(focused.key)?.root}
+            reveal={(id) => handles.current.get(focused.key)?.scrollTo(id)} onClose={() => { setFinding(false); active.current?.commands.focus() }} />}
+          <div className="panes">
+            {panes.map((p) => (
+              <Pane key={p.key} ref={(h) => { if (h) handles.current.set(p.key, h); else handles.current.delete(p.key) }}
+                view={p.view} split={panes.length > 1} focused={p.key === focused.key}
+                onFocus={() => setFocusedKey(p.key)} onClose={() => closePane(p.key)}
+                onCurrent={(id) => { if (p.current !== id) change(p.key, { current: id }) }} onEditor={(editor) => { active.current = editor }} />
+            ))}
           </div>
           <footer className="status">
             {saving === 'failed'
               ? <strong role="alert">Not saved. Braid keeps trying; don’t close it yet.</strong>
-              : <>{chapter && <span>{words(chapter.words)}</span>}<span>{number(overview.chapters.reduce((n, c) => n + c.words, 0))} in total</span><span className="saved">{saving === 'saved' ? 'Saved' : 'Saving…'}</span></>}
+              : <>{chapter && <span>{words(chapter.words)}</span>}
+                  {focused.view.kind !== 'chapter' && <span>{number(sum(inView))} in this {focused.view.kind === 'book' ? 'book' : 'document'}</span>}
+                  <span>{number(sum(overview.chapters))} in total</span><span className="saved">{saving === 'saved' ? 'Saved' : 'Saving…'}</span></>}
             <IconButton icon="full" label={fullScreen ? 'Leave full screen (Esc)' : 'Full screen (F11)'} onClick={() => bridge.toggleFullScreen()} />
           </footer>
         </main>
         {dialog === 'versions' && chapter && <VersionsDialog chapter={chapter} onClose={() => setDialog(null)} />}
-        {dialog === 'bin' && <BinDialog onClose={() => setDialog(null)} onRestored={setCurrent} />}
+        {dialog === 'bin' && <BinDialog onClose={() => setDialog(null)} onRestored={() => {}} />}
         {toastState && <div className="toast" role="status">{toastState.text}{toastState.undo && <button type="button" onClick={toastState.undo}>Undo</button>}</div>}
       </div>
     </AppContext>

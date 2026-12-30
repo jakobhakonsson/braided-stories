@@ -9,10 +9,12 @@ export const newFolder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'braid-e2e-
 export async function start(data) {
   const app = await _electron.launch({ args: ['--no-sandbox', '.'], env: { ...process.env, BRAID_DATA: data }, colorScheme: null })
   const page = await app.firstWindow()
+  page.setDefaultTimeout(6000)
   const problems = []
   page.on('pageerror', (e) => problems.push(String(e)))
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()) })
   await page.waitForSelector('.app')
+  if (process.env.SHOTS) process.on('uncaughtExceptionMonitor', () => console.log('page problems:', problems))
   return { app, page, problems, data }
 }
 export const kill = async ({ app }) => { const gone = new Promise((r) => app.process().once('exit', r)); app.process().kill('SIGKILL'); await gone }

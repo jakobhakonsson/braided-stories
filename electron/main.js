@@ -22,7 +22,8 @@ let saveIsFailing = false
 const settings = {
   theme: 'system',
   sidebar: true,
-  view: null,
+  panes: null,
+  order: null,
   bounds: null,
   backupDir: process.env.BRAID_DATA ? path.join(DATA, 'Backups') : path.join(app.getPath('documents'), 'Braid backups'),
 }
@@ -122,7 +123,7 @@ ipcMain.handle('store', (_event, method, args) => {
 })
 ipcMain.handle('settings', () => settings)
 ipcMain.handle('set-setting', (_event, key, value) => {
-  if (['sidebar', 'view'].includes(key)) setSetting(key, value)
+  if (['sidebar', 'panes', 'order'].includes(key)) setSetting(key, value)
 })
 ipcMain.on('toggle-full-screen', () => win.setFullScreen(!win.isFullScreen()))
 ipcMain.on('save-failed', (_event, failed) => { saveIsFailing = failed })
@@ -188,7 +189,7 @@ function buildMenu() {
         { type: 'separator' },
         { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle', label: 'Paste without formatting' },
         { type: 'separator' },
-        { label: 'Find in chapter', accelerator: 'CmdOrCtrl+F', click: () => command('find') },
+        { label: 'Find', accelerator: 'CmdOrCtrl+F', click: () => command('find') },
         { label: 'Older versions of this chapter', accelerator: 'CmdOrCtrl+H', click: () => command('versions') },
         { label: 'Deleted chapters', click: () => command('bin') },
       ],
@@ -197,6 +198,7 @@ function buildMenu() {
       label: 'View',
       submenu: [
         { label: 'Sidebar', accelerator: 'CmdOrCtrl+\\', click: () => command('toggle-sidebar') },
+        { label: 'Side by side', accelerator: 'CmdOrCtrl+Shift+\\', click: () => command('split') },
         { label: 'Full screen', accelerator: 'F11', click: () => win.setFullScreen(!win.isFullScreen()) },
         { type: 'separator' },
         { role: 'zoomIn', label: 'Larger', accelerator: 'CmdOrCtrl+=' }, { role: 'zoomOut', label: 'Smaller' }, { role: 'resetZoom', label: 'Normal size' },

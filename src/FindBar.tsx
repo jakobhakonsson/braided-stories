@@ -6,7 +6,7 @@ import { IconButton } from './ui'
 type Match = { chapterId: string; index: number }
 
 /** Searches every chapter in the current view, including ones not scrolled to yet. */
-export function FindBar({ chapterIds, reveal, onClose }: { chapterIds: string[]; reveal: (id: string) => void; onClose: () => void }) {
+export function FindBar({ chapterIds, pane, reveal, onClose }: { chapterIds: string[]; pane: () => HTMLElement | null | undefined; reveal: (id: string) => void; onClose: () => void }) {
   const [query, setText] = useState('')
   const [matches, setMatches] = useState<Match[]>([])
   const [at, setAt] = useState(-1)
@@ -14,7 +14,7 @@ export function FindBar({ chapterIds, reveal, onClose }: { chapterIds: string[];
   const run = useRef(0)
   const key = chapterIds.join()
 
-  const repaint = () => chapterIds.forEach((id) => { const e = editorFor(id); e?.view.dispatch(e.state.tr.setMeta(refreshFind, true)) })
+  const repaint = () => chapterIds.forEach((id) => { const e = editorFor(id, pane()); e?.view.dispatch(e.state.tr.setMeta(refreshFind, true)) })
 
   async function search() {
     const mine = ++run.current
@@ -40,9 +40,9 @@ export function FindBar({ chapterIds, reveal, onClose }: { chapterIds: string[];
     const next = at < 0 ? (step > 0 ? 0 : found.length - 1) : (at + step + found.length) % found.length
     setAt(next)
     const { chapterId, index } = found[next]
-    if (!editorFor(chapterId)) reveal(chapterId)
-    for (let tries = 0; !editorFor(chapterId) && tries < 60; tries++) await new Promise((r) => setTimeout(r, 25))
-    const editor = editorFor(chapterId)
+    if (!editorFor(chapterId, pane())) reveal(chapterId)
+    for (let tries = 0; !editorFor(chapterId, pane()) && tries < 60; tries++) await new Promise((r) => setTimeout(r, 25))
+    const editor = editorFor(chapterId, pane())
     const match = editor && findMatches(editor.state.doc)[index]
     if (!editor || !match) return
     editor.commands.setTextSelection(match)

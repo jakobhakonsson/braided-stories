@@ -52,14 +52,14 @@ step('closing right after a keystroke saves it, and makes a backup')
 
 run = await start(data); page = run.page
 await page.click('.new')
-await page.waitForFunction(() => document.querySelectorAll('.sidebar li').length === 2)
+await page.waitForFunction(() => document.querySelectorAll('ol .row').length === 2)
 await page.waitForFunction(() => document.activeElement.classList.contains('title'))
 await page.keyboard.type('Ice')
 await page.keyboard.press('Enter')
 await page.keyboard.type('one two three')
-await page.click('.sidebar li:first-child .main') // switch immediately, no pause
+await page.click('ol .row:nth-child(1) .main') // switch immediately, no pause
 await page.waitForFunction(() => document.querySelector('.tiptap')?.textContent.includes('QUITNOW'))
-await page.click('.sidebar li:nth-child(2) .main')
+await page.click('ol .row:nth-child(2) .main')
 await page.waitForFunction(() => document.querySelector('.tiptap')?.textContent.includes('one two three'))
 step('switching chapters mid-sentence keeps the text')
 
@@ -87,12 +87,14 @@ await page.keyboard.press('Escape')
 await page.waitForFunction(() => !document.querySelector('.found'))
 step('find')
 
-await page.hover('.sidebar li:nth-child(2)')
-await page.click('.sidebar li:nth-child(2) .icon-button')
+await page.hover('ol .row:nth-child(2)')
+await page.click('ol .row:nth-child(2) .icon-button')
+await page.click('.popover .option:last-child .main')
 await page.waitForSelector('.toast button')
-assert.equal(await page.locator('.sidebar li').count(), 1)
+assert.equal(await page.locator('ol .row').count(), 1)
 await page.click('.toast button')
-await page.waitForFunction(() => document.querySelectorAll('.sidebar li').length === 2)
+await page.waitForFunction(() => document.querySelectorAll('ol .row').length === 2)
+await page.dblclick('ol .row:nth-child(2) .main'); await page.waitForSelector('.tiptap')
 step('delete and undo')
 
 await page.evaluate(() => {

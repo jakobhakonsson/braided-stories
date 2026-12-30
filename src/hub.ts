@@ -6,6 +6,7 @@
 // 2. Mirroring. If the same chapter is open twice, an edit in one is replayed
 //    in the other at once, before anything is saved.
 import type { Editor, JSONContent } from '@tiptap/core'
+import { Step } from '@tiptap/pm/transform'
 import { bridge, store } from './api'
 
 const PAUSE = 400
@@ -36,7 +37,9 @@ export const saveState = {
 let onWords: (id: string, words: number) => void = () => {}
 export const setWordsListener = (fn: typeof onWords) => { onWords = fn }
 
-export const editorFor = (id: string) => open.get(id)?.values().next().value as Editor | undefined
+/** An open editor for this chapter, optionally only one inside a given pane. */
+export const editorFor = (id: string, within?: HTMLElement | null) =>
+  [...(open.get(id) ?? [])].find((editor) => !within || within.contains(editor.view.dom))
 
 /** The newest text of a chapter, wherever it is: in an editor, waiting to be saved, or on disk. */
 export async function load(id: string): Promise<JSONContent> {
@@ -55,7 +58,15 @@ export function register(id: string, editor: Editor) {
     for (const other of open.get(id) ?? []) {
       if (other === editor) continue
       const tr = other.state.tr
-      steps.forEach((step) => tr.step(step))
+      try {
+        // Each editor has its own copy of the schema, so steps are handed over as plain data.
+        for (const step of steps) tr.step(Step.fromJSON(other.schema, step.toJSON()))
+      } catch (error) {
+        // The two have drifted apart, which should not happen. The one being typed in wins.
+        console.error('Mirroring fell back to a full copy', error)
+        other.chain().setMeta(MIRRORED, true).setContent(editor.getJSON()).run()
+        continue
+      }
       other.view.dispatch(tr.setMeta(MIRRORED, true).setMeta('addToHistory', false))
     }
     markDirty(id)

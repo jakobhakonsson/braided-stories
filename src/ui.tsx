@@ -6,6 +6,7 @@ const paths: Record<string, string> = {
   sidebar: 'M2.5 3.5h11v9h-11zM6.5 3.5v9',
   menu: 'M3.5 8h.01M8 8h.01M12.5 8h.01',
   plus: 'M8 3.5v9M3.5 8h9',
+  minus: 'M3.5 8h9',
   close: 'M4.5 4.5l7 7M11.5 4.5l-7 7',
   up: 'M4.5 9.5L8 6l3.5 3.5',
   down: 'M4.5 6.5L8 10l3.5-3.5',

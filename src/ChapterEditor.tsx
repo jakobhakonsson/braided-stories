@@ -8,7 +8,7 @@ import { CharacterPicker } from './CharacterPicker'
 import { useApp } from './context'
 
 /** One chapter: whose it is, its title, its text. Every view is built from these. */
-export function ChapterEditor({ chapter, onActive, autoFocus, tools }: { chapter: Chapter; onActive: (id: string, editor: Editor) => void; autoFocus?: boolean; tools?: ReactNode }) {
+export function ChapterEditor({ chapter, onActive, autoFocus, tools, onStep }: { chapter: Chapter; onActive: (id: string, editor: Editor) => void; autoFocus?: boolean; tools?: ReactNode; /** The cursor leaves the text at the bottom (1) or top (-1). */ onStep?: (direction: 1 | -1) => boolean }) {
   const { overview, act } = useApp()
   const [editor, setEditor] = useState<Editor | null>(null)
   const [error, setError] = useState('')
@@ -16,6 +16,8 @@ export function ChapterEditor({ chapter, onActive, autoFocus, tools }: { chapter
   const colour = overview.characters.find((c) => c.id === chapter.characterId)?.colour
   const activate = useRef(onActive)
   activate.current = onActive
+  const leave = useRef(onStep)
+  leave.current = onStep
 
   useEffect(() => {
     let cancelled = false
@@ -28,13 +30,21 @@ export function ChapterEditor({ chapter, onActive, autoFocus, tools }: { chapter
         // half of it would lead to saving half of it.
         enableContentCheck: true,
         onContentError: ({ error: problem }) => { throw problem },
-        editorProps: { transformPastedHTML: cleanPaste, attributes: { spellcheck: 'true', 'aria-label': 'Chapter text' } },
+        editorProps: {
+          handleKeyDown: (view, e) => {
+            const direction = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+            if (!direction || e.shiftKey || e.ctrlKey || e.altKey || !leave.current || !view.state.selection.empty) return false
+            const { $head } = view.state.selection
+            const atEdge = direction === 1 ? $head.after(1) === view.state.doc.content.size : $head.before(1) === 0
+            return atEdge && view.endOfTextblock(direction === 1 ? 'down' : 'up') && leave.current(direction)
+          },
+          transformPastedHTML: cleanPaste, attributes: { spellcheck: 'true', 'aria-label': 'Chapter text' } },
         onFocus: ({ editor: focused }) => activate.current(chapter.id, focused as Editor),
       })
       const unregister = register(chapter.id, made)
       close = () => { unregister(); made.destroy() }
       setEditor(made)
-      activate.current(chapter.id, made)
+      if (autoFocus) activate.current(chapter.id, made)
       if (autoFocus) requestAnimationFrame(() => { if (!made.isDestroyed) (chapter.title || !made.isEmpty ? made.commands.focus() : title.current?.focus()) })
     }).catch((problem) => setError(String(problem.message ?? problem)))
     return () => { cancelled = true; close(); setEditor(null) }
