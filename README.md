@@ -84,6 +84,8 @@ is synced by OneDrive, the backups are too.
 | Bold, italic, underline, strikethrough | Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+Shift+S |
 | Open in the other half | Ctrl+click in the sidebar |
 | Open a chapter on its own | Double-click in the sidebar |
-| Split or join chapters | Right-click in the text |
+| Split a chapter | Right-click in the text, or the scissors in the toolbar for many cuts |
+| Join two chapters | The ⋯ menu of a chapter |
+| Spelling languages | Spelling, in the top bar |
 | Connect two chapters | In the Characters tab, drag from one dot to another |
 | Move a chapter | Drag, or Alt+Up / Alt+Down in the sidebar |

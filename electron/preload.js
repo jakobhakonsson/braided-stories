@@ -15,8 +15,6 @@ contextBridge.exposeInMainWorld('braid', {
   setSetting: (key, value) => ipcRenderer.invoke('set-setting', key, value),
   exportBook: (options) => ipcRenderer.invoke('export', options),
   update: () => ipcRenderer.send('update'),
-  languages: () => ipcRenderer.invoke('languages'),
-  setLanguage: (code, on) => ipcRenderer.send('set-language', code, on),
   menus: () => ipcRenderer.invoke('menus'),
   runMenu: (menu, index) => ipcRenderer.send('run-menu', menu, index),
   toggleFullScreen: () => ipcRenderer.send('toggle-full-screen'),

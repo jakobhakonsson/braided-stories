@@ -73,6 +73,34 @@ assert.ok(await app.evaluate(() => !globalThis.shown?.items.some((i) => i.label.
 }
 step('Ctrl+Enter splits at the cursor, goes on in the new chapter, and Ctrl+Z undoes it')
 
+// The scissors: a line at the nearest gap, cut after cut, each of which can be taken back
+{
+  const id = ids[2], n = await page.locator('ol .row').count(), total = words(), rowsNow = () => page.locator('ol .row').count()
+  const until = (want) => page.waitForFunction((x) => document.querySelectorAll('ol .row').length === x, want)
+  await page.click(`.row[data-row="${id}"] .main`); await page.waitForSelector(text(id)); await wait(900)
+  await page.click('.toolbar [aria-label^=Scissors]'); await page.waitForSelector('.cutting')
+  const p = (chapter, k) => page.locator(`${text(chapter)} > p:nth-child(${k})`).boundingBox()
+  const gap = async (chapter, k) => { const a = await p(chapter, k - 1), b = await p(chapter, k); return (a.y + a.height + b.y) / 2 }
+  const lineAt = async () => (await page.locator('.cut-line').boundingBox()).y + 1
+  const third = await p(id, 3), before = await gap(id, 3)
+  await page.mouse.move(third.x + 200, third.y + 8); await wait(60); assert.ok(Math.abs(await lineAt() - before) < 2, 'above it')
+  await page.mouse.move(third.x + 200, third.y + third.height - 4); await wait(60); assert.ok(Math.abs(await lineAt() - await gap(id, 4)) < 2, 'below it')
+  const one = await p(id, 1); await page.mouse.move(one.x + 200, one.y + 3); await wait(60); assert.ok(Math.abs(await lineAt() - await gap(id, 2)) < 2, 'never above the first one')
+  await shot(page, '10-scissors')
+  const next = async (x) => page.evaluate((y) => document.querySelector(`ol .row[data-row="${y}"]`).nextElementSibling.dataset.row, x)
+  await page.mouse.click(third.x + 200, third.y + 8); await until(n + 1); const second = await next(id); await page.waitForSelector(text(second)); await wait(900)
+  assert.ok(Math.abs((await p(second, 1)).y - before) < 12, 'the text stays where it was'); assert.equal(await page.locator('.cutting').count(), 1)
+  assert.equal(await page.locator(`${text(id)} > p`).count(), 2)
+  await page.keyboard.type('nothing'); assert.equal(words(), total, 'typing is off')
+  const y = await gap(second, 3); await page.mouse.move(third.x + 100, y + 2); await wait(60); await page.mouse.click(third.x + 100, y + 2); await until(n + 2); await wait(900)
+  assert.equal(await page.locator(`${text(second)} > p`).count(), 2); assert.equal(words(), total)
+  await page.keyboard.press('Control+z'); await until(n + 1); await wait(900); assert.equal(await page.locator('.cutting').count(), 1)
+  await page.keyboard.press('Control+z'); await until(n); await wait(900); assert.ok(Math.abs((await p(id, 3)).y - before) < 12, 'and it is back in its place'); assert.equal(words(), total)
+  await page.keyboard.press('Escape'); await page.waitForSelector('.cutting', { state: 'detached' }); assert.equal(await page.locator('.cut-line').count(), 0)
+  await page.click(`${text(id)} > p:nth-child(2)`); await page.keyboard.type('x'); await page.keyboard.press('Backspace'); await wait(700); assert.equal(words(), total)
+}
+step('the scissors cut at the nearest gap, stay active, keep the place, and undo one by one')
+
 // A long text with "Chapter 1" lines in it
 await page.click('.new'); await page.waitForFunction(() => document.activeElement?.className.trim() === 'title')
 await page.keyboard.type('All of it'); await page.keyboard.press('Enter')

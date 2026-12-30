@@ -347,10 +347,13 @@ ipcMain.on('update', () => updates.install())
 // The top bar draws the menus itself, next to the window's own buttons.
 const KEYS = { cut: 'Ctrl+X', copy: 'Ctrl+C', paste: 'Ctrl+V', pasteandmatchstyle: 'Ctrl+Shift+V' }
 const keysOf = (item) => KEYS[item.role?.toLowerCase()] ?? item.accelerator?.replace('CmdOrCtrl', 'Ctrl').replace('+=', '++') ?? ''
-ipcMain.handle('menus', () => Menu.getApplicationMenu().items.map(({ label, submenu }) => ({
-  label,
-  entries: submenu.items.map((item, index) => ({ index, type: item.type, label: item.label.replace('&', ''), keys: keysOf(item), enabled: item.enabled, checked: item.checked, visible: item.visible })).filter((e) => e.visible),
-})))
+ipcMain.handle('menus', () => {
+  if (languagesChanged) buildMenu()
+  return Menu.getApplicationMenu().items.map(({ label, submenu }) => ({
+    label,
+    entries: submenu.items.map((item, index) => ({ index, type: item.type, label: item.label.replace('&', ''), keys: keysOf(item), enabled: item.enabled, checked: item.checked, visible: item.visible })).filter((e) => e.visible),
+  }))
+})
 ipcMain.on('run-menu', (_event, menu, index) => {
   const item = Menu.getApplicationMenu().items[menu]?.submenu.items[index]
   if (item?.enabled) item.click({}, win, win.webContents)
@@ -382,20 +385,28 @@ function setTheme(theme) {
   nativeTheme.themeSource = theme
 }
 
-ipcMain.handle('languages', () => {
+// The languages in use come first. The order only changes when the menu opens again, so nothing jumps while you choose.
+function languageItems() {
   const names = new Intl.DisplayNames(['en'], { type: 'language' })
-  const on = session.defaultSession.getSpellCheckerLanguages()
-  return session.defaultSession.availableSpellCheckerLanguages.map((code) => {
+  const { defaultSession } = session
+  const on = defaultSession.getSpellCheckerLanguages()
+  const items = defaultSession.availableSpellCheckerLanguages.map((code) => {
     let label = code
     try { label = names.of(code) } catch { /* a code it does not know */ }
-    return { code, label, on: on.includes(code) }
+    return { label, type: 'checkbox', checked: on.includes(code), always: true, click: () => toggleLanguage(code) }
   }).sort((a, b) => a.label.localeCompare(b.label))
-})
-ipcMain.on('set-language', (_event, code, on) => {
-  const rest = session.defaultSession.getSpellCheckerLanguages().filter((c) => c !== code)
-  session.defaultSession.setSpellCheckerLanguages(on ? [...rest, code] : rest)
-})
+  const used = items.filter((i) => i.checked)
+  return [...used, ...(used.length ? [{ type: 'separator' }] : []), ...items.filter((i) => !i.checked)]
+}
+let languagesChanged = false
+function toggleLanguage(code) {
+  const { defaultSession } = session
+  const now = defaultSession.getSpellCheckerLanguages()
+  defaultSession.setSpellCheckerLanguages(now.includes(code) ? now.filter((c) => c !== code) : [...now, code])
+  languagesChanged = true
+}
 function buildMenu() {
+  languagesChanged = false
   const template = [
     {
       label: 'File',
@@ -438,6 +449,7 @@ function buildMenu() {
         { label: 'Comment', accelerator: 'CmdOrCtrl+Shift+M', click: () => command('comment') },
         { label: 'Show or hide resolved comments', click: () => command('resolved-comments') },
         { label: 'Split chapter at the cursor', accelerator: 'CmdOrCtrl+Enter', registerAccelerator: false, click: () => command('split-cursor') },
+        { label: 'Split with the scissors', click: () => command('scissors') },
         { label: 'Split at “Chapter” lines…', click: () => command('find-chapters') },
         { label: 'Older versions of this chapter', accelerator: 'CmdOrCtrl+H', click: () => command('versions') },
         { label: 'Deleted chapters', click: () => command('bin') },
@@ -460,10 +472,11 @@ function buildMenu() {
         })),
       ],
     },
+    { label: 'Spelling', submenu: languageItems() },
   ]
   // On the start page, only what makes sense without a book.
   const general = /^(Check for updates|Quit|Full screen|App colours)/
-  if (!store) for (const menu of template) for (const item of menu.submenu) if (item.label && !general.test(item.label)) item.enabled = false
+  if (!store) for (const menu of template) for (const item of menu.submenu) if (item.label && !item.always && !general.test(item.label)) item.enabled = false
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 

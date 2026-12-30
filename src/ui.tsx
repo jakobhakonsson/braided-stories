@@ -30,6 +30,7 @@ const paths: Record<string, string> = {
   open: 'M9.5 2.5h4v4M13.5 2.5l-6 6M11.5 9.5v4h-9v-9h4',
   grip: 'M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01',
   split: 'M2.5 3.5h11v9h-11zM8 3.5v9',
+  scissors: 'M5.5 4a2 2 0 1 1-4 0a2 2 0 0 1 4 0M5.5 12a2 2 0 1 1-4 0a2 2 0 0 1 4 0M13.5 2.7L5.1 10.6M9.9 9.9l3.6 3.4M5.1 5.4L8 8',
   board: 'M2.5 2.5h4.5v4.5h-4.5zM9 2.5h4.5v4.5h-4.5zM2.5 9h4.5v4.5h-4.5zM9 9h4.5v4.5h-4.5z',
 }
 export function Icon({ name }: { name: string }) {

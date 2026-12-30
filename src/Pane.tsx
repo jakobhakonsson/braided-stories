@@ -13,7 +13,9 @@ import { Popover } from './Popover'
 import { Icon, IconButton } from './ui'
 import { chaptersIn, unplaced, viewName, type View } from './views'
 
-export type PaneHandle = { root: HTMLElement | null; scrollTo: (id: string, focus?: boolean) => void }
+export type PaneHandle = { root: HTMLElement | null; scrollTo: (id: string, focus?: boolean, hold?: Hold) => void }
+/** Keeps the start of this block at this height in the window, instead of the chapter at the top. */
+export type Hold = { block: number; y: number; offset: number }
 type Props = {
   view: View
   split: boolean
@@ -44,7 +46,7 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
 
   // Chapters above the target get their real height only as they load, so one jump
   // is not enough: hold the target in place briefly, unless the writer takes over.
-  const scrollTo = (id: string, focus = false) => {
+  const scrollTo = (id: string, focus = false, hold?: Hold) => {
     stopChasing.current()
     const box = scroller.current
     if (!box) return
@@ -59,7 +61,9 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
       if (!live) return
       const target = section(id)
       if (target) {
-        const gap = target.getBoundingClientRect().top - box.getBoundingClientRect().top
+        const block = hold && target.querySelector('.tiptap')?.children[hold.block]
+        const gap = !hold ? target.getBoundingClientRect().top - box.getBoundingClientRect().top
+          : block ? block.getBoundingClientRect().top - hold.y : target.getBoundingClientRect().top + hold.offset - hold.y
         if (Math.abs(gap) > 1) box.scrollTop += gap
         if (pending && editorFor(id, box)) {
           pending = false

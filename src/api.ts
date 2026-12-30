@@ -11,7 +11,6 @@ export type Format = { font: string; size: number; spacing: number }
 export type Comment = { id: string; chapterId: string; author: string; body: string; createdAt: number; resolvedAt: number | null }
 /** A line between two chapters in the chart. It has no direction. */
 export type Link = { id: string; a: string; b: string; note: string }
-export type Language = { code: string; label: string; on: boolean }
 /** A line in one of the menus of the top bar. `index` is its place in the main process. */
 export type MenuEntry = { index: number; type: 'normal' | 'separator' | 'checkbox' | 'radio'; label: string; keys: string; enabled: boolean; checked: boolean }
 export type TopMenu = { label: string; entries: MenuEntry[] }
@@ -71,8 +70,6 @@ type Bridge = {
   setSetting(key: string, value: unknown): Promise<void>
   /** Resolves to the file name, or null if the save dialog was cancelled. */
   exportBook(options: object): Promise<string | null>
-  languages(): Promise<Language[]>
-  setLanguage(code: string, on: boolean): void
   menus(): Promise<TopMenu[]>
   runMenu(menu: number, index: number): void
   toggleFullScreen(): void

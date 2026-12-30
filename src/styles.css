@@ -113,6 +113,14 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 .new { position: sticky; z-index: 1; bottom: 0; width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 8px 10px; color: var(--soft); background: var(--side); }
 .new:hover { color: var(--ink); }
 
+/* -- scissors -- */
+.cutting .chapter, .cutting .chapter * { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6a3 3 0 1 1-6 0a3 3 0 0 1 6 0M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12' stroke='%23fff' stroke-width='5'/%3E%3Cpath d='M9 6a3 3 0 1 1-6 0a3 3 0 0 1 6 0M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12' stroke='%231d1d21' stroke-width='2'/%3E%3C/svg%3E") 14 14, crosshair !important; user-select: none; }
+.cutting .tools, .cutting .split-hint { visibility: hidden; }
+.cut-line { position: fixed; z-index: 3; height: 0; border-top: 2px dashed #3b6fd4; pointer-events: none; }
+.cut-line svg { position: absolute; right: 100%; top: -9px; margin-right: 6px; color: #3b6fd4; }
+.selection-bar > svg { margin-right: 8px; }
+.selection-bar > span { margin-right: 10px; }
+
 /* -- toolbar -- */
 .toolbar { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 1px; margin-left: 6px; padding-left: 7px; overflow-x: auto; scrollbar-width: none; }
 .toolbar > * { flex: none; }
@@ -267,9 +275,6 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 @container pane (max-width: 560px) { .board { display: block; height: auto; } .column { overflow: visible; padding: 0 12px 30px; } .column + .column { border-left: 0; } }
 
 .drag > div { position: absolute; left: 160px; right: 160px; line-height: calc(var(--top) - 1px); text-align: center; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.spelling-button { height: 28px; padding: 0 7px; border-radius: 6px; font-size: 13px; }
-.spelling-button:hover { background: var(--hover); }
-.spelling-button span { text-decoration: underline wavy #d9534f 1px; text-underline-offset: 2px; }
 
 .project-name { color: var(--ink); }
 

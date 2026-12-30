@@ -10,7 +10,7 @@ import { Icon } from './ui'
 const STYLES: [string, string][] = [['text', 'Text'], ['h2', 'Heading'], ['h3', 'Subheading'], ['quote', 'Quote']]
 const ALIGN: [string, string, string][] = [['left', 'Align left', 'L'], ['center', 'Centre', 'E'], ['right', 'Align right', 'R'], ['justify', 'Justify', 'J']]
 
-export function Toolbar({ editor, dark, setDark, comment }: { comment: () => void; editor: Editor | null; dark: boolean; setDark: (dark: boolean) => void }) {
+export function Toolbar({ editor, dark, setDark, comment, cutting, setCutting }: { cutting: boolean; setCutting: (on: boolean) => void; comment: () => void; editor: Editor | null; dark: boolean; setDark: (dark: boolean) => void }) {
   const on = useEditorState({
     editor,
     selector: ({ editor: e }) => (!e || e.isDestroyed ? null : {
@@ -54,6 +54,7 @@ export function Toolbar({ editor, dark, setDark, comment }: { comment: () => voi
       {button('Numbered list (Ctrl+Shift+7)', on?.numbers, () => go().toggleOrderedList().run(), <Icon name="numbers" />)}
       {button('Scene break (* * *)', undefined, () => go().setHorizontalRule().run(), <span className="stars">***</span>)}
       {button('Comment (Ctrl+Shift+M)', undefined, comment, <Icon name="comment" />)}
+      {button('Scissors: split a long text into chapters', cutting, () => setCutting(!cutting), <Icon name="scissors" />, false)}
       <hr />
       <BookText />
       {button(dark ? 'Light page' : 'Dark page', undefined, () => setDark(!dark), <Icon name={dark ? 'sun' : 'moon'} />, false)}

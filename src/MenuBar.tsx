@@ -1,4 +1,4 @@
-// File, Edit and View in the top bar. The menus themselves live in the main
+// File, Edit, View and Spelling in the top bar. The menus themselves live in the main
 // process (electron/main.js), which also handles their shortcuts; this only draws them.
 import { useEffect, useRef, useState } from 'react'
 import { bridge, type MenuEntry, type TopMenu } from './api'
@@ -24,7 +24,15 @@ export function MenuBar() {
     const now = await bridge.menus() // what is checked or available may have changed
     setMenus(now); setOpen(index); setAt(first ? now[index].entries.findIndex(usable) : -1)
   }
-  const run = (index: number) => { const { open } = state.current; setOpen(null); if (open !== null) bridge.runMenu(open, state.current.menus[open].entries[index].index) }
+  const run = (index: number) => {
+    const { open, menus } = state.current
+    if (open === null) return
+    const chosen = menus[open].entries[index]
+    bridge.runMenu(open, chosen.index)
+    // A list to tick things in (the languages) stays open, so you can choose several.
+    if (chosen.type !== 'checkbox') return setOpen(null)
+    setMenus(menus.map((menu, m) => (m === open ? { ...menu, entries: menu.entries.map((e, n) => (n === index ? { ...e, checked: !e.checked } : e)) } : menu)))
+  }
 
   useEffect(() => { void bridge.menus().then(setMenus) }, [])
   // While a menu is open, a click in the strip that moves the window must reach the page, to close it.
