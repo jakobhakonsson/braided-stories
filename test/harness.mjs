@@ -37,7 +37,7 @@ export const kill = async ({ app }) => {
 export const quit = async ({ app }) => { const gone = new Promise((r) => app.process().once('exit', r)); await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close()).catch(() => {}); await gone }
 export const command = ({ app }, name, value) => app.evaluate(({ BrowserWindow }, [n, v]) => BrowserWindow.getAllWindows()[0].webContents.send('command', n, v), [name, value])
 export function query(data, sql, ...args) {
-  const db = new DatabaseSync(path.join(projectDir(data), 'novel.db'))
+  const db = new DatabaseSync(path.join(projectDir(data), 'novel.db'), { timeout: 5000 }) // the app may be writing just now
   try { return db.prepare(sql).all(...args) } finally { db.close() }
 }
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms))
