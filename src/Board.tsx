@@ -1,4 +1,5 @@
-// The outline: every chapter as a card, from top to bottom, as tall as what is written on it.
+// The outline: every chapter as a card, as tall as what is written on it. The book is
+// on the left, from top to bottom, and what is not in it on the right.
 // The cards are the same rows as in the
 // sidebar and the book, so moving one here moves it everywhere.
 import { useEffect, useRef, useState } from 'react'
@@ -17,18 +18,21 @@ export function Board({ current, onCurrent, open }: { current: string | null; on
   const book = useDropList(order.chapterIds, place)
   const shelf = useDropList(loose, unplace)
 
-  const cards = (ids: string[], list: typeof book, numbered: boolean) => (
-    <ul className={`cards ${list.mark(null) && 'drop-last'}`} {...list.zone}>
-      {ids.map((id, i) => <Card key={id} chapter={byId.get(id)!} n={numbered ? i + 1 : null} mark={list.mark(id)} current={id === current} onCurrent={onCurrent} open={open} />)}
-      <li className="new-card"><button type="button" onClick={() => createChapter({ placed: numbered })}><Icon name="plus" />New chapter</button></li>
-    </ul>
+  // Each column scrolls by itself, so a card can go from the end of one to the start of the other.
+  const column = (name: string, ids: string[], list: typeof book, inBook: boolean) => (
+    <section className="column" aria-label={name} {...list.zone}>
+      <h2>{name}</h2>
+      <ul className={`cards ${list.mark(null) && 'drop-last'}`}>
+        {ids.map((id, i) => <Card key={id} chapter={byId.get(id)!} n={inBook ? i + 1 : null} mark={list.mark(id)} current={id === current} onCurrent={onCurrent} open={open} />)}
+        {!ids.length && <li className="hint">{inBook ? 'Drag chapters here to put them in the book.' : 'Drag a chapter here to take it out of the book. Its text is kept.'}</li>}
+        <li className="new-card"><button type="button" onClick={() => createChapter({ placed: inBook })}><Icon name="plus" />New chapter</button></li>
+      </ul>
+    </section>
   )
   return (
     <div className="board">
-      <h2>{order.name}</h2>
-      {cards(order.chapterIds, book, true)}
-      <h2>Not in the book</h2>
-      {cards(loose, shelf, false)}
+      {column(order.name, order.chapterIds, book, true)}
+      {column('Not in the book', loose, shelf, false)}
     </div>
   )
 }
@@ -42,10 +46,10 @@ function Card({ chapter, n, mark, current, onCurrent, open }: { chapter: Chapter
   useEffect(() => { if (!typing) setText(chapter.synopsis) }, [chapter.synopsis, typing])
   const colour = overview.characters.find((c) => c.id === chapter.characterId)?.colour
   return (
-    <li data-row={chapter.id} data-card={chapter.id} className={`card ${mark}`} aria-current={current} style={{ '--accent': colour } as any}
+    <li data-row={chapter.id} data-card={chapter.id} className={`card ${n === null ? 'loose' : ''} ${mark}`} aria-current={current} style={{ '--accent': colour } as any}
       {...dragSource(chapter.id)} draggable={!typing} onFocus={(e) => { setTyping(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement); onCurrent(chapter.id) }} onBlur={() => setTyping(false)}>
       <header>
-        <span className="n">{n}</span>
+        {n !== null && <span className="n">{n}</span>}
         <Badge id={chapter.characterId} />
         <CharacterPicker value={chapter.characterId} onChange={(characterId) => void act(() => store.updateChapter(chapter.id, { characterId }))} />
         {own && <span className="own">{own}</span>}

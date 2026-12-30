@@ -27,21 +27,35 @@ assert.ok(await page.$eval(`${card(1)} .synopsis`, (t) => t.scrollHeight <= t.cl
 await shot(page, '4-board')
 await page.fill(`${card(1)} .synopsis`, notes[1]); assert.equal((await box(1)).height, second.height)
 assert.ok(await page.$$eval('.card .chip', (c) => c.every((x) => x.scrollWidth <= x.clientWidth)), 'names are not cut off')
+for (const w of [1500, 1200, 940]) {
+  await run.app.evaluate(({ BrowserWindow }, x) => BrowserWindow.getAllWindows()[0].setSize(x, 820), w); await wait(150)
+  assert.ok(await page.$$eval('.card', (c) => c.every((x) => x.scrollWidth <= x.clientWidth)), 'cards hold what is in them at ' + w)
+}
+await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 820)); await wait(150)
 assert.ok(empty.height <= 80, 'an empty card is small: ' + empty.height)
 step('cards in book order, with saved summaries')
 
-// Small enough that both rows of cards are on screen at once.
-await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(0.6)); await wait(200)
-await page.dragAndDrop(card(4), card(1), { sourcePosition: { x: 8, y: 40 }, targetPosition: { x: 200, y: 5 } })
+const grab = { sourcePosition: { x: 8, y: 34 } }
+assert.ok((await box(6)).x > first.x + first.width, 'what is not in the book is in a column on the right')
+await page.dragAndDrop(card(4), card(1), { ...grab, targetPosition: { x: 200, y: 5 } })
 await page.waitForFunction((id) => document.querySelectorAll('ol .row')[1].dataset.row === id, ids[4])
 assert.deepEqual(await cards(0), [0, 4, 1, 2, 3, 5])
-await page.dragAndDrop(card(8), card(0), { sourcePosition: { x: 8, y: 40 }, targetPosition: { x: 200, y: 60 } })
+await page.dragAndDrop(card(8), card(0), { ...grab, targetPosition: { x: 200, y: 60 } })
 await page.waitForFunction(() => document.querySelectorAll('ol .row').length === 7)
 assert.deepEqual(await cards(0), [0, 8, 4, 1, 2, 3, 5])
-await page.dragAndDrop(card(0), '.cards:last-child .new-card', { sourcePosition: { x: 8, y: 40 } })
+await page.dragAndDrop(card(0), '.column:last-child .new-card', grab)
 await page.waitForFunction(() => document.querySelectorAll('ol .row').length === 6)
 assert.deepEqual(await cards(1), [6, 7, 0])
-step('dragging cards changes the book')
+step('dragging cards within the book, into it and out of it')
+for (const i of [6, 7, 0]) await page.dragAndDrop(card(i), '.column:first-child h2', grab)
+await page.waitForFunction(() => document.querySelectorAll('ol .row').length === 9)
+await page.waitForSelector('.column:last-child .hint'); await shot(page, '4-empty')
+// Drop in the empty space far below the last card
+const right = await page.locator('.column:last-child').boundingBox()
+for (const i of [6, 7, 0]) await page.dragAndDrop(card(i), '.column:last-child', { ...grab, targetPosition: { x: 100, y: right.height - 30 } })
+await page.waitForFunction(() => document.querySelectorAll('ol .row').length === 6)
+assert.deepEqual((await cards(1)).sort(), [0, 6, 7]); assert.deepEqual(await cards(0), [8, 4, 1, 2, 3, 5])
+step('an empty column takes a card anywhere')
 
 await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1)); await wait(200)
 await page.click(`${card(4)} .icon-button[aria-label^="Open"]`, { modifiers: ['Control'] })

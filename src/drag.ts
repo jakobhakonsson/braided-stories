@@ -18,7 +18,8 @@ export const dragSource = (id: string) => ({
 
 /** Holding a chapter near the top or bottom of a scrolling list moves the list along. */
 function scrollNearEdge(e: DragEvent) {
-  const box = e.currentTarget.closest<HTMLElement>('.chapters, .shelf, .scroll')
+  let box = e.currentTarget.closest<HTMLElement>('.chapters, .shelf, .column, .scroll')
+  if (box?.matches('.column') && getComputedStyle(box).overflowY === 'visible') box = box.closest<HTMLElement>('.scroll') // stacked in a narrow pane
   if (!box) return
   const { top, bottom } = box.getBoundingClientRect()
   const ZONE = 40
