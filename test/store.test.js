@@ -142,3 +142,14 @@ test('old backups are pruned but recent, daily and monthly ones stay', () => {
 test('words are counted across languages', () => {
   assert.equal(countWords('Don’t go – the well-known Åse sagde: “nej”.'), 7)
 })
+
+test('a novel from the version before comments opens, and a copy is kept', () => {
+  const { store, file } = setup()
+  store.saveContent(store.overview().chapters[0].id, doc('older novel'))
+  store.db.exec('DROP TABLE comments; PRAGMA user_version = 1')
+  store.close()
+  const now = new Store(file)
+  assert.equal(now.overview().chapters[0].words, 2)
+  assert.deepEqual(now.overview().comments, [])
+  assert.ok(fs.existsSync(file + '.version-1'))
+})

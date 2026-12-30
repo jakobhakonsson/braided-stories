@@ -1,5 +1,6 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { store } from './api'
+import { Badge } from './Badge'
 import { NameForm } from './CharacterPicker'
 import { useApp } from './context'
 import { dragSource, useDropList } from './drag'
@@ -26,6 +27,10 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newCha
   const book = useDropList(order.chapterIds, place)
   const shelf = useDropList(looseIds, unplace)
 
+  // In a long book, keep the chapter you are reading visible in the list.
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => { list.current?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' }) }, [current])
+
   const row = (id: string, n: number | null, list: typeof book, ids: string[], move: (id: string, before: string | null) => void) => {
     const c = byId.get(id)!
     const who = overview.characters.find((x) => x.id === c.characterId)
@@ -38,10 +43,12 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newCha
     }
     return (
       <li key={id} data-row={id} className={`row ${list.mark(id)}`} {...dragSource(id)} onKeyDown={keys}>
-        <button type="button" className="main" aria-current={id === current} title="Drag to move. Double-click to open it on its own."
+        <button type="button" className="main" aria-current={id === current} title={`${titleOf(c)} · ${who?.name ?? 'No character'}\nDrag to move. Double-click to open it on its own.`}
           onClick={(e) => goTo(id, e.ctrlKey)} onDoubleClick={() => open({ kind: 'chapter', id }, false)}>
           {n !== null && <span className="n">{n}</span>}
-          <span className="label"><b>{titleOf(c)}</b><small>{who && <i className="dot" style={{ background: who.colour }} />}{who?.name ?? 'No character'}</small></span>
+          <Badge id={c.characterId} />
+          <span className="label"><b>{titleOf(c)}</b></span>
+          {who && <small className="who">{who.name}</small>}
         </button>
         <RowMenu id={id} placed={n !== null} />
       </li>
@@ -55,28 +62,33 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newCha
         <button type="button" className="main" aria-current={view.kind === 'board'} onClick={(e) => open({ kind: 'board' }, e.ctrlKey)}>Corkboard</button>
         <OrderMenu choose={chooseOrder} />
       </div>
-      <div className="lists">
+      <div className="chapters" ref={list}>
         <ol className={`list ${book.mark(null)}`} aria-label="Chapters in the book" {...book.zone}>
           {order.chapterIds.map((id, i) => row(id, i + 1, book, order.chapterIds, place))}
           {!order.chapterIds.length && <li className="hint">Drag chapters here to put them in the book.</li>}
         </ol>
+      </div>
+      {/* Takes no space while empty, but opens up as a place to drop a chapter during a drag. */}
+      <section className={`shelf ${looseIds.length ? '' : 'empty'}`} {...shelf.zone}>
         <h3>Not in the book</h3>
-        <ul className={`list ${shelf.mark(null)}`} aria-label="Chapters not in the book" {...shelf.zone}>
+        <ul className={`list ${shelf.mark(null)}`} aria-label="Chapters not in the book">
           {looseIds.map((id) => row(id, null, shelf, looseIds, unplace))}
-          {!looseIds.length && <li className="hint">Every chapter is in the book.</li>}
+          {!looseIds.length && <li className="hint">Drop a chapter here to take it out.</li>}
         </ul>
-        {overview.characters.length > 0 && <h3>Characters</h3>}
+      </section>
+      {overview.characters.length > 0 && <section className="people">
+        <h3>Characters</h3>
         <ul className="list" aria-label="Characters">
           {overview.characters.map((c) => (
             <li key={c.id} className="row slim">
               <button type="button" className="main" aria-current={view.kind === 'character' && view.id === c.id} onClick={(e) => open({ kind: 'character', id: c.id }, e.ctrlKey)}>
-                <i className="dot" style={{ background: c.colour }} /><span className="label"><b>{c.name}</b></span>
+                <Badge id={c.id} /><span className="label"><b>{c.name}</b></span>
                 <small>{overview.chapters.filter((x) => x.characterId === c.id).length}</small>
               </button>
             </li>
           ))}
         </ul>
-      </div>
+      </section>}
       <button type="button" className="new" onClick={newChapter}><Icon name="plus" />New chapter</button>
     </nav>
   )

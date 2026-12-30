@@ -4,11 +4,12 @@
 // in the `chapters` table. A book order is only a list of chapter ids. "Anna's
 // document" and "the book" are therefore not files that must be kept in sync:
 // they are two ways of asking for the same rows.
+const fs = require('node:fs')
 const { DatabaseSync } = require('node:sqlite')
 const { randomUUID } = require('node:crypto')
 
 const APPLICATION_ID = 0x42524144 // "BRAD": marks a file as one of ours
-const SCHEMA_VERSION = 1
+const SCHEMA_VERSION = 2
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -49,6 +50,17 @@ const MIGRATIONS = [
     content TEXT NOT NULL, words INTEGER NOT NULL, created_at INTEGER NOT NULL
   );
   CREATE INDEX versions_by_chapter ON versions(chapter_id, created_at);
+  `,
+  // 2: comments. The text only holds a mark with the comment's id.
+  `
+  CREATE TABLE comments (
+    id TEXT PRIMARY KEY,
+    chapter_id TEXT NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+    author TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+    resolved_at INTEGER, deleted_at INTEGER
+  );
   `,
 ]
 
@@ -110,6 +122,11 @@ class Store {
     const check = this.one('PRAGMA quick_check')
     if (check.quick_check !== 'ok') throw new Error('The file is damaged: ' + check.quick_check)
     if (version === SCHEMA_VERSION) return
+    if (version > 0) {
+      // About to change how the file is organised. Keep a copy from before, just in case.
+      const copy = `${this.file}.version-${version}`
+      if (!fs.existsSync(copy)) this.db.prepare('VACUUM INTO ?').run(copy)
+    }
     this.db.exec('BEGIN IMMEDIATE')
     try {
       for (let v = version; v < SCHEMA_VERSION; v++) this.db.exec(MIGRATIONS[v])
@@ -138,6 +155,7 @@ class Store {
       characters: this.all('SELECT id, name, colour FROM characters ORDER BY rank'),
       chapters: this.all(`${chapter} WHERE deleted_at IS NULL ORDER BY rank`),
       bin: this.all(`${chapter} WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC`),
+      comments: this.all('SELECT id, chapter_id AS chapterId, author, body, created_at AS createdAt, resolved_at AS resolvedAt FROM comments WHERE deleted_at IS NULL ORDER BY created_at'),
       orders: this.all('SELECT id, name FROM orders ORDER BY rank').map((order) => ({
         ...order,
         chapterIds: this.all(
@@ -195,7 +213,11 @@ class Store {
         const name = character?.trim()
         const known = name && this.all('SELECT id, name FROM characters').find((c) => c.name.toLowerCase() === name.toLowerCase())
         const characterId = known ? known.id : name ? this.createCharacter(name) : null
-        for (const { title, content } of chapters) ids.push(this.createChapter({ characterId, title, content, orderId }))
+        for (const { title, content, comments = [] } of chapters) {
+          const id = this.createChapter({ characterId, title, content, orderId })
+          ids.push(id)
+          for (const comment of comments) this.saveComment({ ...comment, chapterId: id })
+        }
       }
     })
     return ids
@@ -258,6 +280,15 @@ class Store {
     return this.all('SELECT id, words, created_at AS at FROM versions WHERE chapter_id = ? ORDER BY created_at DESC, rowid DESC', id)
   }
   versionContent(id) { return JSON.parse(this.one('SELECT content FROM versions WHERE id = ?', id).content) }
+
+  // -- comments ------------------------------------------------------------
+  saveComment({ id, chapterId, body, author = '', at = this.now() }) {
+    this.write(() => this.run(
+      `INSERT INTO comments (id, chapter_id, author, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`, id, chapterId, author, body, at, this.now()))
+  }
+  resolveComment(id, resolved) { this.write(() => this.run('UPDATE comments SET resolved_at = ? WHERE id = ?', resolved ? this.now() : null, id)) }
+  deleteComment(id, deleted) { this.write(() => this.run('UPDATE comments SET deleted_at = ? WHERE id = ?', deleted ? this.now() : null, id)) }
 
   // -- characters ----------------------------------------------------------
   createCharacter(name) {

@@ -6,14 +6,15 @@ export type Chapter = { id: string; characterId: string | null; title: string; s
 export type Order = { id: string; name: string; chapterIds: string[] }
 /** How the whole book's text looks. */
 export type Format = { font: string; size: number; spacing: number; paragraphs: 'indent' | 'space' }
-export type Overview = { format: Format; characters: Character[]; chapters: Chapter[]; bin: Chapter[]; orders: Order[] }
+export type Comment = { id: string; chapterId: string; author: string; body: string; createdAt: number; resolvedAt: number | null }
+export type Overview = { comments: Comment[]; format: Format; characters: Character[]; chapters: Chapter[]; bin: Chapter[]; orders: Order[] }
 export type Version = { id: string; words: number; at: number }
 
 type Store = {
   overview(): Overview
   content(id: string): JSONContent
   createChapter(options: { characterId?: string | null; title?: string; content?: JSONContent; orderId?: string | null; afterId?: string | null }): string
-  importChapters(files: { character: string; chapters: { title: string; content: JSONContent }[] }[], orderId?: string | null): string[]
+  importChapters(files: { character: string; chapters: { title: string; content: JSONContent; comments?: { id: string; author: string; body: string; at?: number }[] }[] }[], orderId?: string | null): string[]
   updateChapter(id: string, fields: Partial<Pick<Chapter, 'title' | 'synopsis' | 'characterId'>>): void
   saveContent(id: string, doc: JSONContent): { words: number }
   deleteChapter(id: string): void
@@ -21,6 +22,9 @@ type Store = {
   snapshot(id: string): void
   versions(id: string): Version[]
   versionContent(id: string): JSONContent
+  saveComment(comment: { id: string; chapterId: string; body: string }): void
+  resolveComment(id: string, resolved: boolean): void
+  deleteComment(id: string, deleted: boolean): void
   setFormat(format: Format): void
   createCharacter(name: string): string
   renameCharacter(id: string, name: string): void

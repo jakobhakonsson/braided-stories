@@ -3,6 +3,8 @@ import { Editor, EditorContent } from '@tiptap/react'
 import { store, type Chapter } from './api'
 import { cleanPaste, extensions } from './editing'
 import { load, register } from './hub'
+import { CommentLayer } from './CommentLayer'
+import { CommentHighlights } from './comments'
 import { CharacterPicker } from './CharacterPicker'
 import { useApp } from './context'
 
@@ -11,13 +13,15 @@ export const roughHeight = (words: number) => `calc(var(--z) * ${Math.round(word
 
 /** One chapter: whose it is, its title, its text. Every view is built from these. */
 export function ChapterEditor({ chapter, onActive, onGone, autoFocus, tools, onStep }: { chapter: Chapter; onActive: (id: string, editor: Editor) => void; onGone: (editor: Editor) => void; autoFocus?: boolean; tools?: ReactNode; /** The cursor leaves the text at the bottom (1) or top (-1). */ onStep?: (direction: 1 | -1) => boolean }) {
-  const { overview, act } = useApp()
+  const { overview, act, commenting } = useApp()
   const [editor, setEditor] = useState<Editor | null>(null)
   const [error, setError] = useState('')
   const title = useRef<HTMLTextAreaElement>(null)
   const colour = overview.characters.find((c) => c.id === chapter.characterId)?.colour
   const activate = useRef(onActive)
   activate.current = onActive
+  const clicked = useRef(commenting.setActive)
+  clicked.current = commenting.setActive
   const gone = useRef(onGone)
   gone.current = onGone
   const leave = useRef(onStep)
@@ -29,7 +33,7 @@ export function ChapterEditor({ chapter, onActive, onGone, autoFocus, tools, onS
     load(chapter.id).then((content) => {
       if (cancelled) return
       const made = new Editor({
-        extensions, content,
+        extensions: [...extensions, CommentHighlights.configure({ onClick: (id) => clicked.current(id) })], content,
         // If the text ever contains something this version can't show, stop. Showing
         // half of it would lead to saving half of it.
         enableContentCheck: true,
@@ -65,6 +69,7 @@ export function ChapterEditor({ chapter, onActive, onGone, autoFocus, tools, onS
       {/* Hold the space until the text is here. Otherwise the next chapter slides into view, loads too, and so on through the whole book. */}
       {!editor && !error && <div style={{ height: roughHeight(chapter.words) }} />}
       {editor && <EditorContent editor={editor} className="text" />}
+      {editor && <CommentLayer editor={editor} chapterId={chapter.id} />}
     </article>
   )
 }

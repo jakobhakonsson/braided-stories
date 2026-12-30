@@ -8,6 +8,7 @@ import { Placeholder } from '@tiptap/extensions'
 import { TextAlign } from '@tiptap/extension-text-align'
 import { UniqueID } from '@tiptap/extension-unique-id'
 import { closeDoubleQuote, closeSingleQuote, ellipsis, emDash, openDoubleQuote, openSingleQuote } from '@tiptap/extension-typography'
+import { CommentMark } from './comments'
 import { isMirrored } from './hub'
 
 const SmartPunctuation = Extension.create({
@@ -61,6 +62,7 @@ const base = [
     trailingNode: false,
     dropcursor: { width: 2, color: 'var(--accent)' },
   }),
+  CommentMark,
   TextAlign.configure({ types: ['paragraph', 'heading'] }),
   // A permanent id on every paragraph, so a later comment can find its way back.
   UniqueID.configure({ types: ['paragraph', 'heading', 'blockquote'], filterTransaction: (tr) => !isMirrored(tr) }),

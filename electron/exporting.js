@@ -7,13 +7,14 @@ const D = require('docx')
 const { escape, toHtml } = require('./backup')
 
 /** Gather what to export. `what` is {kind:'book', orderId} or {kind:'character', id, orderId}. */
-function collect(store, { what, heading, title, author }) {
-  const { chapters, characters, orders } = store.overview()
+function collect(store, { what, heading, title, author, comments: withComments = false }) {
+  const { chapters, characters, orders, comments } = store.overview()
   const byId = new Map(chapters.map((c) => [c.id, c]))
   const placed = orders.find((o) => o.id === what.orderId).chapterIds
   const list = what.kind === 'book' ? placed : [...placed, ...chapters.map((c) => c.id).filter((id) => !placed.includes(id))].filter((id) => byId.get(id).characterId === what.id)
   return {
     title, author, format: store.format(),
+    comments: new Map(withComments ? comments.filter((c) => !c.resolvedAt).map((c) => [c.id, c]) : []),
     chapters: list.map((id, i) => {
       const c = byId.get(id)
       const who = characters.find((x) => x.id === c.characterId)?.name ?? ''
@@ -32,11 +33,26 @@ function collect(store, { what, heading, title, author }) {
 const PAGES = { A4: { width: 11906, height: 16838 }, Letter: { width: 12240, height: 15840 }, A5: { width: 8391, height: 11906 } }
 
 async function toDocx(book, { page = 'A4' } = {}) {
-  const runs = (node) => (node.content || []).map((n) => {
+  // Word wants to know where each comment starts and ends, so find its first and last piece of text.
+  const pieces = []
+  const gather = (n) => { if (n.type === 'text') pieces.push(n); (n.content || []).forEach(gather) }
+  book.chapters.forEach((c) => gather(c.content))
+  const begins = new Map(), ends = new Map(), numbers = new Map()
+  for (const n of pieces) for (const id of new Set((n.marks || []).filter((m) => m.type === 'comment' && book.comments.has(m.attrs.id)).map((m) => m.attrs.id))) {
+    if (!numbers.has(id)) { numbers.set(id, numbers.size); begins.set(n, [...(begins.get(n) ?? []), id]) }
+    for (const [other, list] of ends) ends.set(other, list.filter((x) => x !== id))
+    ends.set(n, [...(ends.get(n) ?? []), id])
+  }
+  const runs = (node) => (node.content || []).flatMap((n) => [
+    ...(begins.get(n) ?? []).map((id) => new D.CommentRangeStart(numbers.get(id))),
+    run(n),
+    ...(ends.get(n) ?? []).flatMap((id) => [new D.CommentRangeEnd(numbers.get(id)), new D.TextRun({ children: [new D.CommentReference(numbers.get(id))] })]),
+  ])
+  const run = (n) => {
     if (n.type === 'hardBreak') return new D.TextRun({ break: 1 })
     const on = (type) => (n.marks || []).some((m) => m.type === type) || undefined
     return new D.TextRun({ text: n.text, bold: on('bold'), italics: on('italic'), underline: on('underline') ? {} : undefined, strike: on('strike') })
-  })
+  }
   const levels = [D.HeadingLevel.HEADING_2, D.HeadingLevel.HEADING_2, D.HeadingLevel.HEADING_3]
   const align = (n) => ({ center: D.AlignmentType.CENTER, right: D.AlignmentType.RIGHT, justify: D.AlignmentType.JUSTIFIED })[n.attrs?.textAlign]
   let lists = 0 // every numbered list gets its own counter, or the second would go on from the first
@@ -91,6 +107,11 @@ async function toDocx(book, { page = 'A4' } = {}) {
         { id: 'ListParagraph', name: 'List Paragraph', basedOn: 'Normal', quickFormat: true, paragraph: body },
       ],
     },
+    comments: numbers.size ? { children: [...numbers].map(([id, n]) => {
+      const c = book.comments.get(id)
+      const author = c.author || book.author || 'Author'
+      return { id: n, author, initials: author.split(/\s+/).map((w) => w[0]).join('').slice(0, 3), date: new Date(c.createdAt), children: c.body.split('\n').map((line) => new D.Paragraph(line)) }
+    }) } : undefined,
     numbering: { config: [
       { reference: 'bullets', levels: levelsOf(D.LevelFormat.BULLET, () => '•') },
       ...starts.map(({ reference, start }) => ({ reference, levels: levelsOf(D.LevelFormat.DECIMAL, (level) => `%${level + 1}.`).map((l) => (l.level ? l : { ...l, start })) })),

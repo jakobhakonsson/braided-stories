@@ -10,10 +10,21 @@ export const dragSource = (id: string) => ({
     e.stopPropagation()
     e.dataTransfer.setData(TYPE, id)
     e.dataTransfer.effectAllowed = 'move'
-    document.body.classList.add('dragging')
-    window.addEventListener('dragend', () => document.body.classList.remove('dragging'), { once: true })
+    // A moment later: changing the layout while a drag is starting can cancel it.
+    const timer = setTimeout(() => document.body.classList.add('dragging'))
+    window.addEventListener('dragend', () => { clearTimeout(timer); document.body.classList.remove('dragging') }, { once: true })
   },
 })
+
+/** Holding a chapter near the top or bottom of a scrolling list moves the list along. */
+function scrollNearEdge(e: DragEvent) {
+  const box = e.currentTarget.closest<HTMLElement>('.chapters, .shelf, .scroll')
+  if (!box) return
+  const { top, bottom } = box.getBoundingClientRect()
+  const ZONE = 40
+  const pull = e.clientY < top + ZONE ? e.clientY - top - ZONE : e.clientY > bottom - ZONE ? e.clientY - bottom + ZONE : 0
+  if (pull) box.scrollTop += pull * 0.5
+}
 
 /**
  * A list that accepts chapters. Put `data-row={id}` on its rows. While dragging,
@@ -40,6 +51,7 @@ export function useDropList(ids: string[], onDrop: (id: string, before: string |
         e.preventDefault()
         e.stopPropagation()
         e.dataTransfer.dropEffect = 'move'
+        scrollNearEdge(e)
         setBefore(find(e))
       },
       onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node)) setBefore(undefined) },

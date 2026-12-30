@@ -25,5 +25,20 @@ await page.keyboard.press('Enter'); await page.waitForFunction(() => document.qu
 const seen = () => { const r = document.querySelector('.found')?.getBoundingClientRect(); return !!r && r.top > 0 && r.top < innerHeight }
 await page.waitForFunction(seen); await wait(600)
 assert.ok(await page.evaluate(seen), 'the match stays on screen')
+// The sidebar with 60 chapters: characters stay in view, and a chapter can be dragged a long way.
+const people = await page.$eval('.people', (p) => { const r = p.getBoundingClientRect(); return { visible: r.bottom <= innerHeight, h: r.height } })
+assert.ok(people.visible && people.h > 90, JSON.stringify(people))
+await page.keyboard.press('Escape'); await page.$eval('.chapters', (c) => { c.scrollTop = 0 })
+const from = await page.locator(`.row[data-row="${ids[1]}"]`).boundingBox(); const area = await page.locator('.chapters').boundingBox()
+await page.mouse.move(from.x + 80, from.y + 10); await page.mouse.down(); await page.mouse.move(from.x + 80, from.y + 40, { steps: 4 })
+await wait(100); assert.ok(await page.locator('.shelf.empty').isVisible(), 'an empty shelf opens while dragging')
+const low = await page.locator('.chapters').boundingBox()
+for (let i = 0; i < 120 && await page.$eval('.chapters', (c) => c.scrollTop + c.clientHeight < c.scrollHeight - 2); i++) { await page.mouse.move(area.x + 80 + (i % 2), low.y + low.height - 6); await wait(16) }
+const last = await page.locator(`.row[data-row="${ids[59]}"]`).boundingBox()
+await page.mouse.move(last.x + 80, last.y + last.height - 3); await wait(60); await page.mouse.up()
+await page.waitForFunction((id) => [...document.querySelectorAll('ol .row')].at(-1).dataset.row === id, ids[1])
+assert.ok(!(await page.locator('.shelf.empty').isVisible()))
+if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/7-long.png' })
+console.log('✓ long sidebar')
 assert.deepEqual(run.problems, [])
 await quit(run); console.log('Large novel passed')

@@ -29,6 +29,7 @@ An Electron app is two programs. The **main process** may touch your files. The
 | `src/views.ts` | Book, character and chapter views, as questions about the same chapters |
 | `src/Pane.tsx` | Shows a view as one long document |
 | `src/Toolbar.tsx`, `src/format.ts` | Formatting, and the font, size and spacing of the whole book |
+| `src/comments.ts`, `src/CommentLayer.tsx` | Comments: a mark in the text, the words in the database |
 | `src/styles.css` | All colours, sizes and spacing. The variables are at the top. |
 
 Start with `src/views.ts`: it is short, and it is the idea the whole app rests on.
@@ -50,6 +51,7 @@ is synced by OneDrive, the backups are too.
 | New chapter | Ctrl+N |
 | Find in what is on screen | Ctrl+F |
 | Older versions of this chapter | Ctrl+H |
+| Comment on the selected text | Ctrl+Shift+M |
 | Import / Export | Ctrl+O / Ctrl+E |
 | Sidebar | F9 |
 | Side by side | F8 |

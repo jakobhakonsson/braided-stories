@@ -163,7 +163,7 @@ async function openStore() {
 // -- talking to the window -------------------------------------------------
 const ALLOWED = new Set([
   'overview', 'content', 'createChapter', 'importChapters', 'updateChapter', 'saveContent', 'deleteChapter', 'restoreChapter',
-  'snapshot', 'versions', 'versionContent', 'setFormat', 'createCharacter', 'renameCharacter', 'deleteCharacter',
+  'snapshot', 'versions', 'versionContent', 'setFormat', 'saveComment', 'resolveComment', 'deleteComment', 'createCharacter', 'renameCharacter', 'deleteCharacter',
   'placeChapter', 'unplaceChapter', 'createOrder', 'renameOrder', 'deleteOrder',
 ])
 ipcMain.handle('store', (_event, method, args) => {
@@ -244,6 +244,8 @@ function buildMenu() {
         { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle', label: 'Paste without formatting' },
         { type: 'separator' },
         { label: 'Find', accelerator: 'CmdOrCtrl+F', click: () => command('find') },
+        { label: 'Comment', accelerator: 'CmdOrCtrl+Shift+M', click: () => command('comment') },
+        { label: 'Show or hide resolved comments', click: () => command('resolved-comments') },
         { label: 'Older versions of this chapter', accelerator: 'CmdOrCtrl+H', click: () => command('versions') },
         { label: 'Deleted chapters', click: () => command('bin') },
       ],

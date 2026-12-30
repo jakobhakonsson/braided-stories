@@ -1,7 +1,18 @@
 import { createContext, useContext } from 'react'
+import type { Editor } from '@tiptap/react'
 import type { Chapter, Order, Overview } from './api'
 
+export type Commenting = {
+  active: string | null
+  setActive: (id: string | null) => void
+  /** A comment being written that is not stored yet. */
+  draft: { id: string; editor: Editor } | null
+  setDraft: (draft: Commenting['draft']) => void
+  showResolved: boolean
+}
+
 export type App = {
+  commenting: Commenting
   overview: Overview
   /** The book order being looked at. */
   order: Order

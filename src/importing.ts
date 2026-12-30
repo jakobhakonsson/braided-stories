@@ -2,18 +2,20 @@
 // pieces, then each piece into the editor's own format.
 import { DOMParser as EditorParser } from '@tiptap/pm/model'
 import type { JSONContent } from '@tiptap/core'
+import { commentIds } from './comments'
 import { schema } from './editing'
 
 export type ImportFile = { name: string; notes?: boolean } & (
-  | { kind: 'html'; html: string } | { kind: 'odt'; content: string; styles: string } | { kind: 'text'; text: string } | { kind: 'error'; error: string })
+  | { kind: 'html'; html: string; comments?: string } | { kind: 'odt'; content: string; styles: string } | { kind: 'text'; text: string } | { kind: 'error'; error: string })
 export type Split = 'headings' | 'chapterLines' | 'pageBreaks' | 'none'
-export type Draft = { title: string; content: JSONContent; words: number; start: string }
+export type Draft = { title: string; content: JSONContent; words: number; start: string; comments: ImportedComment[] }
+export type ImportedComment = { id: string; author: string; body: string; at?: number }
 
 const PAGE = 'page' // class of the <hr> that marks a page break
 
 export function toElements(file: ImportFile): HTMLElement {
   const box = document.implementation.createHTMLDocument('').body
-  if (file.kind === 'html') box.innerHTML = file.html
+  if (file.kind === 'html') { box.innerHTML = file.html; readComments(file.comments ?? '', box) }
   if (file.kind === 'odt') readOdt(file.content, file.styles, box)
   if (file.kind === 'text') readText(file.text, box)
   for (const p of box.querySelectorAll('p')) {
@@ -22,6 +24,39 @@ export function toElements(file: ImportFile): HTMLElement {
     if (/^\s*(?:\*\s*){3,}$|^\s*#\s*$/.test(p.textContent!)) p.replaceWith(box.ownerDocument.createElement('hr'))
   }
   return box
+}
+
+// -- Word comments ----------------------------------------------------------------
+const commentsOf = new WeakMap<HTMLElement, Map<string, ImportedComment>>()
+
+/** Turns the markers left by electron/importing.js into highlighted text. */
+function readComments(xml: string, box: HTMLElement) {
+  const found = new Map<string, ImportedComment>() // Word's number -> our comment
+  for (const c of xml ? new DOMParser().parseFromString(xml, 'application/xml').getElementsByTagName('w:comment') : []) {
+    const body = [...c.getElementsByTagName('w:p')].map((p) => [...p.getElementsByTagName('w:t')].map((t) => t.textContent).join('')).join('\n').trim()
+    const at = Date.parse(c.getAttribute('w:date') ?? '')
+    if (body) found.set(c.getAttribute('w:id')!, { id: crypto.randomUUID(), author: c.getAttribute('w:author') ?? '', body, at: at || undefined })
+  }
+  const open = new Set<string>()
+  const walker = box.ownerDocument.createTreeWalker(box, NodeFilter.SHOW_TEXT)
+  const texts: Text[] = []
+  while (walker.nextNode()) texts.push(walker.currentNode as Text)
+  for (const text of texts) {
+    if (!open.size && !/[\uE000\uE002]/.test(text.data)) continue
+    const out = box.ownerDocument.createDocumentFragment()
+    for (const part of text.data.split(/([\uE000\uE002]\d+\uE001)/)) {
+      const marker = /^([\uE000\uE002])(\d+)\uE001$/.exec(part)
+      if (marker) { if (marker[1] === '\uE000') open.add(marker[2]); else open.delete(marker[2]); continue }
+      if (!part) continue
+      out.append(wrap(box.ownerDocument.createTextNode(part), [...open].flatMap((n) => found.get(n)?.id ?? [])))
+    }
+    text.replaceWith(out)
+  }
+  commentsOf.set(box, new Map([...found.values()].map((c) => [c.id, c])))
+}
+function wrap(node: Node, ids: string[]) {
+  for (const id of ids) { const span = node.ownerDocument!.createElement('span'); span.dataset.comment = id; span.append(node); node = span }
+  return node
 }
 
 function readText(text: string, box: HTMLElement) {
@@ -140,15 +175,17 @@ function chapterLevel(box: HTMLElement) {
   return [1, 2, 3].find((n) => count(n) > 1) ?? [1, 2, 3].find((n) => count(n) === 1) ?? 0
 }
 
+const idsIn = (e: Element) => [...new Set([...e.querySelectorAll<HTMLElement>('[data-comment]')].map((s) => s.dataset.comment!))]
+
 export function splitDocument(box: HTMLElement, how: Split, fallbackTitle: string): Draft[] {
   const level = chapterLevel(box)
   const starts = (e: Element) => how === 'headings' ? e.nodeName === `H${level}` && !!e.textContent!.trim() : how === 'chapterLines' ? isChapterLine(e) : how === 'pageBreaks' ? isPage(e) : false
-  const pieces: { title: string; elements: Element[] }[] = [{ title: '', elements: [] }]
+  const pieces: { title: string; elements: Element[]; titleComments?: string[] }[] = [{ title: '', elements: [] }]
   for (const e of box.children) {
-    if (starts(e)) pieces.push({ title: isPage(e) ? '' : e.textContent!.trim().replace(/\s+/g, ' '), elements: [] })
+    if (starts(e)) pieces.push({ title: isPage(e) ? '' : e.textContent!.trim().replace(/\s+/g, ' '), elements: [], titleComments: idsIn(e) })
     else if (!isPage(e)) pieces.at(-1)!.elements.push(e)
   }
-  const drafts = pieces.map(({ title, elements }) => {
+  const drafts = pieces.map(({ title, elements, titleComments = [] }) => {
     const holder = box.ownerDocument.createElement('div')
     const empty = (e?: Element) => !!e && e.nodeName === 'P' && !e.textContent!.trim()
     while (empty(elements[0])) elements.shift()
@@ -156,11 +193,14 @@ export function splitDocument(box: HTMLElement, how: Split, fallbackTitle: strin
     // After a page break the first heading is the chapter's title.
     if (!title && how === 'pageBreaks' && /^H\d$/.test(elements[0]?.nodeName ?? '')) title = elements.shift()!.textContent!.trim()
     holder.append(...elements.map((e) => e.cloneNode(true)))
+    // Titles are plain. A comment on one moves to the chapter's first paragraph.
+    const first = [...holder.children].find((e) => e.textContent!.trim() && !/^[OU]L$/.test(e.nodeName))
+    if (titleComments.length && first) { const all = box.ownerDocument.createDocumentFragment(); all.append(...first.childNodes); first.append(wrap(all.childNodes.length === 1 ? all.firstChild! : all, titleComments)) }
     const doc = EditorParser.fromSchema(schema).parse(holder)
     const text = doc.textBetween(0, doc.content.size, ' ').trim()
     const content = doc.toJSON() as JSONContent
     giveIds(content)
-    return { title, content, words: text.match(/[\p{L}\p{N}]+(?:['’\-.,][\p{L}\p{N}]+)*/gu)?.length ?? 0, start: text.slice(0, 90) }
+    return { title, content, words: text.match(/[\p{L}\p{N}]+(?:['’\-.,][\p{L}\p{N}]+)*/gu)?.length ?? 0, start: text.slice(0, 90), comments: commentIds(doc).flatMap((id) => commentsOf.get(box)?.get(id) ?? []) }
   }).filter((d, i) => d.words || (d.title && i > 0))
   if (drafts.length === 1 && !drafts[0].title) drafts[0].title = fallbackTitle
   return drafts

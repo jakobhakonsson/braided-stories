@@ -13,13 +13,29 @@ function decode(bytes) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes) } catch { return new TextDecoder('windows-1252').decode(bytes) }
 }
 
+/**
+ * mammoth drops the information about WHICH words a Word comment is about. So before it
+ * runs, write that into the text itself, using characters no real text contains:
+ * \uE000 7 \uE001 = comment 7 starts here, \uE002 7 \uE001 = it ends here.
+ */
+async function markComments(bytes) {
+  const zip = await JSZip.loadAsync(bytes)
+  const comments = zip.file('word/comments.xml')
+  if (!comments) return { buffer: bytes, comments: '' }
+  const xml = await zip.file('word/document.xml').async('string')
+  zip.file('word/document.xml', xml.replace(/<w:commentRange(Start|End)\b[^>]*?w:id="(\d+)"[^>]*?(?:\/>|>\s*<\/w:commentRange\1>)/g,
+    (_all, side, id) => `<w:r><w:t>${side === 'Start' ? '\uE000' : '\uE002'}${id}\uE001</w:t></w:r>`))
+  return { buffer: await zip.generateAsync({ type: 'nodebuffer' }), comments: await comments.async('string') }
+}
+
 async function readForImport(file) {
   const ext = path.extname(file).slice(1).toLowerCase()
   const name = path.basename(file, path.extname(file))
   try {
     const bytes = await fs.readFile(file)
     if (ext === 'docx') {
-      const { value } = await mammoth.convertToHtml({ buffer: bytes }, {
+      const { buffer, comments } = await markComments(bytes)
+      const { value } = await mammoth.convertToHtml({ buffer }, {
         ignoreEmptyParagraphs: false,
         // Word keeps alignment outside the styles mammoth looks at, so lend it a style name.
         transformDocument: mammoth.transforms.paragraph((p) => (['center', 'right', 'both'].includes(p.alignment) && !/heading|title/i.test(p.styleName ?? '') && !p.numbering ? { ...p, styleId: null, styleName: `Braid ${p.alignment}` } : p)),
@@ -27,7 +43,7 @@ async function readForImport(file) {
         convertImage: mammoth.images.imgElement(async () => ({ src: '' })),
       })
       const notes = /<li id="(foot|end)note-/.test(value)
-      return { name, kind: 'html', html: value, notes }
+      return { name, kind: 'html', html: value, notes, comments }
     }
     if (ext === 'odt') {
       const zip = await JSZip.loadAsync(bytes)

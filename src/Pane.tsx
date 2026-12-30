@@ -2,6 +2,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { Chapter } from './api'
+import { Badge } from './Badge'
 import { Board } from './Board'
 import { ChapterEditor, roughHeight } from './ChapterEditor'
 import { useApp } from './context'
@@ -161,7 +162,7 @@ function Gap({ before, after, first }: { before: string | null; after: string | 
           {loose.length > 0 && <h4>Not in the book</h4>}
           {loose.map((c) => (
             <div className="option" key={c.id}><button type="button" className="main" onClick={() => { close(); place(c.id, before) }}>
-              <i className="dot" style={{ background: overview.characters.find((x) => x.id === c.characterId)?.colour }} /><span>{titleOf(c)}</span>
+              <Badge id={c.characterId} /><span>{titleOf(c)}</span>
             </button></div>
           ))}
           {first && !loose.length && <p className="hint">Every chapter is already in the book.</p>}

@@ -25,7 +25,7 @@ export function ImportDialog({ files, onClose, show }: { files: ImportFile[]; on
   const count = chosen.flat().length
 
   const run = () => act(async () => {
-    const ids = await store.importChapters(chosen.map((chapters, i) => ({ character: choices[i].character, chapters: chapters.map(({ title, content }) => ({ title, content })) })).filter((f) => f.chapters.length), placed ? order.id : null)
+    const ids = await store.importChapters(chosen.map((chapters, i) => ({ character: choices[i].character, chapters: chapters.map(({ title, content, comments }) => ({ title, content, comments })) })).filter((f) => f.chapters.length), placed ? order.id : null)
     toast(`Imported ${count} ${count === 1 ? 'chapter' : 'chapters'}`)
     // Show what just came in, instead of whatever was open before.
     const now = await store.overview()
@@ -45,6 +45,7 @@ export function ImportDialog({ files, onClose, show }: { files: ImportFile[]; on
                 <label>Character<input value={choices[i].character} list="characters" placeholder="No character" spellCheck={false} onChange={(e) => change(i, { character: e.target.value })} /></label>
                 <label>Split into chapters<select value={choices[i].split} onChange={(e) => change(i, { split: e.target.value as Split, skip: new Set() })}>{WAYS.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
               </div>
+              {drafts[i].some((d) => d.comments.length) && <p className="hint">Comments: {drafts[i].reduce((n, d) => n + d.comments.length, 0)}. They come along.</p>}
               {p.file.notes && <p className="hint">This file has footnotes. Their text ends up at the end of the last chapter.</p>}
               <ul>{drafts[i].map((d, k) => (
                 <li key={k}><label><input type="checkbox" checked={!choices[i].skip.has(k)} onChange={() => { const skip = new Set(choices[i].skip); if (!skip.delete(k)) skip.add(k); change(i, { skip }) }} />

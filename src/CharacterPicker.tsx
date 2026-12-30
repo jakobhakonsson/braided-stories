@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { store, type Character } from './api'
+import { Badge } from './Badge'
 import { useApp } from './context'
 import { Popover } from './Popover'
 import { Icon, IconButton } from './ui'
@@ -33,12 +34,12 @@ export function CharacterList({ value, onChoose }: { value: string | null; onCho
         renaming === c.id ? <Rename key={c.id} character={c} done={() => setRenaming(null)} /> : (
           <div className="option" key={c.id}>
             <button type="button" className="main" onClick={() => onChoose(c.id)}>
-              <i className="dot" style={{ background: c.colour }} /><span>{c.name}</span>{c.id === value && <Icon name="check" />}
+              <Badge id={c.id} /><span>{c.name}</span>{c.id === value && <Icon name="check" />}
             </button>
             <IconButton icon="pencil" label={`Rename ${c.name}`} onClick={() => setRenaming(c.id)} />
           </div>
         ))}
-      {value && <div className="option"><button type="button" className="main quiet" onClick={() => onChoose(null)}><i className="dot" /><span>No character</span></button></div>}
+      {value && <div className="option"><button type="button" className="main quiet" onClick={() => onChoose(null)}><Badge id={null} /><span>No character</span></button></div>}
       <form onSubmit={(e) => { e.preventDefault(); submit() }}>
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="New character" aria-label="New character" spellCheck={false} />
       </form>

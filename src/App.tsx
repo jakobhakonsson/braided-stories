@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Editor } from '@tiptap/react'
 import { bridge, store, type Overview } from './api'
+import { drawComments, markForComment } from './comments'
 import { AppContext, type App as AppApi } from './context'
-import { saveAll, saveState, setWordsListener } from './hub'
+import { openEditors, saveAll, saveState, setWordsListener } from './hub'
 import { BinDialog, VersionsDialog } from './Dialogs'
 import { ExportDialog } from './ExportDialog'
 import { FindBar } from './FindBar'
@@ -90,7 +91,25 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const chooseOrder = (id: string) => { setOrderId(id); void bridge.setSetting('order', id) }
 
   const where = (id: string) => { const at = order.chapterIds.indexOf(id); return at < 0 ? undefined : order.chapterIds[at + 1] ?? null }
+  // -- comments ------------------------------------------------------------
+  const [activeComment, setActiveComment] = useState<string | null>(null)
+  const [draft, setDraft] = useState<AppApi['commenting']['draft']>(null)
+  const [showResolved, setShowResolved] = useState(false)
+  useEffect(() => {
+    const ids = new Set(overview.comments.filter((c) => showResolved || !c.resolvedAt).map((c) => c.id))
+    if (draft) ids.add(draft.id)
+    drawComments(openEditors(), ids, draft?.id ?? activeComment)
+  }, [overview.comments, activeComment, draft, showResolved])
+  const comment = () => {
+    if (!active.current) return toast('Click in the text you want to comment on first')
+    const id = markForComment(active.current)
+    if (!id) return toast('Select some text to comment on')
+    setDraft({ id, editor: active.current })
+    setActiveComment(id)
+  }
+
   const api: AppApi = {
+    commenting: { active: activeComment, setActive: setActiveComment, draft, setDraft, showResolved },
     overview, order, byId, act, toast,
     place: (id, before) => {
       const was = where(id)
@@ -156,6 +175,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     'zoom-out': () => setZoom(stepZoom(zoom, -1)),
     'zoom-reset': () => setZoom(1),
     split,
+    comment,
+    'resolved-comments': () => { setShowResolved(!showResolved); toast(showResolved ? 'Resolved comments are hidden' : 'Showing resolved comments') },
     find: () => { if (focused.view.kind !== 'board') setFinding(true) },
     board: () => show(focused.key, { kind: 'board' }),
     versions: () => { if (chapter) setDialog('versions') },
@@ -187,7 +208,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
         </div>
         <Sidebar view={focused.view} current={focused.current} hidden={!sidebar || fullScreen} open={open} goTo={goTo} chooseOrder={chooseOrder} newChapter={newChapter} />
         <main>
-          <Toolbar editor={editor} dark={pageIsDark} setDark={setPageDark} />
+          <Toolbar editor={editor} dark={pageIsDark} setDark={setPageDark} comment={comment} />
           {finding && <FindBar key={focused.key} chapterIds={inView.map((c) => c.id)} pane={() => handles.current.get(focused.key)?.root}
             reveal={(id) => handles.current.get(focused.key)?.scrollTo(id)} onClose={() => { setFinding(false); active.current?.commands.focus() }} />}
           <div className="panes">

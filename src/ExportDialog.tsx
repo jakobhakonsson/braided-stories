@@ -5,8 +5,8 @@ import { saveAll } from './hub'
 import { Modal } from './ui'
 import type { View } from './views'
 
-export type ExportSettings = { format: 'docx' | 'pdf' | 'epub'; heading: 'title' | 'number' | 'character' | 'both'; page: 'A4' | 'A5' | 'Letter'; title: string; author: string }
-const DEFAULTS: ExportSettings = { format: 'docx', heading: 'title', page: 'A4', title: '', author: '' }
+export type ExportSettings = { format: 'docx' | 'pdf' | 'epub'; heading: 'title' | 'number' | 'character' | 'both'; page: 'A4' | 'A5' | 'Letter'; title: string; author: string; comments: boolean }
+const DEFAULTS: ExportSettings = { format: 'docx', heading: 'title', page: 'A4', title: '', author: '', comments: false }
 
 export function ExportDialog({ view, saved, onClose }: { view: View; saved?: Partial<ExportSettings>; onClose: () => void }) {
   const { overview, order, toast } = useApp()
@@ -47,6 +47,7 @@ export function ExportDialog({ view, saved, onClose }: { view: View; saved?: Par
         {form.format !== 'epub' && <label>Page size<select value={form.page} onChange={(e) => set({ page: e.target.value as any })}><option>A4</option><option>A5</option><option>Letter</option></select></label>}
         <label>Book title<input value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder="Leave empty for no title page" /></label>
         <label>Author<input value={form.author} onChange={(e) => set({ author: e.target.value })} spellCheck={false} /></label>
+        {form.format === 'docx' && <label className="check"><input type="checkbox" checked={form.comments} onChange={(e) => set({ comments: e.target.checked })} />Include my open comments</label>}
         {problem && <p className="problem">{problem}</p>}
         <button type="submit" className="primary" disabled={busy || empty}>{empty ? 'No chapters to export' : busy ? 'Exporting…' : 'Export…'}</button>
       </form>

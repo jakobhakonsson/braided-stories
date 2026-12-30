@@ -37,6 +37,8 @@ export const saveState = {
 let onWords: (id: string, words: number) => void = () => {}
 export const setWordsListener = (fn: typeof onWords) => { onWords = fn }
 
+export const openEditors = () => [...open.values()].flatMap((set) => [...set])
+
 /** An open editor for this chapter, optionally only one inside a given pane. */
 export const editorFor = (id: string, within?: HTMLElement | null) =>
   [...(open.get(id) ?? [])].find((editor) => !within || within.contains(editor.view.dom))
