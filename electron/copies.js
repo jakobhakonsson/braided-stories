@@ -10,6 +10,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { toDocx } = require('./exporting')
+const { moveFile } = require('./move')
 
 const LOOK = 1 // raise this when the files themselves should look different
 const NOBODY = 'nobody'
@@ -59,7 +60,7 @@ function wanted(store, orderId, known) {
 async function updateCopies(store, { dir, list, orderId, now = Date.now() }) {
   let files = {}
   try { const kept = JSON.parse(fs.readFileSync(list, 'utf8')); if (kept.dir === dir) files = kept.files } catch { /* the first time */ }
-  const remember = () => { fs.writeFileSync(list + '.tmp', JSON.stringify({ dir, files }, null, 1)); fs.renameSync(list + '.tmp', list) }
+  const remember = () => { fs.writeFileSync(list + '.tmp', JSON.stringify({ dir, files }, null, 1)); moveFile(list + '.tmp', list) }
   const at = (name) => path.join(dir, name)
   for (const f of Object.values(files)) f.there = fs.existsSync(at(f.name))
   const now_ = wanted(store, orderId, files)

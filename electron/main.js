@@ -7,6 +7,7 @@ const { makeBackup, swapIn } = require('./backup')
 const { readForImport, EXTENSIONS } = require('./importing')
 const { help, helpersDone } = require('./helping')
 const { Projects } = require('./projects')
+const { moveFile } = require('./move')
 const { setUpUpdates } = require('./updating')
 const { collect, toDocx, toEpub, toPrintHtml } = require('./exporting')
 
@@ -38,7 +39,7 @@ function setSetting(key, value) {
   settings[key] = value
   fs.mkdirSync(DATA, { recursive: true })
   fs.writeFileSync(SETTINGS + '.tmp', JSON.stringify(settings, null, 2))
-  fs.renameSync(SETTINGS + '.tmp', SETTINGS)
+  moveFile(SETTINGS + '.tmp', SETTINGS)
 }
 
 // Some settings belong to one book: which chapters were open, which order, how it was exported.
@@ -48,7 +49,7 @@ function setProjectSetting(key, value) {
   project.settings[key] = value
   const file = path.join(projects.dir(project.id), 'settings.json')
   fs.writeFileSync(file + '.tmp', JSON.stringify(project.settings, null, 2))
-  fs.renameSync(file + '.tmp', file)
+  moveFile(file + '.tmp', file)
 }
 const backupFolder = () => path.join(settings.backupDir, project.folder)
 const wordFolder = () => path.join(settings.wordDir, project.folder)

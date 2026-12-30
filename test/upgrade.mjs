@@ -26,6 +26,10 @@ if (process.argv[2] === 'before') {
   const run = await launch()
   await run.page.click('.section .tiptap'); await run.page.keyboard.type('Written in the older version. ')
   await quit(run)
+  // What 0.13.0 left behind on a computer where Windows refused to rename the folder
+  const half = path.join(data, 'projects', '1804e435-5b7a-4b81-b096-b38383d9318f.new')
+  fs.mkdirSync(half, { recursive: true }); fs.copyFileSync(path.join(data, 'novel.db'), path.join(half, 'novel.db'))
+  fs.writeFileSync(path.join(half, 'project.json'), JSON.stringify({ name: 'My novel', folder: 'My novel' }))
   fs.writeFileSync(note, JSON.stringify({ print: print(path.join(data, 'novel.db')), at: Date.now() }))
   console.log('✓ a novel written in the older version')
 } else {
@@ -40,6 +44,7 @@ if (process.argv[2] === 'before') {
   await quit(run)
   assert.equal(print(path.join(projectDir(data), 'novel.db')), was)
   console.log('✓ the project is the same, row by row')
+  assert.equal(fs.readdirSync(path.join(data, 'projects')).length, 1, 'one project, and nothing left of the failed attempt')
   const kept = fs.readdirSync(data).filter((f) => /^before projects .*\.db$/.test(f))
   assert.equal(kept.length, 1); assert.equal(print(path.join(data, kept[0])), was)
   console.log('✓ the old file is kept')

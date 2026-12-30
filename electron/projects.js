@@ -7,8 +7,10 @@ const { createHash, randomUUID } = require('node:crypto')
 const { Store } = require('./store')
 const { stamp } = require('./backup')
 const { fileName } = require('./copies')
+const { moveFile } = require('./move')
 
 const FIRST = 'My novel'
+const UNFINISHED = 'unfinished'
 
 class Projects {
   constructor(data) {
@@ -27,12 +29,12 @@ class Projects {
     let now = {}
     try { now = this.read(id) } catch { /* new, or unreadable: the novel itself is another file */ }
     fs.writeFileSync(file + '.tmp', JSON.stringify({ ...now, ...fields }, null, 2))
-    fs.renameSync(file + '.tmp', file)
+    moveFile(file + '.tmp', file)
   }
   /** Most recently opened first. A folder with a novel in it always shows, whatever happened to its project.json. */
   list() {
     if (!fs.existsSync(this.root)) return []
-    return fs.readdirSync(this.root).filter((id) => /^[\w-]+$/.test(id) && fs.existsSync(this.database(id))).map((id) => {
+    return fs.readdirSync(this.root).filter((id) => /^[\w-]+$/.test(id) && fs.existsSync(this.database(id)) && !fs.existsSync(path.join(this.dir(id), UNFINISHED))).map((id) => {
       let about = {}
       try { about = this.read(id) } catch { /* shown under its folder's name */ }
       return { id, name: about.name || 'Unnamed project', folder: about.folder || id, openedAt: about.openedAt ?? 0, words: about.words ?? null, chapters: about.chapters ?? null }
@@ -64,15 +66,16 @@ class Projects {
   /**
    * The novel from an older Braid becomes a project. It is copied, the copy is compared
    * with the original row by row, and only then does the original step aside. It is
-   * renamed, never deleted. `backup` is called first, with the original open.
+   * kept under another name, never deleted. `backup` is called first, with the original open.
    */
   adopt({ backup, settings = {} }) {
     const old = path.join(this.data, 'novel.db')
     if (!fs.existsSync(old)) return null
     const store = new Store(old)
-    let print, words
+    let print, words, chapters
     try {
       print = fingerprint(store)
+      ;({ length: chapters } = store.overview().chapters)
       words = store.overview().chapters.reduce((n, c) => n + c.words, 0)
       const known = this.list().some((p) => { try { return this.read(p.id).adopted === print } catch { return false } })
       if (known) { store.close(); this.setAside(old); return null } // it was interrupted right at the end last time
@@ -80,27 +83,42 @@ class Projects {
       if (!backup(store)) throw new Error('The novel could not be backed up first.')
     } finally { try { store.close() } catch { /* already */ } }
 
+    // The project is built in its final place, because not every computer lets a folder be
+    // renamed. While the note UNFINISHED is in there, it does not count as a project.
     const id = randomUUID()
-    const making = path.join(this.root, `${id}.new`) // the dot keeps it out of the list
-    fs.mkdirSync(making, { recursive: true })
-    const copy = path.join(making, 'novel.db')
-    for (const end of ['', '-wal']) if (fs.existsSync(old + end)) fs.copyFileSync(old + end, copy + end)
-    const check = new Store(copy)
+    const dir = this.dir(id)
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, UNFINISHED), '')
+    for (const end of ['', '-wal']) if (fs.existsSync(old + end)) fs.copyFileSync(old + end, this.database(id) + end)
+    const check = new Store(this.database(id))
     try { if (fingerprint(check) !== print) throw new Error('The copy of the novel was not the same as the original.') } finally { check.close() }
     const name = this.list().some((p) => p.name === FIRST) ? `${FIRST} (from an older Braid)` : FIRST
     const { panes, order, export: exporting } = settings
-    fs.writeFileSync(path.join(making, 'settings.json'), JSON.stringify({ panes, order, export: exporting }))
-    if (fs.existsSync(path.join(this.data, 'word-files.json'))) fs.copyFileSync(path.join(this.data, 'word-files.json'), path.join(making, 'word-files.json'))
-    fs.writeFileSync(path.join(making, 'project.json'), JSON.stringify({ name, folder: this.freeFolder(name), openedAt: Date.now(), adopted: print }))
-    fs.renameSync(making, this.dir(id)) // from here on it is a project
-    const again = new Store(this.database(id))
-    try { this.count(id, again) } finally { again.close() }
+    fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ panes, order, export: exporting }))
+    if (fs.existsSync(path.join(this.data, 'word-files.json'))) fs.copyFileSync(path.join(this.data, 'word-files.json'), path.join(dir, 'word-files.json'))
+    fs.writeFileSync(path.join(dir, 'project.json'), JSON.stringify({ name, folder: this.freeFolder(name), openedAt: Date.now(), adopted: print, chapters, words }))
+    fs.rmSync(path.join(dir, UNFINISHED)) // from here on it is a project
     this.setAside(old)
+    this.tidy(print)
     return id
+  }
+  /** Removes what earlier attempts left behind, but only copies of exactly the novel that is a project now. */
+  tidy(print) {
+    for (const name of fs.readdirSync(this.root)) {
+      const dir = path.join(this.root, name)
+      if (!/^[\w-]+\.new$/.test(name) && !fs.existsSync(path.join(dir, UNFINISHED))) continue
+      try {
+        const store = new Store(path.join(dir, 'novel.db'))
+        let same
+        try { same = fingerprint(store) === print } finally { store.close() }
+        if (same) fs.rmSync(dir, { recursive: true })
+      } catch { /* it takes a little space, and does no harm */ }
+    }
   }
   setAside(old) {
     const aside = path.join(this.data, `before projects ${stamp(new Date())}.db`)
-    for (const end of ['-wal', '-shm', '']) if (fs.existsSync(old + end)) fs.renameSync(old + end, aside + end)
+    // The project is complete by now, so this must not keep Braid from opening. It is tried again next time.
+    try { for (const end of ['-wal', '-shm', '']) if (fs.existsSync(old + end)) moveFile(old + end, aside + end) } catch (error) { console.error('The old file stays where it was:', error.message) }
   }
 }
 

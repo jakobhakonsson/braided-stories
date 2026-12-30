@@ -4,6 +4,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { Store } = require('./store')
+const { moveFile } = require('./move')
 
 const NAME = /^Braid (\d{4}-\d{2}-\d{2}) (\d{2})\.(\d{2})\.(\d{2})\.braid$/
 const pad = (n) => String(n).padStart(2, '0')
@@ -79,7 +80,7 @@ function makeBackup(store, dir, { force = false } = {}) {
   const temporary = target + '.tmp'
   for (const name of fs.readdirSync(dir)) if (/^Braid .*\.braid\.tmp$/.test(name)) fs.rmSync(path.join(dir, name), { force: true }) // from one that was cut off
   store.db.prepare('VACUUM INTO ?').run(temporary)
-  fs.renameSync(temporary, target)
+  moveFile(temporary, target)
   const readable = path.join(dir, 'Readable copy.html')
   try {
     fs.writeFileSync(readable + '.tmp', readableCopy(store))

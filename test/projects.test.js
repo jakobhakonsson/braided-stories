@@ -58,14 +58,46 @@ test('interrupted right after copying, it does not become two projects', () => {
   assert.equal(projects.list().length, 1)
   assert.equal(aside(data).length, 1)
 })
-test('interrupted halfway through copying, it starts over', () => {
+test('starts over from what a failed attempt left behind, and tidies up only copies of this novel', () => {
   const data = folder(), projects = new Projects(data)
   const print = older(data)
-  fs.mkdirSync(path.join(projects.root, 'abc.new'), { recursive: true })
-  fs.writeFileSync(path.join(projects.root, 'abc.new', 'novel.db'), 'half')
+  // As 0.13.0 left it when Windows refused to rename the folder: complete, but still called .new. Twice.
+  for (const id of ['1804e435-aaaa', '2204e435-bbbb']) {
+    fs.mkdirSync(path.join(projects.root, id + '.new'), { recursive: true })
+    fs.copyFileSync(path.join(data, 'novel.db'), path.join(projects.root, id + '.new', 'novel.db'))
+    fs.writeFileSync(path.join(projects.root, id + '.new', 'project.json'), JSON.stringify({ name: 'My novel', folder: 'My novel', adopted: print }))
+  }
+  fs.mkdirSync(path.join(projects.root, 'half.new')); fs.writeFileSync(path.join(projects.root, 'half.new', 'novel.db'), 'half')
+  fs.mkdirSync(path.join(projects.root, 'other.new')); older(path.join(projects.root, 'other.new'), 'Something else.')
+  fs.mkdirSync(path.join(projects.root, 'cut')); fs.writeFileSync(path.join(projects.root, 'cut', 'unfinished'), ''); fs.writeFileSync(path.join(projects.root, 'cut', 'novel.db'), 'half')
+  assert.deepEqual(projects.list(), [])
   const id = projects.adopt({ backup: () => true })
   assert.equal(printOf(projects.database(id)), print)
-  assert.equal(projects.list().length, 1)
+  assert.deepEqual(projects.list().map((p) => p.name), ['My novel'])
+  assert.deepEqual(fs.readdirSync(projects.root).sort(), ['cut', 'half.new', 'other.new', id].sort())
+  assert.equal(printOf(path.join(data, aside(data)[0])), print)
+})
+for (const [what, refuses] of [['folders', (from) => fs.statSync(from).isDirectory()], ['anything', () => true]]) test(`works where Windows refuses to rename ${what}`, (t) => {
+  const data = folder(), projects = new Projects(data)
+  const print = older(data), rename = fs.renameSync
+  t.mock.method(fs, 'renameSync', (from, to) => { if (refuses(from)) throw Object.assign(new Error('EISDIR: illegal operation on a directory, rename'), { code: 'EISDIR' }); rename(from, to) })
+  const id = projects.adopt({ backup: () => true })
+  assert.equal(printOf(projects.database(id)), print); assert.equal(printOf(path.join(data, aside(data)[0])), print)
+  assert.ok(!fs.existsSync(path.join(data, 'novel.db')))
+  const store = new Store(projects.database(id)); projects.count(id, store); store.close()
+  projects.create('Another'); assert.equal(projects.list().length, 2)
+})
+test('when the old file cannot step aside, Braid opens anyway, and it is not taken twice', (t) => {
+  const data = folder(), projects = new Projects(data)
+  older(data)
+  const refuse = () => { throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }) }
+  const a = t.mock.method(fs, 'renameSync', refuse), c = t.mock.method(console, 'error', () => {})
+  const copy = fs.copyFileSync; const d = t.mock.method(fs, 'copyFileSync', (from, to) => { if (String(to).includes('before projects')) refuse(); copy(from, to) })
+  const id = projects.adopt({ backup: () => true })
+  const store = new Store(projects.database(id)); store.createCharacter('Dagny'); store.close() // and the writer goes on
+  a.mock.restore(); d.mock.restore(); c.mock.restore()
+  assert.equal(projects.adopt({ backup: () => true }), null)
+  assert.equal(projects.list().length, 1); assert.equal(aside(data).length, 1)
 })
 test('text written in an older version later becomes a project beside the first, an empty one does not', () => {
   const data = folder(), projects = new Projects(data)
