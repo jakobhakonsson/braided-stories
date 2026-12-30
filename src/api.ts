@@ -7,7 +7,9 @@ export type Order = { id: string; name: string; chapterIds: string[] }
 /** How the whole book's text looks. */
 export type Format = { font: string; size: number; spacing: number }
 export type Comment = { id: string; chapterId: string; author: string; body: string; createdAt: number; resolvedAt: number | null }
-export type Overview = { comments: Comment[]; format: Format; characters: Character[]; chapters: Chapter[]; bin: Chapter[]; orders: Order[] }
+/** A line between two chapters in the chart. It has no direction. */
+export type Link = { id: string; a: string; b: string; note: string }
+export type Overview = { links: Link[]; comments: Comment[]; format: Format; characters: Character[]; chapters: Chapter[]; bin: Chapter[]; orders: Order[] }
 export type Version = { id: string; words: number; at: number }
 
 type Store = {
@@ -27,6 +29,9 @@ type Store = {
   deleteComment(id: string, deleted: boolean): void
   setFormat(format: Format): void
   createCharacter(name: string): string
+  createLink(one: string, other: string, note?: string): string
+  setLinkNote(id: string, note: string): void
+  deleteLink(id: string): void
   updateCharacter(id: string, fields: { name?: string; description?: string; picture?: string | null }): void
   picture(id: string): string | null
   renameCharacter(id: string, name: string): void

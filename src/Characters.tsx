@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { store, type Character } from './api'
 import { Badge } from './Badge'
+import { Chart } from './Chart'
 import { useApp } from './context'
-import { Icon, IconButton, words } from './ui'
+import { Icon, IconButton } from './ui'
 
 const LARGEST = 640 // pixels; plenty for how it is shown, and keeps the novel's file small
 
@@ -41,7 +42,7 @@ function Portrait({ character }: { character: Character }) {
   return picture ? <img src={picture} alt="" draggable={false} /> : <span className="no-picture" style={{ '--accent': character.colour } as any}>{[...character.name.trim()][0]?.toUpperCase()}</span>
 }
 
-export function CharactersTab({ open }: { open: (id: string, aside: boolean) => void }) {
+export function CharactersTab({ open, openChapter }: { open: (id: string, aside: boolean) => void; openChapter: (id: string, aside: boolean) => void }) {
   const { overview, act } = useApp()
   const [name, setName] = useState('')
   const add = () => {
@@ -52,31 +53,21 @@ export function CharactersTab({ open }: { open: (id: string, aside: boolean) => 
     if (same) open(same.id, false)
     else void act(async () => open(await store.createCharacter(clean), false))
   }
+  const heading = (id: string) => {
+    const c = overview.characters.find((x) => x.id === id)!
+    return (
+      <button type="button" className="person" style={{ '--accent': c.colour } as any} title={c.description || undefined} onClick={(e) => open(c.id, e.ctrlKey)}>
+        <span className="portrait"><Portrait character={c} /></span>
+        <b><Badge id={c.id} /><span>{c.name}</span></b>
+      </button>
+    )
+  }
   return (
-    <div className="board">
-      <h2>Characters</h2>
-      <ul className="cast">
-        {overview.characters.map((c) => {
-          const theirs = overview.chapters.filter((x) => x.characterId === c.id)
-          return (
-            <li key={c.id} style={{ '--accent': c.colour } as any}>
-              <button type="button" onClick={(e) => open(c.id, e.ctrlKey)}>
-                <span className="portrait"><Portrait character={c} /></span>
-                <span className="about">
-                  <b><Badge id={c.id} />{c.name}</b>
-                  <span className="description">{c.description || <em>No description yet</em>}</span>
-                  <small>{theirs.length} {theirs.length === 1 ? 'chapter' : 'chapters'}, {words(theirs.reduce((n, x) => n + x.words, 0))}</small>
-                </span>
-              </button>
-            </li>
-          )
-        })}
-        <li className="new-character"><form onSubmit={(e) => { e.preventDefault(); add() }}>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New character" aria-label="New character" spellCheck={false} />
-          <button type="submit" className="primary" disabled={!name.trim()}>Add</button>
-        </form></li>
-      </ul>
-    </div>
+    <Chart heading={heading} openChapter={openChapter} tail={
+      <form className="new-character" onSubmit={(e) => { e.preventDefault(); add() }}>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New character" aria-label="New character" spellCheck={false} />
+        <button type="submit" className="primary" disabled={!name.trim()}>Add</button>
+      </form>} />
   )
 }
 

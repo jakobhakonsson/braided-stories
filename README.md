@@ -30,6 +30,7 @@ An Electron app is two programs. The **main process** may touch your files. The
 | `src/Pane.tsx` | Shows a view as one long document |
 | `src/Toolbar.tsx`, `src/format.ts` | Formatting, and the font, size and spacing of the whole book |
 | `src/comments.ts`, `src/CommentLayer.tsx` | Comments: a mark in the text, the words in the database |
+| `src/Chart.tsx` | The chart: a dot per chapter, and the lines between them |
 | `src/Characters.tsx` | The Characters tab, and the picture and description above a character's chapters |
 | `src/styles.css` | All colours, sizes and spacing. The variables are at the top. |
 
@@ -63,4 +64,5 @@ is synced by OneDrive, the backups are too.
 | Bold, italic, underline, strikethrough | Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+Shift+S |
 | Open in the other half | Ctrl+click in the sidebar |
 | Open a chapter on its own | Double-click in the sidebar |
+| Connect two chapters | In the Characters tab, drag from one dot to another |
 | Move a chapter | Drag, or Alt+Up / Alt+Down in the sidebar |

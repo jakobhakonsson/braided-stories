@@ -9,7 +9,7 @@ const { DatabaseSync } = require('node:sqlite')
 const { randomUUID } = require('node:crypto')
 
 const APPLICATION_ID = 0x42524144 // "BRAD": marks a file as one of ours
-const SCHEMA_VERSION = 3
+const SCHEMA_VERSION = 4
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -67,6 +67,16 @@ const MIGRATIONS = [
   ALTER TABLE characters ADD COLUMN description TEXT NOT NULL DEFAULT '';
   ALTER TABLE characters ADD COLUMN picture TEXT;
   ALTER TABLE characters ADD COLUMN picture_at INTEGER;
+  `,
+  // 4: lines drawn between two chapters. They have no direction, so each pair is stored one way round.
+  `
+  CREATE TABLE links (
+    id TEXT PRIMARY KEY,
+    a TEXT NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+    b TEXT NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+    note TEXT NOT NULL DEFAULT '',
+    CHECK (a < b), UNIQUE (a, b)
+  );
   `,
 ]
 
@@ -162,6 +172,8 @@ class Store {
       chapters: this.all(`${chapter} WHERE deleted_at IS NULL ORDER BY rank`),
       bin: this.all(`${chapter} WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC`),
       comments: this.all('SELECT id, chapter_id AS chapterId, author, body, created_at AS createdAt, resolved_at AS resolvedAt FROM comments WHERE deleted_at IS NULL ORDER BY created_at'),
+      // A line to a chapter in the bin is hidden, and comes back with the chapter.
+      links: this.all(`SELECT id, a, b, note FROM links WHERE NOT EXISTS (SELECT 1 FROM chapters WHERE chapters.id IN (a, b) AND deleted_at IS NOT NULL) ORDER BY rowid`),
       orders: this.all('SELECT id, name FROM orders ORDER BY rank').map((order) => ({
         ...order,
         chapterIds: this.all(
@@ -297,6 +309,18 @@ class Store {
   deleteComment(id, deleted) { this.write(() => this.run('UPDATE comments SET deleted_at = ? WHERE id = ?', deleted ? this.now() : null, id)) }
 
   // -- characters ----------------------------------------------------------
+  /** Connects two chapters. If they already are, that line is returned. */
+  createLink(one, other, note = '') {
+    const [a, b] = [one, other].sort()
+    const known = this.one('SELECT id FROM links WHERE a = ? AND b = ?', a, b)
+    if (known) return known.id
+    const id = randomUUID()
+    this.write(() => this.run('INSERT INTO links (id, a, b, note) VALUES (?, ?, ?, ?)', id, a, b, note))
+    return id
+  }
+  setLinkNote(id, note) { this.write(() => this.run('UPDATE links SET note = ? WHERE id = ?', note, id)) }
+  deleteLink(id) { this.write(() => this.run('DELETE FROM links WHERE id = ?', id)) }
+
   createCharacter(name) {
     const id = randomUUID()
     this.write(() => {

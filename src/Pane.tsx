@@ -115,7 +115,7 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
       {split && <header className="pane-head"><b>{viewName(view, overview, order)}</b><IconButton icon="close" label="Close this side" onClick={onClose} /></header>}
       <div className="scroll" ref={scroller} onScroll={() => report.current()}>
         {view.kind === 'book' && <Gap before={chapters[0]?.id ?? null} after={null} first />}
-        {view.kind === 'characters' && <CharactersTab open={openCharacter} />}
+        {view.kind === 'characters' && <CharactersTab open={openCharacter} openChapter={openChapter} />}
         {character && <Profile key={character.id} character={character} />}
         {view.kind === 'board' && <Board current={current} onCurrent={onCurrent} open={openChapter} />}
         {view.kind !== 'board' && chapters.map((c, i) => (
