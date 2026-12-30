@@ -97,7 +97,7 @@ for (let n = 0; n < 14; n++) {
   const near = wanted.filter((id) => !moving.includes(id)), target = near[Math.max(0, Math.min(near.length - 1, at + (random(2) ? 4 : -4)))]
   await page.locator(card(moving[0])).scrollIntoViewIfNeeded()
   if (many > 1) { await page.keyboard.press('Escape'); for (const id of moving) await page.click(card(id), { modifiers: ['Control'], position: grip.sourcePosition }) }
-  await page.$eval(card(near.indexOf(target) < at ? target : moving[0]), (c) => { const list = c.closest('.cards'); list.scrollTop += c.getBoundingClientRect().top - list.getBoundingClientRect().top - 20 }); await wait(80) // both in sight, so nothing scrolls under the pointer
+  await page.$eval(card(near.indexOf(target) < at ? target : moving[0]), (c) => { const list = c.closest('.column'); list.scrollTop += c.getBoundingClientRect().top - list.getBoundingClientRect().top - 60 }); await wait(80) // both in sight, so nothing scrolls under the pointer
   const from = await page.locator(card(moving[0])).boundingBox(), to = await page.locator(card(target)).boundingBox()
   await page.mouse.move(from.x + 8, from.y + 34); await page.mouse.down(); await page.mouse.move(from.x + 12, from.y + 40, { steps: 3 }); await page.waitForSelector('body.dragging'); await page.mouse.move(to.x + 200, to.y + 5, { steps: 6 }); await page.waitForSelector('.drop-here'); await wait(60); await page.mouse.up()
   for (let i = 0; i < 50 && String(bookOrder()) === String(wanted); i++) await wait(100) // a slow computer may need a moment
