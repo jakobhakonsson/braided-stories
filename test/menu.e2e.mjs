@@ -14,6 +14,8 @@ assert.deepEqual(await page.$$eval('.menubar > div > button', (b) => b.map((x) =
 const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'))
 assert.equal(await page.textContent('.drag'), `My novel – Braid ${version}`)
 await top('File'); await page.waitForSelector('.menu'); await shot('11-menu')
+await top('Edit'); await wait(200); assert.equal(await page.getAttribute('.menu', 'aria-label'), 'Edit') // moving there opened it; the click keeps it
+await top('Edit'); await page.waitForSelector('.menu', { state: 'detached' }); await top('File'); await page.waitForSelector('.menu')
 await page.hover('.menubar button:text-is("View")'); await page.waitForSelector('.menu[aria-label=View]')
 await entry('Outline'); await page.waitForSelector('.board'); assert.equal(await page.locator('.menu').count(), 0)
 await page.keyboard.press('F10'); await page.waitForSelector('.menu[aria-label=File]')

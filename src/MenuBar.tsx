@@ -15,6 +15,7 @@ export function MenuBar() {
   const [menus, setMenus] = useState<TopMenu[]>([])
   const [open, setOpen] = useState<number | null>(null)
   const [at, setAt] = useState(-1) // the entry chosen with the arrow keys or pointed at
+  const entered = useRef<number | null>(null) // opened just by moving onto it: a click right after must not close it again
   const bar = useRef<HTMLDivElement>(null)
   const state = useRef({ menus, open, at }); state.current = { menus, open, at }
 
@@ -60,7 +61,8 @@ export function MenuBar() {
       {menus.map((menu, i) => (
         <div key={menu.label}>
           <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={open === i}
-            onClick={(e) => void show(open === i ? null : i, e.detail === 0)} onPointerEnter={() => { if (open !== null && open !== i) void show(i) }}>{menu.label}</button>
+            onClick={(e) => { const keep = entered.current === i; entered.current = null; void show(open === i && !keep ? null : i, e.detail === 0) }}
+            onPointerEnter={() => { if (open !== null && open !== i) { entered.current = i; void show(i) } }} onPointerLeave={() => { entered.current = null }}>{menu.label}</button>
           {open === i && <div className="menu" role="menu" aria-label={menu.label}>
             {menu.entries.map((entry, n) => entry.type === 'separator' ? <hr key={n} /> : (
               <button key={n} type="button" tabIndex={-1} className={`entry ${n === at ? 'at' : ''}`} disabled={!entry.enabled}
