@@ -31,6 +31,7 @@ class Projects {
     fs.writeFileSync(file + '.tmp', JSON.stringify({ ...now, ...fields }, null, 2))
     moveFile(file + '.tmp', file)
   }
+  settings(id) { try { return JSON.parse(fs.readFileSync(path.join(this.dir(id), 'settings.json'), 'utf8')) } catch { return {} } }
   /** Most recently opened first. A folder with a novel in it always shows, whatever happened to its project.json. */
   list() {
     if (!fs.existsSync(this.root)) return []
@@ -114,6 +115,11 @@ class Projects {
         if (same) fs.rmSync(dir, { recursive: true })
       } catch { /* it takes a little space, and does no harm */ }
     }
+  }
+  /** The same for a novel that became a project earlier, as 0.13.0 did without tidying up. */
+  tidyAll() {
+    if (!fs.existsSync(this.root) || !fs.readdirSync(this.root).some((name) => name.endsWith('.new'))) return
+    for (const { id } of this.list()) { let adopted; try { ({ adopted } = this.read(id)) } catch { continue } if (adopted) this.tidy(adopted) }
   }
   setAside(old) {
     const aside = path.join(this.data, `before projects ${stamp(new Date())}.db`)

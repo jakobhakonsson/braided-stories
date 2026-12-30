@@ -18,7 +18,10 @@ const README = 'About these files.txt'
 const ABOUT = 'Braid writes these Word files, one for each character, and updates them by itself.\r\n\r\nThey are copies. Braid does not read what you change in them. If you do change one,\r\nBraid sets it aside under a new name before it writes a fresh copy.\r\n\r\nTo bring text back into Braid, use Import in the menu.\r\n'
 
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
-const inUse = (error) => ['EBUSY', 'EPERM', 'EACCES'].includes(error.code)
+const inUse = (error) => ['EBUSY', 'EPERM', 'EACCES', 'EISDIR', 'UNKNOWN'].includes(error.code) // the ways Windows says no
+const HOLD = 4000 // sync programs and virus scanners hold a file only for a moment, so it is worth waiting
+/** Word and LibreOffice leave a small file beside a document they have open. */
+const isOpen = (dir, name) => [`~$${name.slice(Math.min(2, Math.max(0, path.basename(name, '.docx').length - 6)))}`, `.~lock.${name}#`].some((n) => fs.existsSync(path.join(dir, n)))
 const day = (now) => { const d = new Date(now); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-') }
 
 /** A name Windows accepts. */
@@ -55,16 +58,18 @@ function wanted(store, orderId, known) {
 
 /**
  * Brings the folder up to date. `list` is a file elsewhere that remembers what Braid wrote.
- * Answers with the files written, and those that could not be replaced because they are open.
+ * Answers with the files written, those that could not be replaced (`blocked`), which of these
+ * are open in Word (`open`), and what Windows said about it (`why`).
  */
-async function updateCopies(store, { dir, list, orderId, now = Date.now() }) {
+async function updateCopies(store, { dir, list, orderId, now = Date.now(), hold = HOLD }) {
   let files = {}
   try { const kept = JSON.parse(fs.readFileSync(list, 'utf8')); if (kept.dir === dir) files = kept.files } catch { /* the first time */ }
   const remember = () => { fs.writeFileSync(list + '.tmp', JSON.stringify({ dir, files }, null, 1)); moveFile(list + '.tmp', list) }
   const at = (name) => path.join(dir, name)
   for (const f of Object.values(files)) f.there = fs.existsSync(at(f.name))
   const now_ = wanted(store, orderId, files)
-  const result = { written: [], blocked: [] }
+  const result = { written: [], blocked: [], open: [], why: [] }
+  const until = Date.now() + hold // for all files together
   const gone = Object.keys(files).filter((id) => !now_.some((w) => w.id === id))
   if (!gone.length && now_.every((w) => !w.book)) return result
   fs.mkdirSync(dir, { recursive: true })
@@ -76,11 +81,25 @@ async function updateCopies(store, { dir, list, orderId, now = Date.now() }) {
     for (let n = 1; ; n++) { const name = `${base}${n > 1 ? ` ${n}` : ''}.docx`; if (!taken.has(name.toLowerCase())) return name }
   }
   const isOurs = (f) => [f.hash, f.next].includes(hash(fs.readFileSync(at(f.name))))
-  const attempt = (name, work) => { try { work() } catch (error) { if (!inUse(error)) throw error; result.blocked.push(name); return false } return true }
+  const attempt = async (name, work) => {
+    for (let pause = 100; ; pause *= 2) {
+      const last = Date.now() + pause > until || isOpen(dir, name)
+      try { work(last); return true } catch (error) {
+        if (!inUse(error)) throw error
+        if (last) {
+          result.blocked.push(name)
+          if (isOpen(dir, name)) result.open.push(name)
+          result.why.push(`${error.code} ${error.syscall ?? ''} ${name}`)
+          return false
+        }
+      }
+      await new Promise((r) => setTimeout(r, pause))
+    }
+  }
 
   for (const id of gone) {
     const f = files[id]
-    attempt(f.name, () => {
+    await attempt(f.name, () => {
       if (f.there) {
         fs.mkdirSync(at('Earlier'), { recursive: true })
         fs.renameSync(at(f.name), path.join(dir, 'Earlier', free(`${path.basename(f.name, '.docx')} ${day(now)}`, at('Earlier'))))
@@ -94,7 +113,7 @@ async function updateCopies(store, { dir, list, orderId, now = Date.now() }) {
     const bytes = await toDocx(book)
     const temporary = at(`~braid-${process.pid}.tmp`)
     let f = files[id]
-    const done = attempt(f?.name ?? name, () => {
+    const done = await attempt(f?.name ?? name, (last) => {
       fs.writeFileSync(temporary, bytes)
       if (f?.there && !isOurs(f)) { // someone has worked in it
         fs.renameSync(at(f.name), at(free(`${path.basename(f.name, '.docx')} (changed outside Braid, ${day(now)})`)))
@@ -110,7 +129,8 @@ async function updateCopies(store, { dir, list, orderId, now = Date.now() }) {
       if (!f.there && fs.existsSync(at(f.name))) f.name = free(f.base) // another file has taken the name
       f.next = hash(bytes)
       remember()
-      fs.renameSync(temporary, at(f.name))
+      if (last) moveFile(temporary, at(f.name)) // some programs allow writing in a file, but not replacing it
+      else fs.renameSync(temporary, at(f.name))
       files[id] = { name: f.name, base: f.base, print, hash: f.next }
       remember()
       result.written.push(f.name)

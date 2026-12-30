@@ -63,8 +63,12 @@ if (process.platform === 'win32') {
   await again.page.click('.section .tiptap'); await again.page.keyboard.type('While Word had it open. ')
   await again.app.evaluate(({ shell }) => { shell.openPath = async () => { globalThis.opened = true; return '' } })
   await again.app.evaluate(({ Menu }) => { for (const m of Menu.getApplicationMenu().items) for (const i of m.submenu.items) if (i.label === 'Open the folder with Word files') i.click() })
-  await again.page.waitForSelector('text=open in another program', { timeout: 15000 })
+  await again.page.waitForSelector('text=Windows does not let Braid update', { timeout: 15000 })
+  await again.page.click('[aria-label^="All projects"]')
+  await again.page.waitForSelector('.start', { timeout: 15000 }); await new Promise((r) => setTimeout(r, 6000))
+  assert.deepEqual(await again.app.evaluate(() => globalThis.told), [], 'the way back shows no message')
   const gone = new Promise((r) => holder.once('exit', r)); holder.kill(); await gone
+  await again.page.click('.project'); await again.page.waitForSelector('.app')
   await quit(again)
   assert.deepEqual(fs.readdirSync(words).sort(), ['About these files.txt', 'Åse.docx'])
   console.log('✓ a file that is open is reported, and updated once it is closed')

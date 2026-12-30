@@ -87,6 +87,16 @@ for (const [what, refuses] of [['folders', (from) => fs.statSync(from).isDirecto
   const store = new Store(projects.database(id)); projects.count(id, store); store.close()
   projects.create('Another'); assert.equal(projects.list().length, 2)
 })
+test('leftovers beside a project that 0.13.0 did manage to make are tidied up', () => {
+  const data = folder(), projects = new Projects(data)
+  const print = older(data)
+  fs.mkdirSync(path.join(projects.root, 'try.new'), { recursive: true }); fs.copyFileSync(path.join(data, 'novel.db'), path.join(projects.root, 'try.new', 'novel.db'))
+  fs.mkdirSync(path.join(projects.root, 'done')); fs.copyFileSync(path.join(data, 'novel.db'), path.join(projects.root, 'done', 'novel.db')); fs.rmSync(path.join(data, 'novel.db'))
+  projects.write('done', { name: 'My novel', folder: 'My novel', adopted: print })
+  const store = new Store(projects.database('done')); store.createCharacter('Dagny'); store.close()
+  assert.equal(projects.adopt({ backup: () => true }), null); projects.tidyAll()
+  assert.deepEqual(fs.readdirSync(projects.root), ['done']); assert.equal(projects.list()[0].name, 'My novel')
+})
 test('when the old file cannot step aside, Braid opens anyway, and it is not taken twice', (t) => {
   const data = folder(), projects = new Projects(data)
   older(data)

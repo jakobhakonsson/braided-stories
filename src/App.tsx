@@ -67,7 +67,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
 
   // -- doing things --------------------------------------------------------
   const toast = useCallback((text: string, undo?: () => void) => setToast({ text, undo }), [])
-  useEffect(() => { if (!toastState) return; const t = setTimeout(() => setToast(null), toastState.undo ? 8000 : 3000); return () => clearTimeout(t) }, [toastState])
+  useEffect(() => { if (!toastState) return; const t = setTimeout(() => setToast(null), toastState.undo ? 8000 : Math.max(3000, toastState.text.length * 70)); return () => clearTimeout(t) }, [toastState])
 
   const act = useCallback(async (work: () => Promise<unknown>) => {
     try { await work() } catch (error: any) { toast('That did not work: ' + String(error?.message ?? error).replace(/^.*Error: /, '')) }

@@ -85,50 +85,63 @@ async function chooseBackupFolder() {
 }
 
 // -- a Word file for every character -------------------------------------------
-let copying = null
+const LONG = 10 * 60_000 // a file is often held for a moment; only after this long is it worth mentioning
+const PATIENCE = process.env.BRAID_DATA ? 4000 : 20_000
+let copying = Promise.resolve()
 let copyAgain = null
-let copyProblem = '' // what the window was last told, so it is told once
-/** Answers with null when all files are up to date, or else with what is wrong. */
-async function copyToWord() {
-  await copying // one at a time
-  if (!store) return null
-  copying = (async () => {
-    clearTimeout(copyAgain)
-    try {
-      const { blocked } = await help('copies', store.file, { dir: wordFolder(), list: path.join(projects.dir(project.id), 'word-files.json'), orderId: project.settings.order })
-      if (!blocked.length) return null
-      return `${blocked.join(' and ')} ${blocked.length > 1 ? 'are' : 'is'} open in another program, so Braid could not update ${blocked.length > 1 ? 'them' : 'it'}.`
-    } catch (error) {
-      console.error('Word files failed:', error)
-      return `The Word files could not be updated: ${error.message}`
-    }
-  })()
-  const problem = await copying
-  if (problem) {
-    copyAgain = setTimeout(copyToWord, 60_000)
-    if (problem !== copyProblem && !closing) command('toast', `${problem} It tries again every minute.`)
+const behind = new Set() // the projects whose Word files are not up to date
+const told = new Set() // said once for each project
+const note = (text) => fs.appendFile(path.join(DATA, 'error.log'), `${new Date().toISOString()} ${app.getVersion()} ${text}\n`, () => {})
+/**
+ * Brings the Word files of a project up to date, also after it was closed. Answers with null,
+ * or else with what is wrong. Nobody has to act on that: it is tried again every minute.
+ */
+function copyToWord(id = project?.id) {
+  return (copying = copying.then(() => copyFiles(id)).catch((error) => { console.error('Word files failed:', error); return error.message }))
+}
+async function copyFiles(id) {
+  const found = id && projects.list().find((p) => p.id === id)
+  if (!found) { behind.delete(id); return null }
+  let problem = null, why = ''
+  try {
+    const { order } = projects.settings(id)
+    const result = await help('copies', projects.database(id), { dir: path.join(settings.wordDir, found.folder), list: path.join(projects.dir(id), 'word-files.json'), orderId: order })
+    // Only Word's own mark shows who has a file open. Otherwise all that is known is that Windows refused.
+    const { blocked, open } = result, names = blocked.join(' and ')
+    if (blocked.length) problem = open.length === blocked.length ? `${names} ${open.length > 1 ? 'are' : 'is'} open in Word or a similar program, so Braid cannot update ${open.length > 1 ? 'them' : 'it'} now.`
+      : `Windows does not let Braid update ${names} right now (${[...new Set(result.why.map((w) => w.split(' ')[0]))].join(', ')}).`
+    why = result.why.join(', ')
+  } catch (error) { problem = `The Word files could not be updated: ${error.message}`; why = error.message }
+  const since = projects.read(id).wordBehind
+  if (!problem) {
+    behind.delete(id); told.delete(id)
+    if (since) projects.write(id, { wordBehind: undefined })
+    return null
   }
-  copyProblem = problem ?? ''
+  if (!since) projects.write(id, { wordBehind: Date.now() })
+  if (!behind.has(id)) note(`Word files: ${why}`)
+  behind.add(id)
+  clearTimeout(copyAgain)
+  if (!closing) copyAgain = setTimeout(() => { for (const late of behind) void copyToWord(late) }, 60_000)
+  if (since && Date.now() - since > LONG && !told.has(id) && project?.id === id && !closing) { told.add(id); command('toast', `${problem} Your text is safe in Braid, and it keeps trying.`) }
   return problem
 }
 /**
- * For closing: the last backup and Word files, but a folder that does not answer holds nobody
- * up for long. Everything is in the novel's own file already.
+ * For closing Braid: the last backup and Word files, but a folder that does not answer holds
+ * nobody up for long. Everything is in the novel's own file already.
  */
 async function finishFiles(options) {
-  const files = Promise.all([backup(options), copyToWord()]).then(([, problem]) => problem)
-  const problem = await Promise.race([files, new Promise((r) => setTimeout(r, PATIENCE, 'The folder for the Word files or the backups does not answer, so Braid did not wait for it.'))])
+  const files = Promise.all([backup(options), copyToWord()])
+  await Promise.race([files, new Promise((r) => setTimeout(r, PATIENCE))])
   await helpersDone(0) // whatever is still going on now is stopped
   clearTimeout(copyAgain)
-  return problem
 }
-const PATIENCE = process.env.BRAID_DATA ? 4000 : 20_000
 
 async function chooseWordFolder() {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Folder for the Word files', properties: ['openDirectory', 'createDirectory'], defaultPath: settings.wordDir })
   if (canceled) return
   setSetting('wordDir', filePaths[0])
-  if (!(await copyToWord())) command('toast', 'The Word files are in the new folder. The old ones are still in the old folder.')
+  command('toast', (await copyToWord()) ?? 'The Word files are in the new folder. The old ones are still in the old folder.')
 }
 
 async function openFolder(folder) {
@@ -221,7 +234,7 @@ async function openProject(id) {
   const found = projects.list().find((p) => p.id === id)
   if (!found) throw new Error('That project is no longer there.')
   project = { id, name: found.name, folder: found.folder, settings: {} }
-  try { project.settings = JSON.parse(fs.readFileSync(path.join(projects.dir(id), 'settings.json'), 'utf8')) } catch { /* the first time */ }
+  project.settings = projects.settings(id)
   const file = projects.database(id)
   for (;;) {
     try {
@@ -242,16 +255,16 @@ async function openProject(id) {
   }
   projects.write(id, { openedAt: Date.now() })
   backup()
-  setTimeout(copyToWord, 4000)
+  setTimeout(() => copyToWord(), 4000)
   buildMenu()
   return true
 }
-/** Everything is saved, backed up and copied before the project closes. False: it stays open. */
+/** Everything is saved before the project closes; the backup and Word files follow by themselves. False: it stays open. */
 async function leaveProject() {
   if (!store) return true
   if (!(await askWindowToSave())) { dialog.showErrorBox('The project is still open', 'Your latest changes could not be saved, so Braid did not close it.'); return false }
-  const problem = await finishFiles()
-  if (problem) await dialog.showMessageBox(win, { type: 'info', message: problem, detail: 'Your text is safe in Braid. The Word file is updated the next time you open this project.' })
+  void backup()
+  void copyToWord()
   store.close()
   store = null
   project = null
@@ -282,6 +295,7 @@ ipcMain.handle('rename-project', async (_event, id, name) => {
   const clean = String(name).trim()
   const was = projects.list().find((p) => p.id === id)
   if (!clean || !was || store) return
+  await helpersDone(5000) // the last backup may still be on its way
   projects.write(id, { name: clean, folder: was.folder })
   // The folders with backups and Word files follow, if nothing in them is in use.
   const folder = projects.freeFolder(clean, id)
@@ -305,7 +319,9 @@ ipcMain.handle('delete-project', async (_event, id) => {
     type: 'warning', buttons: ['Move to Recycle Bin', 'Cancel'], defaultId: 1, cancelId: 1,
     message: `Delete “${found.name}”?`, detail: 'The whole project goes to the Recycle Bin. Its backups and Word files stay where they are.',
   })
-  if (response === 0) await shell.trashItem(projects.dir(id))
+  if (response !== 0) return
+  await helpersDone(5000)
+  await shell.trashItem(projects.dir(id))
 })
 
 // -- talking to the window -------------------------------------------------
@@ -399,7 +415,7 @@ function buildMenu() {
           },
         },
         { label: 'Open backup folder', click: () => openFolder(backupFolder()) },
-        { label: 'Open the folder with Word files', click: async () => { await askWindowToSave(); await copyToWord(); await openFolder(wordFolder()) } },
+        { label: 'Open the folder with Word files', click: async () => { await askWindowToSave(); const problem = await copyToWord(); if (problem) command('toast', problem); await openFolder(wordFolder()) } },
         { label: 'Change the folder for Word files…', click: chooseWordFolder },
         { label: 'Change backup folder…', click: chooseBackupFolder },
         { label: 'Restore from a backup…', click: restoreBackup },
@@ -540,8 +556,7 @@ function createWindow() {
     }
     if (!win.isFullScreen()) setSetting('bounds', win.getNormalBounds())
     win.hide() // everything is saved; the backup and the Word files can take a second
-    const problem = await finishFiles()
-    if (problem) await dialog.showMessageBox({ type: 'info', message: problem, detail: 'Your text is safe in Braid. The Word file is updated the next time you open Braid.' })
+    await finishFiles()
     win.destroy()
   })
   win.on('closed', () => { win = null })
@@ -574,6 +589,7 @@ if (!app.requestSingleInstanceLock()) {
     const old = path.join(DATA, 'novel.db')
     const safe = fs.existsSync(old) && (await help('backup', old, { dir: settings.backupDir, force: true }, 30_000).catch((error) => console.error('Backup before moving:', error.message)))
     projects.adopt({ settings, backup: (novel) => safe || makeBackup(novel, path.join(DATA, 'Backups'), { force: true }) }) // that folder is always on this computer
+    projects.tidyAll()
     if (panes !== undefined || order !== undefined || exporting !== undefined) { for (const key of OF_PROJECT) delete settings[key]; setSetting('theme', rest.theme) }
     updates = setUpUpdates({
       tell: (state) => command('update', state),

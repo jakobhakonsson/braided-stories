@@ -15,7 +15,7 @@ function start(task, file, args, patience) {
     running = stop
     child.once('message', ({ result, error }) => { error ? end(reject, new Error(error)) : end(resolve, result); child.kill() }) // it has closed the novel's file by now
     child.once('exit', () => end(reject, new Error('The files could not be written.'))) // does nothing if it has answered
-    child.postMessage({ task, file, args })
+    child.postMessage({ task, file, args, braid: process.pid })
   })
 }
 function help(task, file, args, patience = 180_000) {

@@ -18,7 +18,7 @@ function setup() {
   const a1 = store.createChapter({ characterId: anna, title: 'The road', content: doc('Snow fell.'), orderId: order })
   const a2 = store.createChapter({ characterId: anna, content: doc('Not in the book.') })
   const b1 = store.createChapter({ characterId: bran, content: doc('He waited.'), orderId: order })
-  const update = () => updateCopies(store, { dir, list: path.join(base, 'copies.json'), orderId: order, now: Date.UTC(2026, 0, 2, 12) })
+  const update = () => updateCopies(store, { dir, list: path.join(base, 'copies.json'), orderId: order, now: Date.UTC(2026, 0, 2, 12), hold: 500 })
   const files = (sub = '') => fs.readdirSync(path.join(dir, sub)).filter((n) => n !== 'About these files.txt').sort()
   const text = async (name) => (await (await JSZip.loadAsync(fs.readFileSync(path.join(dir, name)))).file('word/document.xml').async('string')).replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '')
   return { base, dir, store, anna, bran, a1, a2, b1, update, files, text }
@@ -83,12 +83,34 @@ test('a file that is open elsewhere is reported, the old one stays, and the next
   await update()
   const before = fs.readFileSync(path.join(dir, 'Anna.docx'))
   store.saveContent(a1, doc('New.'))
-  const real = fs.renameSync
-  fs.renameSync = (from, to) => { if (String(to).endsWith('Anna.docx')) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); return real(from, to) }
-  try { assert.deepEqual(await update(), { written: [], blocked: ['Anna.docx'] }) } finally { fs.renameSync = real }
+  const real = fs.renameSync, copy = fs.copyFileSync
+  const refuse = (work) => (from, to) => { if (String(to).endsWith('Anna.docx')) throw Object.assign(new Error('busy'), { code: 'EBUSY', syscall: 'rename' }); return work(from, to) }
+  fs.renameSync = refuse(real); fs.copyFileSync = refuse(copy)
+  try {
+    assert.deepEqual(await update(), { written: [], blocked: ['Anna.docx'], open: [], why: ['EBUSY rename Anna.docx'] })
+    fs.writeFileSync(path.join(dir, '~$na.docx'), '')
+    assert.deepEqual((await update()).open, []) // that is Hanna or another name of the same length
+    fs.rmSync(path.join(dir, '~$na.docx')); fs.writeFileSync(path.join(dir, '~$Anna.docx'), '')
+    assert.deepEqual((await update()).open, ['Anna.docx']); fs.rmSync(path.join(dir, '~$Anna.docx'))
+  } finally { fs.renameSync = real; fs.copyFileSync = copy }
   assert.deepEqual(fs.readFileSync(path.join(dir, 'Anna.docx')), before)
   assert.deepEqual(files(), ['Anna.docx', 'Bran.docx'])
   assert.deepEqual((await update()).written, ['Anna.docx'])
+  assert.deepEqual(files(), ['Anna.docx', 'Bran.docx'])
+})
+test('a file that is held for a moment is waited for, and one that may only be written in is written in', async () => {
+  const { store, a1, update, files, text } = setup()
+  await update()
+  const real = fs.renameSync
+  let refused = 0
+  const refuse = (times) => (from, to) => { if (String(to).endsWith('Anna.docx') && refused++ < times) throw Object.assign(new Error('no'), { code: 'EPERM' }); return real(from, to) }
+  try {
+    for (const times of [2, Infinity]) {
+      store.saveContent(a1, doc(`Held ${times}.`)); refused = 0; fs.renameSync = refuse(times)
+      assert.deepEqual((await update()).written, ['Anna.docx'])
+      assert.match(await text('Anna.docx'), new RegExp(`Held ${times}`))
+    }
+  } finally { fs.renameSync = real }
   assert.deepEqual(files(), ['Anna.docx', 'Bran.docx'])
 })
 test('names Windows would refuse', () => {
