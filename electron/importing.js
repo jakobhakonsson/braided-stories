@@ -65,7 +65,9 @@ async function readForImport(file) {
     throw new Error('Braid can read .docx, .odt and .txt files.')
   } catch (error) {
     const locked = error.code === 'EBUSY' || error.code === 'EPERM' ? 'The file is locked. Close it in Word and try again.' : null
-    return { name, kind: 'error', error: locked ?? error.message }
+    const gone = error.code === 'ENOENT' ? 'This file is not there any more. It may have been moved or renamed.' : null
+    const odd = /central directory|corrupted zip|end of data/i.test(error.message) ? 'This file could not be read. It may be damaged, or still on its way from the cloud.' : null
+    return { name, kind: 'error', error: locked ?? gone ?? odd ?? error.message }
   }
 }
 

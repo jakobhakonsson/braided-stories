@@ -379,16 +379,16 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
             {saving === 'failed'
               ? <strong role="alert">Not saved. Braid keeps trying; don’t close it yet.</strong>
               : <>{chapter && <span>{words(chapter.words)}</span>}
-                  {!['chapter', 'characters'].includes(focused.view.kind) && <span>{number(sum(inView))} in this {focused.view.kind !== 'character' ? 'book' : 'document'}</span>}
-                  <span>{number(sum(overview.chapters))} in total</span><span className="saved">{saving === 'saved' ? 'Saved' : 'Saving…'}</span></>}
-            <span className="zoom">
+                  {!['chapter', 'characters'].includes(focused.view.kind) && <span>{chapter ? number(sum(inView)) : words(sum(inView))} in this {focused.view.kind !== 'character' ? 'book' : 'document'}</span>}
+                  <span>{chapter || !['chapter', 'characters'].includes(focused.view.kind) ? number(sum(overview.chapters)) : words(sum(overview.chapters))} in total</span><span className="saved">{saving === 'saved' ? 'Saved' : 'Saving…'}</span></>}
+            {writing && <span className="zoom">
               <IconButton icon="minus" label="Smaller page (Ctrl+-)" onClick={() => setZoom(stepZoom(zoom, -1))} />
               <Popover buttonClass="percent" label="Zoom" button={`${Math.round(zoom * 100)}%`}>{(close) => <>
                 <div className="option"><button type="button" className="main" onClick={() => { close(); fitWidth() }}><span>Fit page width</span></button></div>
                 {ZOOMS.map((z) => <div className="option" key={z}><button type="button" className="main" onClick={() => { close(); setZoom(z) }}><span>{Math.round(z * 100)}%</span>{z === zoom && <Icon name="check" />}</button></div>)}
               </>}</Popover>
               <IconButton icon="plus" label="Larger page (Ctrl++)" onClick={() => setZoom(stepZoom(zoom, 1))} />
-            </span>
+            </span>}
             <IconButton icon="full" label={fullScreen ? 'Leave full screen (Esc)' : 'Full screen (F11)'} onClick={() => bridge.toggleFullScreen()} />
           </footer>
         </main>

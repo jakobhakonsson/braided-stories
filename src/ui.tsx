@@ -52,9 +52,10 @@ export function IconButton({ icon, label, onClick, className = '', disabled }: {
 
 export function Modal({ title, onClose, children, className = '' }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { ref.current?.showModal() }, [])
+  // The dialog itself gets the focus, not its first button, which would light up as if chosen.
+  useEffect(() => { ref.current?.showModal(); ref.current?.focus() }, [])
   return (
-    <dialog ref={ref} className={`modal ${className}`} aria-label={title} onClose={onClose} onMouseDown={(e) => { if (e.target === ref.current) ref.current?.close() }}>
+    <dialog ref={ref} tabIndex={-1} className={`modal ${className}`} aria-label={title} onClose={onClose} onMouseDown={(e) => { if (e.target === ref.current) ref.current?.close() }}>
       <header><h2>{title}</h2><IconButton icon="close" label="Close" onClick={() => ref.current?.close()} /></header>
       {children}
     </dialog>

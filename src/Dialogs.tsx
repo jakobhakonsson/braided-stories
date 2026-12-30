@@ -6,7 +6,7 @@ import { editorFor, saveAll } from './hub'
 import { Modal, words } from './ui'
 import { useApp } from './context'
 
-const when = (at: number) => new Date(at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const when = (at: number) => new Date(at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
 export function VersionsDialog({ chapter, onClose }: { chapter: Chapter; onClose: () => void }) {
   const { act, toast, places } = useApp()
@@ -39,7 +39,7 @@ export function VersionsDialog({ chapter, onClose }: { chapter: Chapter; onClose
   })
 
   return (
-    <Modal title={`Older versions of ${places.get(chapter.id)?.label}`} onClose={onClose} className="versions">
+    <Modal title={`Older versions of ${chapter.title ? `“${chapter.title}”` : places.get(chapter.id)?.label}`} onClose={onClose} className="versions">
       {versions?.length === 0 && <p className="hint">None yet. While you write, Braid keeps a version every five minutes, and always before a large deletion.</p>}
       {!!versions?.length && (
         <div className="split">

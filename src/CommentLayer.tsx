@@ -8,7 +8,7 @@ import { dropField, saveField } from './hub'
 import { Icon, IconButton } from './ui'
 
 const GAP = 8
-const when = (at: number) => new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const when = (at: number) => new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
 export function CommentLayer({ editor, chapterId }: { editor: Editor; chapterId: string }) {
   const { overview, commenting } = useApp()

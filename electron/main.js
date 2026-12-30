@@ -473,7 +473,7 @@ function buildMenu() {
           },
         },
         { label: 'Open backup folder', click: () => openFolder(backupFolder()) },
-        { label: 'Open the folder with Word files', click: async () => { await askWindowToSave(); const problem = await copyToWord(); if (problem) command('toast', problem); await openFolder(wordFolder()) } },
+        { label: 'Open Word files folder', click: async () => { await askWindowToSave(); const problem = await copyToWord(); if (problem) command('toast', problem); await openFolder(wordFolder()) } },
         { label: 'Choose save folder…', click: async () => { const was = project.saveDir; const problem = await chooseSaveFolder(project.id); if (problem) dialog.showMessageBox(win, { type: 'warning', message: 'The save folder', detail: problem }); else if (project?.saveDir !== was) command('toast', 'Your backups and Word files are in the new folder. The old ones are still in the old place.') } },
         { label: 'Restore from a backup…', click: restoreBackup },
         { type: 'separator' },
