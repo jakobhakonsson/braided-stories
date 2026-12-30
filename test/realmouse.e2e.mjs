@@ -34,6 +34,9 @@ if (await page.locator('.toolbar').count()) {
   if (await page.locator('.pane').count() === 2) await page.click('.bar button:nth-child(2)')
   if (await page.locator('.with-sidebar').count()) await page.click('.bar button:nth-child(1)') // closed: the toolbar shares the title bar's row
   await wait(400)
+  check('narrow: the whole toolbar is visible', await page.$eval('.toolbar', (t) => t.scrollWidth <= t.clientWidth))
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1140, height: 640 }))
+  await wait(400)
   check('the toolbar is in the title bar', await page.$eval('.toolbar', (t) => t.getBoundingClientRect().top) === 0)
   await click('.toolbar button[aria-label$=" page"]'); check('toolbar button', await page.locator('.page-dark').count() !== before)
 }
