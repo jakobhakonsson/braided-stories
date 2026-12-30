@@ -113,6 +113,15 @@ await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'light' 
 await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark' }); await shot(page, '1-dark')
 await command(run, 'full-screen', true); await shot(page, '1-full'); await command(run, 'full-screen', false)
 
+// Ctrl+S saves at once and says so, without taking the cursor out of the text
+await page.click('.tiptap'); await page.keyboard.press('Control+End'); await page.keyboard.type('ATONCE')
+assert.equal(await run.app.evaluate(({ Menu }) => Menu.getApplicationMenu().items[0].submenu.items.find((i) => i.label === 'Save').accelerator), 'CmdOrCtrl+S')
+await command(run, 'save'); await page.waitForSelector('.saved-note'); assert.match(JSON.stringify(query(data, 'SELECT content FROM chapters')), /ATONCE/)
+assert.match(await page.textContent('.saved-note'), /^Document saved!Braid actually saves your progress continuously, so no need to save manually\.$/)
+await shot(page, '1-saved'); await command(run, 'save'); await command(run, 'save'); await page.keyboard.type(' ANDON'); assert.match(await page.textContent('.tiptap'), /ATONCE ANDON/)
+assert.equal(await page.locator('.saved-note').count(), 1); await page.waitForSelector('.saved-note', { state: 'detached', timeout: 6000 })
+step('Ctrl+S saves, says so once, and leaves by itself')
+
 // A store that refuses to save must be loud, and must not lose the text.
 await run.app.evaluate(({ ipcMain }) => {
   globalThis.realStore = ipcMain._invokeHandlers.get('store')
@@ -122,6 +131,7 @@ await run.app.evaluate(({ ipcMain }) => {
 run.problems.length = 0
 await page.click('.tiptap'); await page.keyboard.press('Control+End'); await page.keyboard.type('RESCUED')
 await page.waitForSelector('.status strong')
+await command(run, 'save'); await page.waitForSelector('.saved-note.failed'); assert.match(await page.textContent('.saved-note'), /^!Not saved yet/); await shot(page, '1-not-saved')
 await run.app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('store'); ipcMain.handle('store', globalThis.realStore) })
 await page.waitForFunction(() => document.querySelector('.status .saved')?.textContent === 'Saved', null, { timeout: 6000 })
 assert.match(JSON.stringify(query(data, 'SELECT content FROM chapters')), /RESCUED/)

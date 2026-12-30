@@ -414,6 +414,7 @@ function buildMenu() {
         { label: 'All projects', accelerator: 'CmdOrCtrl+Shift+P', click: showProjects },
         { type: 'separator' },
         { label: 'New chapter', accelerator: 'CmdOrCtrl+N', click: () => command('new-chapter') },
+        { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => command('save') },
         { type: 'separator' },
         { label: 'Import…', accelerator: 'CmdOrCtrl+O', click: importFiles },
         { label: 'Export…', accelerator: 'CmdOrCtrl+E', click: () => command('export') },

@@ -454,6 +454,15 @@ button.person:hover { background: var(--hover); }
 
 .toast { position: fixed; z-index: 10; bottom: 24px; left: 50%; translate: -50%; background: light-dark(#26262a, #ececf0); color: light-dark(#fff, #18181b); border-radius: 8px; padding: 9px 14px; display: flex; gap: 14px; box-shadow: 0 6px 24px #00000040; }
 .toast button { font-weight: 700; text-decoration: underline; }
+.saved-note { position: fixed; inset: calc(var(--head) + var(--bar) + 16px) auto auto 50%; translate: -50%; width: max-content; max-width: min(400px, calc(100vw - 32px)); margin: 0; border: 1px solid var(--line); padding: 14px 20px 14px 14px; gap: 13px; align-items: center; border-radius: 12px; background: var(--raised); color: var(--ink); box-shadow: 0 10px 34px #0003; pointer-events: none; transition: opacity .25s, translate .25s; }
+.saved-note:popover-open { display: flex; }
+@starting-style { .saved-note:popover-open { opacity: 0; translate: -50% -8px; } }
+.saved-note.leaving { opacity: 0; translate: -50% -8px; }
+.saved-note .mark { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: var(--raised); font-size: 17px; font-weight: 700; }
+.saved-note .mark svg { width: 20px; height: 20px; }
+.saved-note.failed .mark { background: #c0392b; color: #fff; }
+.saved-note strong { display: block; font-size: 14.5px; font-weight: 600; margin-bottom: 2px; }
+.saved-note small { display: block; line-height: 1.4; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 .update { margin-right: auto; padding: 3px 10px; border-radius: 5px; background: var(--ink); color: var(--page); font-weight: 600; }

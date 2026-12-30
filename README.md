@@ -69,6 +69,7 @@ is synced by OneDrive, the backups are too.
 | | |
 |---|---|
 | New chapter | Ctrl+N |
+| Save (Braid also does this by itself) | Ctrl+S |
 | Find in what is on screen | Ctrl+F |
 | Older versions of this chapter | Ctrl+H |
 | Comment on the selected text | Ctrl+Shift+M |

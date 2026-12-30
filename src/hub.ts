@@ -138,3 +138,11 @@ export async function saveAll(): Promise<boolean> {
   await Promise.all([...inFlight, ...[...dirty.keys()].map(save)])
   return dirty.size === 0
 }
+/** The same for Ctrl+S, while you may be typing on: words typed during the save are not a failure, they just go along. */
+export async function saveNow(): Promise<boolean> {
+  for (let tries = 0; tries < 5; tries++) {
+    if (await saveAll()) return true
+    if (state === 'failed') return false
+  }
+  return state !== 'failed'
+}

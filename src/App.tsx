@@ -3,7 +3,7 @@ import type { Editor, JSONContent } from '@tiptap/react'
 import { bridge, store, type Overview, type Rearranged } from './api'
 import { drawComments, markForComment } from './comments'
 import { AppContext, type App as AppApi } from './context'
-import { editorFor, load, lock, openEditors, saveAll, saveState, setWordsListener, show as showText } from './hub'
+import { editorFor, load, lock, openEditors, saveAll, saveNow, saveState, setWordsListener, show as showText } from './hub'
 import { BinDialog, VersionsDialog } from './Dialogs'
 import { ExportDialog } from './ExportDialog'
 import { FindBar } from './FindBar'
@@ -19,6 +19,7 @@ import { Popover } from './Popover'
 import { UpdateButton } from './UpdateButton'
 import { Toolbar } from './Toolbar'
 import { Icon, IconButton, number, words } from './ui'
+import { Saved, type SavedNote } from './Saved'
 import { Scissors, type Cut } from './Scissors'
 import { SelectionBar } from './SelectionBar'
 import { useSelection } from './selection'
@@ -65,6 +66,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const byId = useMemo(() => new Map(overview.chapters.map((c) => [c.id, c])), [overview])
   const selection = useSelection((id) => byId.has(id))
   const [cutting, setCutting] = useState(false)
+  const [savedNote, setSavedNote] = useState<SavedNote | null>(null)
+  const failures = useRef(0)
   const [filter, setFilter] = useState<(string | null)[]>([])
   const places = useMemo(() => namePlaces(overview, order), [overview, order])
   const nameOf = (id: string) => places.get(id)?.label ?? 'Untitled'
@@ -76,7 +79,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   useEffect(() => { if (!toastState) return; const t = setTimeout(() => setToast(null), toastState.undo ? 8000 : Math.max(3000, toastState.text.length * 70)); return () => clearTimeout(t) }, [toastState])
 
   const act = useCallback(async (work: () => Promise<unknown>) => {
-    try { await work() } catch (error: any) { toast('That did not work: ' + String(error?.message ?? error).replace(/^.*Error: /, '')) }
+    try { await work() } catch (error: any) { failures.current++; toast('That did not work: ' + String(error?.message ?? error).replace(/^.*Error: /, '')) }
     setOverview(await store.overview())
   }, [toast])
   // Splitting and joining change two texts at once, which no editor can undo by itself. So right
@@ -272,7 +275,16 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const viewsKey = JSON.stringify(panes.map((p) => p.view))
   useEffect(() => { void bridge.setSetting('panes', JSON.parse(viewsKey)) }, [viewsKey])
 
+  const save = async () => {
+    const before = failures.current
+    // A comment you are still writing is the one thing Braid does not save by itself.
+    for (const form of document.querySelectorAll<HTMLFormElement>('.comment form')) if (form.querySelector('textarea')!.value.trim()) form.requestSubmit()
+    const ok = await saveNow()
+    await bridge.settings() // answered after everything sent before it, such as titles and descriptions
+    if (failures.current === before) setSavedNote({ ok, at: Date.now() })
+  }
   const commands: Record<string, (value?: any) => void> = {
+    save: () => void save(),
     'new-chapter': newChapter,
     'toggle-sidebar': toggleSidebar,
     'full-screen': setFullScreen,
@@ -379,6 +391,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
         {splitting && <SplitDialog title={nameOf(splitting.id)} doc={splitting.doc} onClose={() => setSplitting(null)} onSplit={(at) => void splitAt(splitting.id, at, true)} />}
         {dialog === 'export' && <ExportDialog view={exportView} saved={exportSettings.current} onClose={() => { setDialog(null); void bridge.settings().then((now) => { exportSettings.current = now.export }) }} />}
         {importing && <ImportDialog files={importing} show={(view) => show(focused.key, view)} onClose={() => setImporting(null)} />}
+        {savedNote && <Saved note={savedNote} close={() => setSavedNote(null)} />}
         {toastState && <div className="toast" role="status">{toastState.text}{toastState.undo && <button type="button" onClick={toastState.undo}>Undo</button>}</div>}
       </div>
     </AppContext>

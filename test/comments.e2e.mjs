@@ -46,6 +46,9 @@ for (const some of [true, false]) { // on a selection, and on one word without s
   const about = await page.$eval(`${text} > p:nth-of-type(5) .commented`, (c) => c.textContent); assert.ok(some ? about.length > 20 : /^\S+$/.test(about), about)
   await drop(some ? 'From the menu' : 'On one word')
 }
+await select(5, 30); await page.click('.add-comment'); await page.waitForSelector('.comment textarea'); await page.keyboard.type('Half done')
+await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('command', 'save')); await page.waitForSelector('.saved-note')
+const half = page.locator('.comment', { hasText: 'Half done' }); assert.equal(await half.locator('p').count(), 1, 'Ctrl+S keeps a comment you are writing'); await half.hover(); await half.locator('[aria-label^=Delete]').click(); await half.waitFor({ state: 'detached' })
 step('a button beside the selection, and Comment in the right-click menu')
 
 await page.click('.sidebar .slim:nth-child(1) .main'); await page.waitForFunction(() => document.querySelectorAll('.section').length === 3)

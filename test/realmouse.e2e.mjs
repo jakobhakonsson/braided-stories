@@ -26,6 +26,8 @@ await click('.new'); check('control: New chapter', await page.locator('ol .row')
 await click('.format-bar [aria-label^=Sidebar]'); check('sidebar button', await page.locator('.with-sidebar').count() === 0)
 await click('.format-bar [aria-label^=Sidebar]'); check('sidebar button, sidebar closed', await page.locator('.with-sidebar').count() === 1)
 await click('.format-bar [aria-label^=Side\\ by]'); check('side by side button', await page.locator('.pane').count() === 2)
+// Ctrl+S on the actual keyboard
+await click('.section .tiptap'); execFileSync('powershell', ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^s')"]); await wait(500); check('Ctrl+S', await page.locator('.saved-note').count() === 1)
 // The menus are in the strip that moves the window
 await click('.menubar button:text-is("Edit")'); check('Edit menu', await page.locator('.menu').count() === 1)
 await click('.menubar button:text-is("File")'); check('from one menu to the next', await page.getAttribute('.menu', 'aria-label') === 'File')
