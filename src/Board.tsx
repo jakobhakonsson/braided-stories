@@ -14,11 +14,23 @@ import { useSelectable } from './selection'
 import { Icon, IconButton, words } from './ui'
 import { unplaced, withChapter } from './views'
 
-export function Board({ current, onCurrent, open }: { current: string | null; onCurrent: (id: string) => void; open: (id: string, aside: boolean) => void }) {
+export function Board({
+  current,
+  onCurrent,
+  open,
+}: {
+  current: string | null
+  onCurrent: (id: string) => void
+  open: (id: string, aside: boolean) => void
+}) {
   const { overview, order, byId, place, unplace, createChapter, filter, setFilter, selection } = useApp()
   const all = unplaced(overview, order)
-  const owners = [...overview.characters.map((c) => ({ id: c.id as string | null, name: c.name })), { id: null, name: 'No character' }]
-    .map((o) => ({ ...o, count: all.filter((c) => c.characterId === o.id).length })).filter((o) => o.count)
+  const owners = [
+    ...overview.characters.map((c) => ({ id: c.id as string | null, name: c.name })),
+    { id: null, name: 'No character' },
+  ]
+    .map((o) => ({ ...o, count: all.filter((c) => c.characterId === o.id).length }))
+    .filter((o) => o.count)
   const on = filter.filter((id) => owners.some((o) => o.id === id)) // someone with nothing left here cannot hide the rest
   const loose = all.filter((c) => !on.length || on.includes(c.characterId)).map((c) => c.id)
   const book = useDropList(place)
@@ -42,16 +54,56 @@ export function Board({ current, onCurrent, open }: { current: string | null; on
     <section className="column" aria-label={name} data-list {...list.zone}>
       <header>
         <h2>{inBook ? <OrderMenu /> : name}</h2>
-        {!inBook && owners.length > 1 && <div className="filter" role="group" aria-label="Show only the chapters of">
-          <button type="button" aria-pressed={!on.length} onClick={() => choose([])}>All</button>
-          {owners.map((o) => <button key={o.id} type="button" aria-pressed={on.includes(o.id)} title={o.name} aria-label={`${o.name}, ${o.count}`}
-            onClick={() => choose(on.includes(o.id) ? on.filter((id) => id !== o.id) : [...on, o.id])}><Badge id={o.id} />{o.count}</button>)}
-        </div>}
+        {!inBook && owners.length > 1 && (
+          <div className="filter" role="group" aria-label="Show only the chapters of">
+            <button type="button" aria-pressed={!on.length} onClick={() => choose([])}>
+              All
+            </button>
+            {owners.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                aria-pressed={on.includes(o.id)}
+                title={o.name}
+                aria-label={`${o.name}, ${o.count}`}
+                onClick={() => choose(on.includes(o.id) ? on.filter((id) => id !== o.id) : [...on, o.id])}
+              >
+                <Badge id={o.id} />
+                {o.count}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
       <ul className={`cards ${list.mark(null) && 'drop-last'}`}>
-        {ids.map((id, i) => <Card key={id} chapter={byId.get(id)!} list={ids} n={inBook ? i + 1 : null} mark={list.mark(id)} current={id === current} onCurrent={onCurrent} open={open} />)}
-        {!ids.length && <li className="hint">{inBook ? 'Drag chapters here to put them in the book.' : 'Drag a chapter here to take it out of the book. Its text is kept.'}</li>}
-        <li className="new-card"><button type="button" onClick={() => createChapter({ placed: inBook, characterId: !inBook && on.length === 1 ? on[0] : undefined })}><Icon name="plus" />New chapter</button></li>
+        {ids.map((id, i) => (
+          <Card
+            key={id}
+            chapter={byId.get(id)!}
+            list={ids}
+            n={inBook ? i + 1 : null}
+            mark={list.mark(id)}
+            current={id === current}
+            onCurrent={onCurrent}
+            open={open}
+          />
+        ))}
+        {!ids.length && (
+          <li className="hint">
+            {inBook
+              ? 'Drag chapters here to put them in the book.'
+              : 'Drag a chapter here to take it out of the book. Its text is kept.'}
+          </li>
+        )}
+        <li className="new-card">
+          <button
+            type="button"
+            onClick={() => createChapter({ placed: inBook, characterId: !inBook && on.length === 1 ? on[0] : undefined })}
+          >
+            <Icon name="plus" />
+            New chapter
+          </button>
+        </li>
       </ul>
     </section>
   )
@@ -63,30 +115,85 @@ export function Board({ current, onCurrent, open }: { current: string | null; on
   )
 }
 
-function Card({ chapter, list, n, mark, current, onCurrent, open }: { chapter: Chapter; list: string[]; n: number | null; mark: string; current: boolean; onCurrent: (id: string) => void; open: (id: string, aside: boolean) => void }) {
+function Card({
+  chapter,
+  list,
+  n,
+  mark,
+  current,
+  onCurrent,
+  open,
+}: {
+  chapter: Chapter
+  list: string[]
+  n: number | null
+  mark: string
+  current: boolean
+  onCurrent: (id: string) => void
+  open: (id: string, aside: boolean) => void
+}) {
   const { overview, act, keep, places, selection } = useApp()
   const selectable = useSelectable()
   const { label } = places.get(chapter.id)!
   const synopsis = useRef<HTMLTextAreaElement>(null)
   const [typing, setTyping] = useState(false) // a card you are typing in must not start a drag when you select text
   const [text, setText] = useState(chapter.synopsis)
-  useEffect(() => { if (!typing) setText(chapter.synopsis) }, [chapter.synopsis, typing])
+  useEffect(() => {
+    if (!typing) setText(chapter.synopsis)
+  }, [chapter.synopsis, typing])
   const colour = overview.characters.find((c) => c.id === chapter.characterId)?.colour
   return (
-    <li data-row={chapter.id} data-card={chapter.id} className={`card ${n === null ? 'loose' : ''} ${mark}`} aria-current={current} style={{ '--accent': colour } as any}
-      {...dragSource(chapter.id, selection.dragged)} {...selectable(chapter.id, list)} draggable={!typing} onFocus={(e) => { setTyping(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement); onCurrent(chapter.id) }} onBlur={() => setTyping(false)}>
+    <li
+      data-row={chapter.id}
+      data-card={chapter.id}
+      className={`card ${n === null ? 'loose' : ''} ${mark}`}
+      aria-current={current}
+      style={{ '--accent': colour } as any}
+      {...dragSource(chapter.id, selection.dragged)}
+      {...selectable(chapter.id, list)}
+      draggable={!typing}
+      onFocus={(e) => {
+        setTyping(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)
+        onCurrent(chapter.id)
+      }}
+      onBlur={() => setTyping(false)}
+    >
       <header>
         {n !== null && <span className="n">{n}</span>}
         <Badge id={chapter.characterId} />
-        <CharacterPicker value={chapter.characterId} onChange={(characterId) => void act(() => store.updateChapter(chapter.id, { characterId }))} />
+        <CharacterPicker
+          value={chapter.characterId}
+          onChange={(characterId) => void act(() => store.updateChapter(chapter.id, { characterId }))}
+        />
         <TitleField chapter={chapter} onEnter={() => synopsis.current?.focus()} />
-        <span className="icon-button grip" title="Drag to move" aria-hidden="true"><Icon name="grip" /></span>
+        <span className="icon-button grip" title="Drag to move" aria-hidden="true">
+          <Icon name="grip" />
+        </span>
         <small>{words(chapter.words)}</small>
-        <IconButton icon="open" label={`Open ${label} (Ctrl+click: to the side)`} onClick={(e) => open(chapter.id, !!e?.ctrlKey)} />
+        <IconButton
+          icon="open"
+          label={`Open ${label} (Ctrl+click: to the side)`}
+          onClick={(e) => open(chapter.id, !!e?.ctrlKey)}
+        />
         <RowMenu id={chapter.id} placed={n !== null} />
       </header>
-      <textarea ref={synopsis} className="synopsis" rows={1} value={text} placeholder="What happens here?" aria-label={`Summary of ${label}`}
-        onChange={(e) => { setText(e.target.value); const synopsis = e.target.value; keep(`summary ${chapter.id}`, () => store.updateChapter(chapter.id, { synopsis }), withChapter(chapter.id, { synopsis })) }} />
+      <textarea
+        ref={synopsis}
+        className="synopsis"
+        rows={1}
+        value={text}
+        placeholder="What happens here?"
+        aria-label={`Summary of ${label}`}
+        onChange={(e) => {
+          setText(e.target.value)
+          const synopsis = e.target.value
+          keep(
+            `summary ${chapter.id}`,
+            () => store.updateChapter(chapter.id, { synopsis }),
+            withChapter(chapter.id, { synopsis }),
+          )
+        }}
+      />
     </li>
   )
 }

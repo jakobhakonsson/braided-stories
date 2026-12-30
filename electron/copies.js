@@ -15,18 +15,29 @@ const { moveFile } = require('./move')
 const LOOK = 1 // raise this when the files themselves should look different
 const NOBODY = 'nobody'
 const README = 'About these files.txt'
-const ABOUT = 'Braid writes these Word files, one for each character, and updates them by itself.\r\n\r\nThey are copies. Braid does not read what you change in them. If you do change one,\r\nBraid sets it aside under a new name before it writes a fresh copy.\r\n\r\nTo bring text back into Braid, use Import in the menu.\r\n'
+const ABOUT =
+  'Braid writes these Word files, one for each character, and updates them by itself.\r\n\r\nThey are copies. Braid does not read what you change in them. If you do change one,\r\nBraid sets it aside under a new name before it writes a fresh copy.\r\n\r\nTo bring text back into Braid, use Import in the menu.\r\n'
 
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const inUse = (error) => ['EBUSY', 'EPERM', 'EACCES', 'EISDIR', 'UNKNOWN'].includes(error.code) // the ways Windows says no
 const HOLD = 4000 // sync programs and virus scanners hold a file only for a moment, so it is worth waiting
 /** Word and LibreOffice leave a small file beside a document they have open. */
-const isOpen = (dir, name) => [`~$${name.slice(Math.min(2, Math.max(0, path.basename(name, '.docx').length - 6)))}`, `.~lock.${name}#`].some((n) => fs.existsSync(path.join(dir, n)))
-const day = (now) => { const d = new Date(now); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-') }
+const isOpen = (dir, name) =>
+  [`~$${name.slice(Math.min(2, Math.max(0, path.basename(name, '.docx').length - 6)))}`, `.~lock.${name}#`].some((n) =>
+    fs.existsSync(path.join(dir, n)),
+  )
+const day = (now) => {
+  const d = new Date(now)
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+}
 
 /** A name Windows accepts. */
 function fileName(name) {
-  const clean = name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/[. ]+$/, '').trim().slice(0, 100)
+  const clean = name
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
+    .replace(/[. ]+$/, '')
+    .trim()
+    .slice(0, 100)
   return !clean || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(clean) ? `_${clean}` : clean
 }
 
@@ -44,15 +55,26 @@ function wanted(store, orderId, known) {
     const notes = open.filter((c) => ids.has(c.chapterId))
     const print = hash(JSON.stringify([LOOK, name, format, theirs.map((c) => [c.id, c.updatedAt, c.title, c.words]), notes]))
     if (known[id]?.print === print && known[id].there) return [{ id, name, print }]
-    return [{ id, name, print, book: {
-      title: '', author: '', format, comments: new Map(notes.map((c) => [c.id, c])),
-      // Numbered, unlike in the book, so the chapters can be told apart and Import can cut them again.
-      chapters: theirs.map((c, i) => {
-        const title = c.title.trim()
-        const extra = title && !/^chapter\s+\w+$/i.test(title) && title.toLowerCase() !== name.toLowerCase() ? `: ${title}` : ''
-        return { heading: `Chapter ${i + 1}${extra}`, content: store.content(c.id) }
-      }),
-    } }]
+    return [
+      {
+        id,
+        name,
+        print,
+        book: {
+          title: '',
+          author: '',
+          format,
+          comments: new Map(notes.map((c) => [c.id, c])),
+          // Numbered, unlike in the book, so the chapters can be told apart and Import can cut them again.
+          chapters: theirs.map((c, i) => {
+            const title = c.title.trim()
+            const extra =
+              title && !/^chapter\s+\w+$/i.test(title) && title.toLowerCase() !== name.toLowerCase() ? `: ${title}` : ''
+            return { heading: `Chapter ${i + 1}${extra}`, content: store.content(c.id) }
+          }),
+        },
+      },
+    ]
   })
 }
 
@@ -63,8 +85,16 @@ function wanted(store, orderId, known) {
  */
 async function updateCopies(store, { dir, list, orderId, now = Date.now(), hold = HOLD }) {
   let files = {}
-  try { const kept = JSON.parse(fs.readFileSync(list, 'utf8')); if (kept.dir === dir) files = kept.files } catch { /* the first time */ }
-  const remember = () => { fs.writeFileSync(list + '.tmp', JSON.stringify({ dir, files }, null, 1)); moveFile(list + '.tmp', list) }
+  try {
+    const kept = JSON.parse(fs.readFileSync(list, 'utf8'))
+    if (kept.dir === dir) files = kept.files
+  } catch {
+    /* the first time */
+  }
+  const remember = () => {
+    fs.writeFileSync(list + '.tmp', JSON.stringify({ dir, files }, null, 1))
+    moveFile(list + '.tmp', list)
+  }
   const at = (name) => path.join(dir, name)
   for (const f of Object.values(files)) f.there = fs.existsSync(at(f.name))
   const now_ = wanted(store, orderId, files)
@@ -77,14 +107,23 @@ async function updateCopies(store, { dir, list, orderId, now = Date.now(), hold 
   if (!fs.existsSync(at(README))) fs.writeFileSync(at(README), ABOUT)
 
   const free = (base, folder = dir) => {
-    const taken = new Set([...fs.readdirSync(folder).map((n) => n.toLowerCase()), ...(folder === dir ? Object.values(files).map((f) => f.name.toLowerCase()) : [])])
-    for (let n = 1; ; n++) { const name = `${base}${n > 1 ? ` ${n}` : ''}.docx`; if (!taken.has(name.toLowerCase())) return name }
+    const taken = new Set([
+      ...fs.readdirSync(folder).map((n) => n.toLowerCase()),
+      ...(folder === dir ? Object.values(files).map((f) => f.name.toLowerCase()) : []),
+    ])
+    for (let n = 1; ; n++) {
+      const name = `${base}${n > 1 ? ` ${n}` : ''}.docx`
+      if (!taken.has(name.toLowerCase())) return name
+    }
   }
   const isOurs = (f) => [f.hash, f.next].includes(hash(fs.readFileSync(at(f.name))))
   const attempt = async (name, work) => {
     for (let pause = 100; ; pause *= 2) {
       const last = Date.now() + pause > until || isOpen(dir, name)
-      try { work(last); return true } catch (error) {
+      try {
+        work(last)
+        return true
+      } catch (error) {
         if (!inUse(error)) throw error
         if (last) {
           result.blocked.push(name)
@@ -115,11 +154,13 @@ async function updateCopies(store, { dir, list, orderId, now = Date.now(), hold 
     let f = files[id]
     const done = await attempt(f?.name ?? name, (last) => {
       fs.writeFileSync(temporary, bytes)
-      if (f?.there && !isOurs(f)) { // someone has worked in it
+      if (f?.there && !isOurs(f)) {
+        // someone has worked in it
         fs.renameSync(at(f.name), at(free(`${path.basename(f.name, '.docx')} (changed outside Braid, ${day(now)})`)))
         f.there = false
       }
-      if (!f || f.base !== fileName(name)) { // new, or renamed: the file goes along
+      if (!f || f.base !== fileName(name)) {
+        // new, or renamed: the file goes along
         const base = fileName(name)
         const next = free(base)
         if (f?.there) fs.renameSync(at(f.name), at(next))
@@ -129,7 +170,8 @@ async function updateCopies(store, { dir, list, orderId, now = Date.now(), hold 
       if (!f.there && fs.existsSync(at(f.name))) f.name = free(f.base) // another file has taken the name
       f.next = hash(bytes)
       remember()
-      if (last) moveFile(temporary, at(f.name)) // some programs allow writing in a file, but not replacing it
+      if (last)
+        moveFile(temporary, at(f.name)) // some programs allow writing in a file, but not replacing it
       else fs.renameSync(temporary, at(f.name))
       files[id] = { name: f.name, base: f.base, print, hash: f.next }
       remember()

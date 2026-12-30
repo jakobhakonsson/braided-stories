@@ -9,7 +9,11 @@ function inOwnProcess(job, tell, patience) {
   const { utilityProcess } = require('electron')
   return new Promise((resolve) => {
     const child = utilityProcess.fork(path.join(__dirname, 'starter.js'), [], { serviceName: 'Braid update' })
-    const end = (result) => { clearTimeout(timer); child.kill(); resolve(result) }
+    const end = (result) => {
+      clearTimeout(timer)
+      child.kill()
+      resolve(result)
+    }
     const timer = setTimeout(() => end({ code: 'HELD', message: 'Windows or a security program is still holding it.' }), patience)
     child.on('message', (message) => (message.spawned ? tell('spawned') : end(message)))
     child.once('exit', () => end({ code: 'GONE', message: 'The start was cut off.' }))
@@ -22,13 +26,37 @@ function inOwnProcess(job, tell, patience) {
  * A refused file is tried again, because it may have been checked by then. `tell` hears 'held' when it
  * takes long, and 'spawned' the moment the installer runs.
  */
-async function launch(file, args, { alive = 1500, wait = false, patience = 5 * 60_000, tries = 3, pause = 20_000, slow = 3000, tell = () => {}, note = () => {}, start = inOwnProcess } = {}) {
+async function launch(
+  file,
+  args,
+  {
+    alive = 1500,
+    wait = false,
+    patience = 5 * 60_000,
+    tries = 3,
+    pause = 20_000,
+    slow = 3000,
+    tell = () => {},
+    note = () => {},
+    start = inOwnProcess,
+  } = {},
+) {
   for (let n = 1; ; n++) {
     const began = Date.now()
     const timer = setTimeout(() => tell('held'), n > 1 ? 0 : slow)
-    const result = await start({ file, args, alive, wait, attempt: n }, (what) => { clearTimeout(timer); if (what === 'spawned') note(`attempt ${n}: started`); tell(what) }, patience)
+    const result = await start(
+      { file, args, alive, wait, attempt: n },
+      (what) => {
+        clearTimeout(timer)
+        if (what === 'spawned') note(`attempt ${n}: started`)
+        tell(what)
+      },
+      patience,
+    )
     clearTimeout(timer)
-    note(`attempt ${n}, ${Math.round((Date.now() - began) / 1000)} s: ${result.ok ? 'the installer runs' : `did not start: ${result.code} ${result.message}`}`)
+    note(
+      `attempt ${n}, ${Math.round((Date.now() - began) / 1000)} s: ${result.ok ? 'the installer runs' : `did not start: ${result.code} ${result.message}`}`,
+    )
     if (result.ok || n >= tries || !['EACCES', 'EPERM', 'EBUSY', 'UNKNOWN'].includes(result.code)) return result
     tell('held')
     await new Promise((r) => setTimeout(r, pause))

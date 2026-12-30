@@ -4,28 +4,81 @@ import type { JSONContent } from '@tiptap/core'
 /** Which chapters are in a book, and the order of all of them. */
 export type Arrangement = { placed: string[]; all: string[] }
 export type Character = { id: string; name: string; colour: string; description: string; pictureAt: number | null }
-export type Chapter = { id: string; characterId: string | null; title: string; synopsis: string; words: number; updatedAt: number }
+export type Chapter = {
+  id: string
+  characterId: string | null
+  title: string
+  synopsis: string
+  words: number
+  updatedAt: number
+}
 export type Order = { id: string; name: string; chapterIds: string[] }
 /** How the whole book's text looks. */
 export type Format = { font: string; size: number; spacing: number }
-export type Comment = { id: string; chapterId: string; author: string; body: string; createdAt: number; resolvedAt: number | null }
+export type Comment = {
+  id: string
+  chapterId: string
+  author: string
+  body: string
+  createdAt: number
+  resolvedAt: number | null
+}
 /** A line between two chapters in the chart. It has no direction. */
 export type Link = { id: string; a: string; b: string; note: string }
 /** A line in one of the menus of the top bar. `index` is its place in the main process. */
-export type MenuEntry = { index: number; type: 'normal' | 'separator' | 'checkbox' | 'radio'; label: string; keys: string; enabled: boolean; checked: boolean }
+export type MenuEntry = {
+  index: number
+  type: 'normal' | 'separator' | 'checkbox' | 'radio'
+  label: string
+  keys: string
+  enabled: boolean
+  checked: boolean
+}
 export type TopMenu = { label: string; entries: MenuEntry[] }
-export type Project = { id: string; name: string; openedAt: number; words: number | null; chapters: number | null; folders: Folders; problem: string | null }
+export type Project = {
+  id: string
+  name: string
+  openedAt: number
+  words: number | null
+  chapters: number | null
+  folders: Folders
+  problem: string | null
+}
 /** `home` holds both, once a save folder was chosen. */
 export type Folders = { home?: string; backups: string; words: string }
-export type Rearranged = { chapters: { id: string; title: string; content: JSONContent }[]; made: string[]; [more: string]: unknown }
-export type Overview = { links: Link[]; comments: Comment[]; format: Format; characters: Character[]; chapters: Chapter[]; bin: Chapter[]; orders: Order[] }
+export type Rearranged = {
+  chapters: { id: string; title: string; content: JSONContent }[]
+  made: string[]
+  [more: string]: unknown
+}
+export type Overview = {
+  links: Link[]
+  comments: Comment[]
+  format: Format
+  characters: Character[]
+  chapters: Chapter[]
+  bin: Chapter[]
+  orders: Order[]
+}
 export type Version = { id: string; words: number; at: number }
 
 type Store = {
   overview(): Overview
   content(id: string): JSONContent
-  createChapter(options: { characterId?: string | null; title?: string; content?: JSONContent; orderId?: string | null; afterId?: string | null }): string
-  importChapters(files: { character: string; chapters: { title: string; content: JSONContent; comments?: { id: string; author: string; body: string; at?: number }[] }[] }[], orderId?: string | null): string[]
+  createChapter(options: {
+    characterId?: string | null
+    title?: string
+    content?: JSONContent
+    orderId?: string | null
+    afterId?: string | null
+  }): string
+  importChapters(
+    files: {
+      character: string
+      chapters: { title: string; content: JSONContent; comments?: { id: string; author: string; body: string; at?: number }[] }[]
+    }[],
+    orderId?: string | null,
+  ): string[]
   updateChapter(id: string, fields: Partial<Pick<Chapter, 'title' | 'synopsis' | 'characterId'>>): void
   saveContent(id: string, doc: JSONContent): { words: number }
   deleteChapter(id: string): void
@@ -88,5 +141,8 @@ export const bridge = (window as any).braid as Bridge
 
 /** store.overview() etc. Each call travels to the main process, so each returns a promise. */
 export const store = new Proxy({} as any, {
-  get: (_t, method: string) => (...args: unknown[]) => bridge.store(method, ...args),
+  get:
+    (_t, method: string) =>
+    (...args: unknown[]) =>
+      bridge.store(method, ...args),
 }) as { [K in keyof Store]: (...args: Parameters<Store[K]>) => Promise<ReturnType<Store[K]>> }

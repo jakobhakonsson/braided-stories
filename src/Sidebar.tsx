@@ -31,9 +31,17 @@ export function Sidebar({ view, current, hidden, open, goTo }: Props) {
   const reading = view.kind === 'book' || view.kind === 'chapter'
   // In a long book, keep the chapter you are reading visible in the list.
   const list = useRef<HTMLDivElement>(null)
-  useEffect(() => { list.current?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' }) }, [current, reading])
+  useEffect(() => {
+    list.current?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' })
+  }, [current, reading])
 
-  const row = (id: string, n: number | null, list: typeof book, ids: string[], move: (ids: string[], before: string | null) => void) => {
+  const row = (
+    id: string,
+    n: number | null,
+    list: typeof book,
+    ids: string[],
+    move: (ids: string[], before: string | null) => void,
+  ) => {
     const c = byId.get(id)!
     const { label, note, owner } = places.get(id)!
     const at = ids.indexOf(id)
@@ -44,12 +52,28 @@ export function Sidebar({ view, current, hidden, open, goTo }: Props) {
       if (e.key === 'ArrowDown' && at < ids.length - 1) move([id], ids[at + 2] ?? null)
     }
     return (
-      <li key={id} data-row={id} className={`row ${list.mark(id)}`} {...dragSource(id, selection.dragged)} {...selectable(id, ids)} onKeyDown={keys}>
-        <button type="button" className="main" aria-current={reading && id === current} title={`${[label, note].filter(Boolean).join(' · ')}\nDrag to move. Ctrl+click or Shift+click to select several. Double-click to open it on its own.`}
-          onClick={() => goTo(id, false)} onDoubleClick={() => open({ kind: 'chapter', id }, false)}>
+      <li
+        key={id}
+        data-row={id}
+        className={`row ${list.mark(id)}`}
+        {...dragSource(id, selection.dragged)}
+        {...selectable(id, ids)}
+        onKeyDown={keys}
+      >
+        <button
+          type="button"
+          className="main"
+          aria-current={reading && id === current}
+          title={`${[label, note].filter(Boolean).join(' · ')}\nDrag to move. Ctrl+click or Shift+click to select several. Double-click to open it on its own.`}
+          onClick={() => goTo(id, false)}
+          onDoubleClick={() => open({ kind: 'chapter', id }, false)}
+        >
           {n !== null && <span className="n">{n}</span>}
           <Badge id={c.characterId} />
-          <span className="label"><b>{owner ?? label}</b>{note && <small>{note}</small>}</span>
+          <span className="label">
+            <b>{owner ?? label}</b>
+            {note && <small>{note}</small>}
+          </span>
         </button>
         <RowMenu id={id} placed={n !== null} />
       </li>
@@ -66,7 +90,15 @@ export function Sidebar({ view, current, hidden, open, goTo }: Props) {
           {order.chapterIds.map((id, i) => row(id, i + 1, book, order.chapterIds, place))}
           {!order.chapterIds.length && <li className="hint">Drag chapters here to put them in the book.</li>}
         </ol>
-        <button type="button" className="new" title="New chapter at the end of the book" onClick={() => createChapter({ placed: true })}><Icon name="plus" />New chapter</button>
+        <button
+          type="button"
+          className="new"
+          title="New chapter at the end of the book"
+          onClick={() => createChapter({ placed: true })}
+        >
+          <Icon name="plus" />
+          New chapter
+        </button>
       </div>
       {/* Takes no space while empty, but opens up as a place to drop a chapter during a drag. */}
       <section data-list className={`shelf ${looseIds.length ? '' : 'empty'}`} {...shelf.zone}>
@@ -76,39 +108,79 @@ export function Sidebar({ view, current, hidden, open, goTo }: Props) {
           {!looseIds.length && <li className="hint">Drop a chapter here to take it out.</li>}
         </ul>
       </section>
-      {overview.characters.length > 0 && <section className="people">
-        <h3>Characters</h3>
-        <ul className="list" aria-label="Characters">
-          {overview.characters.map((c) => (
-            <li key={c.id} className="row slim">
-              <button type="button" className="main" aria-current={view.kind === 'character' && view.id === c.id} onClick={(e) => open({ kind: 'character', id: c.id }, e.ctrlKey)}>
-                <Badge id={c.id} /><span className="label"><b>{c.name}</b></span>
-                <small>{overview.chapters.filter((x) => x.characterId === c.id).length}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>}
+      {overview.characters.length > 0 && (
+        <section className="people">
+          <h3>Characters</h3>
+          <ul className="list" aria-label="Characters">
+            {overview.characters.map((c) => (
+              <li key={c.id} className="row slim">
+                <button
+                  type="button"
+                  className="main"
+                  aria-current={view.kind === 'character' && view.id === c.id}
+                  onClick={(e) => open({ kind: 'character', id: c.id }, e.ctrlKey)}
+                >
+                  <Badge id={c.id} />
+                  <span className="label">
+                    <b>{c.name}</b>
+                  </span>
+                  <small>{overview.chapters.filter((x) => x.characterId === c.id).length}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </nav>
   )
 }
 
 export function RowMenu({ id, placed }: { id: string; placed: boolean }) {
-  const { place, unplace, deleteChapter, openAside, joinsOnto, join, selection: { ids: selected } } = useApp()
+  const {
+    place,
+    unplace,
+    deleteChapter,
+    openAside,
+    joinsOnto,
+    join,
+    selection: { ids: selected },
+  } = useApp()
   const several = selected.length > 1 && selected.includes(id)
-  const ids = several ? selected : [id], many = several ? `${ids.length} chapters ` : ''
+  const ids = several ? selected : [id],
+    many = several ? `${ids.length} chapters ` : ''
   const onto = several ? null : joinsOnto(id)
   const item = (icon: string, text: string, run: () => void, close: () => void) => (
-    <div className="option"><button type="button" className="main" onClick={() => { close(); run() }}><Icon name={icon} /><span>{text}</span></button></div>
+    <div className="option">
+      <button
+        type="button"
+        className="main"
+        onClick={() => {
+          close()
+          run()
+        }}
+      >
+        <Icon name={icon} />
+        <span>{text}</span>
+      </button>
+    </div>
   )
   return (
     <Popover className="row-menu" buttonClass="icon-button" label="Chapter menu" button={<Icon name="menu" />}>
-      {(close) => <>
-        {placed ? item('minus', many ? `Take ${many}out of the book` : 'Take out of the book', () => unplace(ids), close) : item('plus', many ? `Add ${many}to the end of the book` : 'Add to the end of the book', () => place(ids, null), close)}
-        {item('split', 'Open to the side', () => openAside(id), close)}
-        {onto && item('up', `Join onto the end of ${onto}`, () => join(id), close)}
-        {item('bin', several ? 'Delete only this one' : 'Delete', () => deleteChapter(id), close)}
-      </>}
+      {(close) => (
+        <>
+          {placed
+            ? item('minus', many ? `Take ${many}out of the book` : 'Take out of the book', () => unplace(ids), close)
+            : item(
+                'plus',
+                many ? `Add ${many}to the end of the book` : 'Add to the end of the book',
+                () => place(ids, null),
+                close,
+              )}
+          {item('split', 'Open to the side', () => openAside(id), close)}
+          {onto && item('up', `Join onto the end of ${onto}`, () => join(id), close)}
+          {item('bin', several ? 'Delete only this one' : 'Delete', () => deleteChapter(id), close)}
+        </>
+      )}
     </Popover>
   )
 }

@@ -13,7 +13,19 @@ import type { Editor, JSONContent } from '@tiptap/react'
 import { bridge, store, type Overview, type Rearranged } from './api'
 import { drawComments, markForComment } from './comments'
 import { AppContext, type App as AppApi } from './context'
-import { editorFor, load, lock, openEditors, saveAll, saveField, saveNow, setEditListener, setWordsListener, submitComments, show as showText } from './hub'
+import {
+  editorFor,
+  load,
+  lock,
+  openEditors,
+  saveAll,
+  saveField,
+  saveNow,
+  setEditListener,
+  setWordsListener,
+  submitComments,
+  show as showText,
+} from './hub'
 import { BinDialog, VersionsDialog } from './Dialogs'
 import { ExportDialog } from './ExportDialog'
 import { FindBar } from './FindBar'
@@ -41,7 +53,10 @@ const pane = (view: View): PaneState => ({ key: ++paneKeys, view, current: view.
 
 const darkQuery = matchMedia('(prefers-color-scheme: dark)')
 const isDark = () => darkQuery.matches
-const watchDark = (fn: () => void) => { darkQuery.addEventListener('change', fn); return () => darkQuery.removeEventListener('change', fn) }
+const watchDark = (fn: () => void) => {
+  darkQuery.addEventListener('change', fn)
+  return () => darkQuery.removeEventListener('change', fn)
+}
 
 export function App({ initial, settings }: { initial: Overview; settings: Record<string, any> }) {
   // What is stored
@@ -69,7 +84,11 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const [pageTheme, setPageTheme] = useState<'light' | 'dark' | null>(settings.page ?? null) // null: same as the rest of the app
   const appIsDark = useSyncExternalStore(watchDark, isDark)
   const pageIsDark = pageTheme ? pageTheme === 'dark' : appIsDark
-  const setPageDark = (dark: boolean) => { const next = dark ? 'dark' : 'light'; setPageTheme(next); void bridge.setSetting('page', next) }
+  const setPageDark = (dark: boolean) => {
+    const next = dark ? 'dark' : 'light'
+    setPageTheme(next)
+    void bridge.setSetting('page', next)
+  }
   const handles = useRef(new Map<number, PaneHandle>())
   const [chartBy, setChartBy] = useState<'character' | 'book'>(settings.chartBy === 'book' ? 'book' : 'character')
 
@@ -87,43 +106,88 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
 
   // -- doing things --------------------------------------------------------
   const toast = useCallback((text: string, undo?: () => void) => setToast({ text, undo }), [])
-  useEffect(() => { if (!toastState) return; const t = setTimeout(() => setToast(null), toastState.undo ? 8000 : Math.max(3000, toastState.text.length * 70)); return () => clearTimeout(t) }, [toastState])
+  useEffect(() => {
+    if (!toastState) return
+    const t = setTimeout(() => setToast(null), toastState.undo ? 8000 : Math.max(3000, toastState.text.length * 70))
+    return () => clearTimeout(t)
+  }, [toastState])
 
   /** Do something to the store, say so if it fails, and get the lists again. */
-  const act = useCallback(async (work: () => Promise<unknown>) => {
-    try { await work() } catch (error: any) { failures.current++; toast('That did not work: ' + String(error?.message ?? error).replace(/^.*Error: /, '')) }
-    await refresh()
-  }, [toast])
+  const act = useCallback(
+    async (work: () => Promise<unknown>) => {
+      try {
+        await work()
+      } catch (error: any) {
+        failures.current++
+        toast('That did not work: ' + String(error?.message ?? error).replace(/^.*Error: /, ''))
+      }
+      await refresh()
+    },
+    [toast],
+  )
   // What you type in a title or description shows at once, and stays while the disk refuses it.
   const waiting = useRef(new Map<string, (o: Overview) => Overview>())
-  const refresh = useCallback(async () => { const stored = await store.overview(); setOverview([...waiting.current.values()].reduce((o, change) => change(o), stored)) }, [])
+  const refresh = useCallback(async () => {
+    const stored = await store.overview()
+    setOverview([...waiting.current.values()].reduce((o, change) => change(o), stored))
+  }, [])
   const keep: AppApi['keep'] = useCallback((key, work, change) => {
     waiting.current.set(key, change)
     setOverview(change)
-    saveField(key, work, () => { if (waiting.current.get(key) === change) waiting.current.delete(key); void refresh() })
+    saveField(key, work, () => {
+      if (waiting.current.get(key) === change) waiting.current.delete(key)
+      void refresh()
+    })
   }, [])
   // Splitting and joining change two texts at once, which no editor can undo by itself. So right
   // after it Ctrl+Z does what the button in the message does, until you type something.
   const undoKeys = useRef<(() => void)[]>([]) // the last one first out, so several cuts can be taken back
   const undoable = (text: string, undo: () => Promise<unknown>, key = false) => {
-    const run = () => { undoKeys.current.pop(); setToast(null); void act(undo) }
+    const run = () => {
+      undoKeys.current.pop()
+      setToast(null)
+      void act(undo)
+    }
     undoKeys.current = key ? [...undoKeys.current, run] : []
     toast(text, run)
   }
   useEffect(() => {
-    const typed = () => { undoKeys.current = [] }
-    const press = (e: KeyboardEvent) => {
-      if (!undoKeys.current.length || e.repeat || !e.ctrlKey || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z' || (e.target as Element).matches('input, textarea')) return
-      e.preventDefault(); e.stopPropagation(); undoKeys.current.at(-1)!()
+    const typed = () => {
+      undoKeys.current = []
     }
-    setEditListener(typed); window.addEventListener('beforeinput', typed, true); window.addEventListener('keydown', press, true)
-    return () => { window.removeEventListener('beforeinput', typed, true); window.removeEventListener('keydown', press, true) }
+    const press = (e: KeyboardEvent) => {
+      if (
+        !undoKeys.current.length ||
+        e.repeat ||
+        !e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        e.key.toLowerCase() !== 'z' ||
+        (e.target as Element).matches('input, textarea')
+      )
+        return
+      e.preventDefault()
+      e.stopPropagation()
+      undoKeys.current.at(-1)!()
+    }
+    setEditListener(typed)
+    window.addEventListener('beforeinput', typed, true)
+    window.addEventListener('keydown', press, true)
+    return () => {
+      window.removeEventListener('beforeinput', typed, true)
+      window.removeEventListener('keydown', press, true)
+    }
   }, [])
 
-  const change = (key: number, fields: Partial<PaneState>) => setPanes((all) => all.map((p) => (p.key === key ? { ...p, ...fields } : p)))
-  const show = (key: number, view: View) => { change(key, { view, current: view.kind === 'chapter' ? view.id : null }); setFinding(false) }
+  const change = (key: number, fields: Partial<PaneState>) =>
+    setPanes((all) => all.map((p) => (p.key === key ? { ...p, ...fields } : p)))
+  const show = (key: number, view: View) => {
+    change(key, { view, current: view.kind === 'chapter' ? view.id : null })
+    setFinding(false)
+  }
   /** Scroll once the document has been drawn with the new chapter in it. */
-  const scrollSoon = (key: number, id: string, focus = false, hold?: Hold) => setTimeout(() => handles.current.get(key)?.scrollTo(id, focus, hold), 30)
+  const scrollSoon = (key: number, id: string, focus = false, hold?: Hold) =>
+    setTimeout(() => handles.current.get(key)?.scrollTo(id, focus, hold), 30)
 
   const open = (view: View, aside: boolean) => {
     if (!aside) return show(focused.key, view)
@@ -138,9 +202,22 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     if (focused.view.kind === 'book') handles.current.get(focused.key)?.scrollTo(id)
     change(focused.key, { view: { kind: 'book' }, current: id })
   }
-  const closePane = (key: number) => { const rest = panes.filter((p) => p.key !== key); setPanes(rest); setFocusedKey(rest[0].key) }
-  const split = () => (panes.length > 1 ? closePane(panes.find((p) => p.key !== focused.key)!.key) : open(focused.view.kind === 'book' ? { kind: 'chapter', id: chapter?.id ?? order.chapterIds[0] ?? '' } : { kind: 'book' }, true))
-  const chooseOrder = (id: string) => { setOrderId(id); void bridge.setSetting('order', id) }
+  const closePane = (key: number) => {
+    const rest = panes.filter((p) => p.key !== key)
+    setPanes(rest)
+    setFocusedKey(rest[0].key)
+  }
+  const split = () =>
+    panes.length > 1
+      ? closePane(panes.find((p) => p.key !== focused.key)!.key)
+      : open(
+          focused.view.kind === 'book' ? { kind: 'chapter', id: chapter?.id ?? order.chapterIds[0] ?? '' } : { kind: 'book' },
+          true,
+        )
+  const chooseOrder = (id: string) => {
+    setOrderId(id)
+    void bridge.setSetting('order', id)
+  }
 
   // -- comments ------------------------------------------------------------
   const [activeComment, setActiveComment] = useState<string | null>(null)
@@ -178,29 +255,43 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       const before = await work()
       for (const id of ids) showText(id, await store.content(id))
       return before
-    } finally { unlock() }
+    } finally {
+      unlock()
+    }
   }
   const undoRearranged = (ids: string[], before: Rearranged) => () => rearrange(ids, () => store.undoRearrange(before))
   const nameOwner = (id: string) => places.get(id)?.owner ?? undefined
   /** Cuts a chapter before the blocks in `at`. `many`: from the dialog, so it stays where you are. `held`: with the scissors, so the page does not move under the pointer. */
-  const splitAt = (id: string, at: number[], many: boolean, cursor?: number, held?: Cut) => act(async () => {
-    const pieces = cut(await load(id), at, byId.get(id)!.title, nameOwner(id))
-    const before = await rearrange([id], () => store.splitChapter(id, pieces))
-    if (!before) return
-    setSplitting(null)
-    const characterId = byId.get(id)!.characterId
-    if (focused.view.kind === 'chapter') show(focused.key, characterId ? { kind: 'character', id: characterId } : { kind: 'chapter', id: before.made[0] })
-    if (held) scrollSoon(focused.key, before.made[0], false, { ...held, block: 0 })
-    else if (!many) scrollSoon(focused.key, before.made[0], true)
-    undoable(many ? `Split into ${pieces.length} chapters` : 'Split into two chapters', async () => {
-      await undoRearranged([id], before)()
-      if (held) scrollSoon(focused.key, id, false, held)
-      if (cursor !== undefined) setTimeout(() => { const editor = editorFor(id, handles.current.get(focused.key)?.root); editor?.commands.focus(cursor) }, 50)
-    }, !many)
-  })
+  const splitAt = (id: string, at: number[], many: boolean, cursor?: number, held?: Cut) =>
+    act(async () => {
+      const pieces = cut(await load(id), at, byId.get(id)!.title, nameOwner(id))
+      const before = await rearrange([id], () => store.splitChapter(id, pieces))
+      if (!before) return
+      setSplitting(null)
+      const characterId = byId.get(id)!.characterId
+      if (focused.view.kind === 'chapter')
+        show(focused.key, characterId ? { kind: 'character', id: characterId } : { kind: 'chapter', id: before.made[0] })
+      if (held) scrollSoon(focused.key, before.made[0], false, { ...held, block: 0 })
+      else if (!many) scrollSoon(focused.key, before.made[0], true)
+      undoable(
+        many ? `Split into ${pieces.length} chapters` : 'Split into two chapters',
+        async () => {
+          await undoRearranged([id], before)()
+          if (held) scrollSoon(focused.key, id, false, held)
+          if (cursor !== undefined)
+            setTimeout(() => {
+              const editor = editorFor(id, handles.current.get(focused.key)?.root)
+              editor?.commands.focus(cursor)
+            }, 50)
+        },
+        !many,
+      )
+    })
   /** The chapter of the same character before this one. */
   const previousOf = (id: string) => {
-    const theirs = [...order.chapterIds.map((c) => byId.get(c)!), ...unplaced(overview, order)].filter((c) => c.characterId === byId.get(id)!.characterId)
+    const theirs = [...order.chapterIds.map((c) => byId.get(c)!), ...unplaced(overview, order)].filter(
+      (c) => c.characterId === byId.get(id)!.characterId,
+    )
     return theirs[theirs.findIndex((c) => c.id === id) - 1]
   }
   const joinPrevious = (id: string) => {
@@ -217,7 +308,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
 
   /** Puts chapters somewhere in the book, or among those that are not in it. Behind every drag, button and shortcut. */
   const move = (ids: string[], before: string | null, placed: boolean) => {
-    const loose = unplaced(overview, order).map((c) => c.id), list = placed ? order.chapterIds : loose
+    const loose = unplaced(overview, order).map((c) => c.id),
+      list = placed ? order.chapterIds : loose
     const moving = [...order.chapterIds, ...loose].filter((id) => ids.includes(id))
     while (before && ids.includes(before)) before = list[list.indexOf(before) + 1] ?? null // dropped on one of themselves
     const within = moving.every((id) => list.includes(id))
@@ -225,16 +317,23 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       const was = await store.arrange(order.id, moving, placed, before)
       if (!was) return
       const [what, is] = moving.length > 1 ? [`${moving.length} chapters`, 'are'] : [`“${nameOf(moving[0])}”`, 'is']
-      undoable(within ? `Moved ${what}` : `${what} ${is} ${placed ? 'in' : 'out of'} the book`, () => store.undoArrange(order.id, was))
+      undoable(within ? `Moved ${what}` : `${what} ${is} ${placed ? 'in' : 'out of'} the book`, () =>
+        store.undoArrange(order.id, was),
+      )
     })
   }
 
   /** The paragraph with the cursor starts the new chapter. At the end of one, the next does, so what you just wrote stays. */
   const splitHere = (editor: Editor) => {
     const id = editor.view.dom.closest<HTMLElement>('[data-chapter]')!.dataset.chapter!
-    const { doc, selection: { $from } } = editor.state
-    const at = $from.index(0), atEnd = !!$from.node(1)?.textContent && !doc.textBetween($from.pos, $from.after(1))
-    if (atEnd && at === doc.childCount - 1) return api.createChapter({ characterId: byId.get(id)!.characterId, placed: order.chapterIds.includes(id), afterId: id })
+    const {
+      doc,
+      selection: { $from },
+    } = editor.state
+    const at = $from.index(0),
+      atEnd = !!$from.node(1)?.textContent && !doc.textBetween($from.pos, $from.after(1))
+    if (atEnd && at === doc.childCount - 1)
+      return api.createChapter({ characterId: byId.get(id)!.characterId, placed: order.chapterIds.includes(id), afterId: id })
     if (!at && !atEnd) return toast('This is already the start of the chapter')
     void splitAt(id, [atEnd ? at + 1 : at], false, $from.pos)
   }
@@ -242,34 +341,63 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   // -- what the parts of the screen may use, see context.ts --------------------
   const api: AppApi = {
     splitHere,
-    suggestSplit: (id) => void load(id).then((doc) => (chapterLines(doc).some((p) => p > 0) ? setSplitting({ id, doc }) : toast('No lines like “Chapter 1” in this chapter'))),
+    suggestSplit: (id) =>
+      void load(id).then((doc) =>
+        chapterLines(doc).some((p) => p > 0) ? setSplitting({ id, doc }) : toast('No lines like “Chapter 1” in this chapter'),
+      ),
     commenting: { active: activeComment, setActive: setActiveComment, draft, setDraft, showResolved, add: comment },
-    overview, order, byId, places, act, keep, refresh, toast, chooseOrder,
-    chartBy, setChartBy: (by) => { setChartBy(by); void bridge.setSetting('chartBy', by) },
+    overview,
+    order,
+    byId,
+    places,
+    act,
+    keep,
+    refresh,
+    toast,
+    chooseOrder,
+    chartBy,
+    setChartBy: (by) => {
+      setChartBy(by)
+      void bridge.setSetting('chartBy', by)
+    },
     place: (ids, before) => move(ids, before, true),
     unplace: (ids, before = null) => move(ids, before, false),
-    selection, filter, setFilter,
-    joinsOnto: (id) => { const previous = previousOf(id); return previous ? nameOf(previous.id) : null },
+    selection,
+    filter,
+    setFilter,
+    joinsOnto: (id) => {
+      const previous = previousOf(id)
+      return previous ? nameOf(previous.id) : null
+    },
     join: (id) => void joinPrevious(id),
     openAside: (id) => open({ kind: 'chapter', id }, true),
-    createChapter: ({ characterId, placed, afterId }) => void act(async () => {
-      const id = await store.createChapter({ characterId, orderId: placed ? order.id : null, afterId })
-      setOverview(await store.overview())
-      if (['chapter', 'characters'].includes(focused.view.kind)) show(focused.key, { kind: 'chapter', id })
-      else {
-        // It would not show among a character's chapters, unless it is theirs
-        if (focused.view.kind === 'character' && focused.view.id !== characterId) change(focused.key, { view: { kind: 'book' }, current: id })
-        scrollSoon(focused.key, id, true)
-      }
-    }),
-    deleteChapter: (id) => void act(async () => {
-      await saveAll()
-      await store.deleteChapter(id)
-      const at = order.chapterIds.indexOf(id)
-      const next = order.chapterIds[at + 1] ?? order.chapterIds[at - 1]
-      setPanes((all) => all.map((p) => (p.view.kind === 'chapter' && p.view.id === id ? { ...pane(next && at >= 0 ? { kind: 'chapter', id: next } : { kind: 'book' }), key: p.key } : p)))
-      undoable(`Deleted “${nameOf(id)}”`, () => store.restoreChapter(id))
-    }),
+    createChapter: ({ characterId, placed, afterId }) =>
+      void act(async () => {
+        const id = await store.createChapter({ characterId, orderId: placed ? order.id : null, afterId })
+        setOverview(await store.overview())
+        if (['chapter', 'characters'].includes(focused.view.kind)) show(focused.key, { kind: 'chapter', id })
+        else {
+          // It would not show among a character's chapters, unless it is theirs
+          if (focused.view.kind === 'character' && focused.view.id !== characterId)
+            change(focused.key, { view: { kind: 'book' }, current: id })
+          scrollSoon(focused.key, id, true)
+        }
+      }),
+    deleteChapter: (id) =>
+      void act(async () => {
+        await saveAll()
+        await store.deleteChapter(id)
+        const at = order.chapterIds.indexOf(id)
+        const next = order.chapterIds[at + 1] ?? order.chapterIds[at - 1]
+        setPanes((all) =>
+          all.map((p) =>
+            p.view.kind === 'chapter' && p.view.id === id
+              ? { ...pane(next && at >= 0 ? { kind: 'chapter', id: next } : { kind: 'book' }), key: p.key }
+              : p,
+          ),
+        )
+        undoable(`Deleted “${nameOf(id)}”`, () => store.restoreChapter(id))
+      }),
   }
 
   const newChapter = () => {
@@ -278,25 +406,46 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     const inBook = !chapter || order.chapterIds.includes(chapter.id)
     api.createChapter({ placed: inBook, afterId: chapter?.id })
   }
-  const setZoom = (z: number) => { const next = clampZoom(z); setZoomState(next); void bridge.setSetting('zoom', next) }
+  const setZoom = (z: number) => {
+    const next = clampZoom(z)
+    setZoomState(next)
+    void bridge.setSetting('zoom', next)
+  }
   /** The page is 210 mm wide, which is 794 screen dots at 100%. */
   const fitWidth = () => setZoom(((handles.current.get(focused.key)?.root?.clientWidth ?? 842) - 48) / 794)
   // The list of chapters and the formatting are for writing. The outline and the chart show the same chapters themselves.
   const writing = panes.some((p) => !['board', 'characters'].includes(p.view.kind))
-  const toggleSidebar = () => { if (!writing) return; void bridge.setSetting('sidebar', !sidebar); setSidebar(!sidebar) }
+  const toggleSidebar = () => {
+    if (!writing) return
+    void bridge.setSetting('sidebar', !sidebar)
+    setSidebar(!sidebar)
+  }
 
   // -- listening -----------------------------------------------------------
   useEffect(() => {
-    setWordsListener((id, count) => setOverview((o) => ({ ...o, chapters: o.chapters.map((c) => (c.id === id ? { ...c, words: count } : c)) })))
-    bridge.onSaveNow(() => { submitComments(); return saveNow() })
+    setWordsListener((id, count) =>
+      setOverview((o) => ({ ...o, chapters: o.chapters.map((c) => (c.id === id ? { ...c, words: count } : c)) })),
+    )
+    bridge.onSaveNow(() => {
+      submitComments()
+      return saveNow()
+    })
     const leaving = () => void saveAll()
     window.addEventListener('blur', leaving)
     return () => window.removeEventListener('blur', leaving)
   }, [])
   // A chapter or character on screen can disappear, for example into the bin. Fall back to the book.
-  useEffect(() => { setPanes((all) => (all.every((p) => exists(p.view, overview)) ? all : all.map((p) => (exists(p.view, overview) ? p : { ...p, view: { kind: 'book' }, current: null })))) }, [overview])
+  useEffect(() => {
+    setPanes((all) =>
+      all.every((p) => exists(p.view, overview))
+        ? all
+        : all.map((p) => (exists(p.view, overview) ? p : { ...p, view: { kind: 'book' }, current: null })),
+    )
+  }, [overview])
   const viewsKey = JSON.stringify(panes.map((p) => p.view))
-  useEffect(() => { void bridge.setSetting('panes', JSON.parse(viewsKey)) }, [viewsKey])
+  useEffect(() => {
+    void bridge.setSetting('panes', JSON.parse(viewsKey))
+  }, [viewsKey])
 
   const save = async () => {
     const before = failures.current
@@ -316,9 +465,15 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     'zoom-reset': () => setZoom(1),
     split,
     comment,
-    'resolved-comments': () => { setShowResolved(!showResolved); toast(showResolved ? 'Resolved comments are hidden' : 'Showing resolved comments') },
-    find: () => { if (!['board', 'characters'].includes(focused.view.kind)) setFinding(true) },
-    'comment-here': (at) => { // on what is selected, or else on the word that was clicked
+    'resolved-comments': () => {
+      setShowResolved(!showResolved)
+      toast(showResolved ? 'Resolved comments are hidden' : 'Showing resolved comments')
+    },
+    find: () => {
+      if (!['board', 'characters'].includes(focused.view.kind)) setFinding(true)
+    },
+    'comment-here': (at) => {
+      // on what is selected, or else on the word that was clicked
       const found = textAt(at)
       if (!found) return
       if (found.editor.state.selection.empty) found.editor.commands.setTextSelection(found.pos)
@@ -326,7 +481,9 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       active.current = found.editor
       comment()
     },
-    scissors: () => { if (hasText) setCutting(!cutting) },
+    scissors: () => {
+      if (hasText) setCutting(!cutting)
+    },
     'split-cursor': () => (active.current ? splitHere(active.current) : toast('Click in the text where the new chapter starts')),
     'split-here': (at) => {
       const found = textAt(at)
@@ -337,9 +494,14 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     'find-chapters': () => (chapter ? api.suggestSplit(chapter.id) : toast('Open the chapter you want to split first')),
     characters: () => show(focused.key, { kind: 'characters' }),
     board: () => show(focused.key, { kind: 'board' }),
-    versions: () => { if (chapter) setDialog('versions') },
+    versions: () => {
+      if (chapter) setDialog('versions')
+    },
     bin: () => setDialog('bin'),
-    export: () => { setExportView(focused.view.kind === 'characters' ? { kind: 'book' } : focused.view); setDialog('export') },
+    export: () => {
+      setExportView(focused.view.kind === 'characters' ? { kind: 'book' } : focused.view)
+      setDialog('export')
+    },
     import: (files: ImportFile[]) => setImporting(files),
     undo: () => (undoKeys.current.length ? undoKeys.current.at(-1)!() : active.current?.commands.undo()),
     redo: () => active.current?.commands.redo(),
@@ -351,15 +513,33 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   useEffect(() => bridge.onCommand((name, value) => latest.current[name]?.(value)), [])
 
   const inView = chaptersIn(focused.view, overview, order)
-  const hasText = panes.some((p) => ['book', 'character', 'chapter'].includes(p.view.kind) && chaptersIn(p.view, overview, order).length > 0)
+  const hasText = panes.some(
+    (p) => ['book', 'character', 'chapter'].includes(p.view.kind) && chaptersIn(p.view, overview, order).length > 0,
+  )
 
-  const tab = (name: string, view: View, kinds: string[]) => <button type="button" aria-current={kinds.includes(focused.view.kind)} title="Ctrl+click: to the side" onClick={(e) => open(view, e.ctrlKey)}>{name}</button>
+  const tab = (name: string, view: View, kinds: string[]) => (
+    <button
+      type="button"
+      aria-current={kinds.includes(focused.view.kind)}
+      title="Ctrl+click: to the side"
+      onClick={(e) => open(view, e.ctrlKey)}
+    >
+      {name}
+    </button>
+  )
 
   return (
     <AppContext value={api}>
-      <div className={`app ${writing ? 'writing' : ''} ${cutting && hasText ? 'cutting' : ''} ${writing && sidebar && !fullScreen ? 'with-sidebar' : ''} ${fullScreen ? 'full' : ''} page-${pageIsDark ? 'dark' : 'light'}`} style={pageStyle(overview.format, zoom)}
-        onWheel={(e) => { if (e.ctrlKey) setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)) }}
-        onKeyDown={(e) => { if (e.key === 'Escape' && fullScreen && !finding) bridge.toggleFullScreen() }}>
+      <div
+        className={`app ${writing ? 'writing' : ''} ${cutting && hasText ? 'cutting' : ''} ${writing && sidebar && !fullScreen ? 'with-sidebar' : ''} ${fullScreen ? 'full' : ''} page-${pageIsDark ? 'dark' : 'light'}`}
+        style={pageStyle(overview.format, zoom)}
+        onWheel={(e) => {
+          if (e.ctrlKey) setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && fullScreen && !finding) bridge.toggleFullScreen()
+        }}
+      >
         <TopStrip project={settings.project.name} version={settings.version} />
         <MenuBar />
         <div className="bar">
@@ -369,37 +549,137 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
             {tab('Outline', { kind: 'board' }, ['board'])}
             {tab('Characters', { kind: 'characters' }, ['characters', 'character'])}
           </nav>
-          <button type="button" className="export" title="Export the book as Word, PDF or e-book (Ctrl+E)" onClick={() => { setExportView({ kind: 'book' }); setDialog('export') }}><Icon name="export" />Export</button>
+          <button
+            type="button"
+            className="export"
+            title="Export the book as Word, PDF or e-book (Ctrl+E)"
+            onClick={() => {
+              setExportView({ kind: 'book' })
+              setDialog('export')
+            }}
+          >
+            <Icon name="export" />
+            Export
+          </button>
         </div>
-        {writing && <div className="format-bar">
-          <IconButton icon="sidebar" label="Sidebar (F9)" onClick={toggleSidebar} />
-          <IconButton icon="split" label="Side by side (F8)" onClick={split} />
-          {hasText && <Toolbar editor={editor} dark={pageIsDark} setDark={setPageDark} comment={comment} cutting={cutting} setCutting={setCutting} />}
-        </div>}
-        <Sidebar view={focused.view} current={focused.current} hidden={!writing || !sidebar || fullScreen} open={open} goTo={goTo} />
+        {writing && (
+          <div className="format-bar">
+            <IconButton icon="sidebar" label="Sidebar (F9)" onClick={toggleSidebar} />
+            <IconButton icon="split" label="Side by side (F8)" onClick={split} />
+            {hasText && (
+              <Toolbar
+                editor={editor}
+                dark={pageIsDark}
+                setDark={setPageDark}
+                comment={comment}
+                cutting={cutting}
+                setCutting={setCutting}
+              />
+            )}
+          </div>
+        )}
+        <Sidebar
+          view={focused.view}
+          current={focused.current}
+          hidden={!writing || !sidebar || fullScreen}
+          open={open}
+          goTo={goTo}
+        />
         <main>
-          {finding && <FindBar key={focused.key} chapterIds={inView.map((c) => c.id)} pane={() => handles.current.get(focused.key)?.root}
-            reveal={(id) => handles.current.get(focused.key)?.scrollTo(id)} onClose={() => { setFinding(false); active.current?.commands.focus() }} />}
+          {finding && (
+            <FindBar
+              key={focused.key}
+              chapterIds={inView.map((c) => c.id)}
+              pane={() => handles.current.get(focused.key)?.root}
+              reveal={(id) => handles.current.get(focused.key)?.scrollTo(id)}
+              onClose={() => {
+                setFinding(false)
+                active.current?.commands.focus()
+              }}
+            />
+          )}
           <div className="panes">
             {panes.map((p) => (
-              <Pane key={p.key} ref={(h) => { if (h) handles.current.set(p.key, h); else handles.current.delete(p.key) }}
-                view={p.view} split={panes.length > 1} focused={p.key === focused.key}
-                onFocus={() => setFocusedKey(p.key)} onClose={() => closePane(p.key)}
-                onCurrent={(id) => { if (p.current !== id) change(p.key, { current: id }) }} onEditor={(next) => { active.current = next; setEditor(next) }}
-                onEditorGone={(old) => { if (active.current === old) active.current = null; setEditor((now) => (now === old ? null : now)) }}
-                current={p.current} openCharacter={(id, aside) => open({ kind: 'character', id }, aside)} openChapter={(id, aside) => open({ kind: 'chapter', id }, aside)} />
+              <Pane
+                key={p.key}
+                ref={(h) => {
+                  if (h) handles.current.set(p.key, h)
+                  else handles.current.delete(p.key)
+                }}
+                view={p.view}
+                split={panes.length > 1}
+                focused={p.key === focused.key}
+                onFocus={() => setFocusedKey(p.key)}
+                onClose={() => closePane(p.key)}
+                onCurrent={(id) => {
+                  if (p.current !== id) change(p.key, { current: id })
+                }}
+                onEditor={(next) => {
+                  active.current = next
+                  setEditor(next)
+                }}
+                onEditorGone={(old) => {
+                  if (active.current === old) active.current = null
+                  setEditor((now) => (now === old ? null : now))
+                }}
+                current={p.current}
+                openCharacter={(id, aside) => open({ kind: 'character', id }, aside)}
+                openChapter={(id, aside) => open({ kind: 'chapter', id }, aside)}
+              />
             ))}
           </div>
-          <StatusBar chapter={chapter} view={focused.view} shown={inView} writing={writing} fullScreen={fullScreen} zoom={zoom} setZoom={setZoom} fitWidth={fitWidth} />
+          <StatusBar
+            chapter={chapter}
+            view={focused.view}
+            shown={inView}
+            writing={writing}
+            fullScreen={fullScreen}
+            zoom={zoom}
+            setZoom={setZoom}
+            fitWidth={fitWidth}
+          />
         </main>
-        {cutting && hasText ? <Scissors cut={(at) => splitAt(at.id, [at.block], false, undefined, at)} close={() => setCutting(false)} /> : <SelectionBar />}
+        {cutting && hasText ? (
+          <Scissors cut={(at) => splitAt(at.id, [at.block], false, undefined, at)} close={() => setCutting(false)} />
+        ) : (
+          <SelectionBar />
+        )}
         {dialog === 'versions' && chapter && <VersionsDialog chapter={chapter} onClose={() => setDialog(null)} />}
         {dialog === 'bin' && <BinDialog onClose={() => setDialog(null)} onRestored={() => {}} />}
-        {splitting && <SplitDialog title={nameOf(splitting.id)} doc={splitting.doc} onClose={() => setSplitting(null)} onSplit={(at) => void splitAt(splitting.id, at, true)} />}
-        {dialog === 'export' && <ExportDialog view={exportView} saved={exportSettings.current} onClose={() => { setDialog(null); void bridge.settings().then((now) => { exportSettings.current = now.export }) }} />}
-        {importing && <ImportDialog files={importing} show={(view) => show(focused.key, view)} onClose={() => setImporting(null)} />}
+        {splitting && (
+          <SplitDialog
+            title={nameOf(splitting.id)}
+            doc={splitting.doc}
+            onClose={() => setSplitting(null)}
+            onSplit={(at) => void splitAt(splitting.id, at, true)}
+          />
+        )}
+        {dialog === 'export' && (
+          <ExportDialog
+            view={exportView}
+            saved={exportSettings.current}
+            onClose={() => {
+              setDialog(null)
+              void bridge.settings().then((now) => {
+                exportSettings.current = now.export
+              })
+            }}
+          />
+        )}
+        {importing && (
+          <ImportDialog files={importing} show={(view) => show(focused.key, view)} onClose={() => setImporting(null)} />
+        )}
         {savedNote && <Saved note={savedNote} close={() => setSavedNote(null)} />}
-        {toastState && <div className="toast" role="status">{toastState.text}{toastState.undo && <button type="button" onClick={toastState.undo}>Undo</button>}</div>}
+        {toastState && (
+          <div className="toast" role="status">
+            {toastState.text}
+            {toastState.undo && (
+              <button type="button" onClick={toastState.undo}>
+                Undo
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </AppContext>
   )

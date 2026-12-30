@@ -10,7 +10,11 @@ const EXTENSIONS = ['docx', 'odt', 'txt', 'md']
 /** Text files don't say how they are encoded. Try UTF-8 strictly, then the old Windows encoding. */
 function decode(bytes) {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes)
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes) } catch { return new TextDecoder('windows-1252').decode(bytes) }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes)
+  }
 }
 
 /**
@@ -23,19 +27,49 @@ async function markComments(bytes) {
   const comments = zip.file('word/comments.xml')
   if (!comments) return { buffer: bytes, comments: '' }
   const xml = await zip.file('word/document.xml').async('string')
-  zip.file('word/document.xml', xml.replace(/<w:commentRange(Start|End)\b([^<>]*)>(?:\s*<\/w:commentRange\1>)?/g, // [^<>] keeps this fast on any file
-    (all, side, inside) => { const id = /\bw:id="(\d+)"/.exec(inside)?.[1]; return id === undefined ? all : `<w:r><w:t>${side === 'Start' ? '\uE000' : '\uE002'}${id}\uE001</w:t></w:r>` }))
+  zip.file(
+    'word/document.xml',
+    xml.replace(
+      /<w:commentRange(Start|End)\b([^<>]*)>(?:\s*<\/w:commentRange\1>)?/g, // [^<>] keeps this fast on any file
+      (all, side, inside) => {
+        const id = /\bw:id="(\d+)"/.exec(inside)?.[1]
+        return id === undefined ? all : `<w:r><w:t>${side === 'Start' ? '\uE000' : '\uE002'}${id}\uE001</w:t></w:r>`
+      },
+    ),
+  )
   return { buffer: await zip.generateAsync({ type: 'nodebuffer' }), comments: await comments.async('string') }
 }
 
-const plainXml = (xml) => xml.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(x?)([0-9a-f]+);/gi, (_all, hex, n) => String.fromCodePoint(parseInt(n, hex ? 16 : 10))).replace(/&amp;/g, '&')
+const plainXml = (xml) =>
+  xml
+    .replace(/<[^>]*>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(x?)([0-9a-f]+);/gi, (_all, hex, n) => String.fromCodePoint(parseInt(n, hex ? 16 : 10)))
+    .replace(/&amp;/g, '&')
 /** All words of a Word file, read in the simplest way there is. The import compares its chapters with this. */
 async function plainWord(bytes) {
   const zip = await JSZip.loadAsync(bytes)
   const xml = (await zip.file('word/document.xml')?.async('string')) ?? ''
-  return plainXml(xml.replace(/<mc:Choice\b.*?<\/mc:Choice>/gs, '').replace(/<\/w:p>|<w:(?:br|tab|cr)\b[^>]*>/g, '\n').replace(/<w:(delText|instrText)\b[^>]*>.*?<\/w:\1>/gs, '').replace(/<(?!\/?w:t[ >])[^>]*>/g, '')) // what is left between tags is text
+  return plainXml(
+    xml
+      .replace(/<mc:Choice\b.*?<\/mc:Choice>/gs, '')
+      .replace(/<\/w:p>|<w:(?:br|tab|cr)\b[^>]*>/g, '\n')
+      .replace(/<w:(delText|instrText)\b[^>]*>.*?<\/w:\1>/gs, '')
+      .replace(/<(?!\/?w:t[ >])[^>]*>/g, ''),
+  ) // what is left between tags is text
 }
-const plainOdt = (xml) => plainXml((/<office:text\b.*<\/office:text>/s.exec(xml)?.[0] ?? '').replace(/<(text:tracked-changes|office:annotation|text:note-citation|svg:title|svg:desc|text:sequence-decls)\b[^>]*>.*?<\/\1>/gs, '').replace(/<\/text:[ph]>|<text:(?:s|tab|line-break)\b[^>]*>/g, ' '))
+const plainOdt = (xml) =>
+  plainXml(
+    (/<office:text\b.*<\/office:text>/s.exec(xml)?.[0] ?? '')
+      .replace(
+        /<(text:tracked-changes|office:annotation|text:note-citation|svg:title|svg:desc|text:sequence-decls)\b[^>]*>.*?<\/\1>/gs,
+        '',
+      )
+      .replace(/<\/text:[ph]>|<text:(?:s|tab|line-break)\b[^>]*>/g, ' '),
+  )
 
 async function readForImport(file) {
   const ext = path.extname(file).slice(1).toLowerCase()
@@ -44,13 +78,27 @@ async function readForImport(file) {
     const bytes = await fs.readFile(file)
     if (ext === 'docx') {
       const { buffer, comments } = await markComments(bytes)
-      const { value } = await mammoth.convertToHtml({ buffer }, {
-        ignoreEmptyParagraphs: false,
-        // Word keeps alignment outside the styles mammoth looks at, so lend it a style name.
-        transformDocument: mammoth.transforms.paragraph((p) => (['center', 'right', 'both'].includes(p.alignment) && !/heading|title/i.test(p.styleName ?? '') && !p.numbering ? { ...p, styleId: null, styleName: `Braid ${p.alignment}` } : p)),
-        styleMap: ["br[type='page'] => br.page", "p[style-name='Braid center'] => p.center:fresh", "p[style-name='Braid right'] => p.right:fresh", "p[style-name='Braid both'] => p.justify:fresh", 'u => u', "p[style-name='Title'] => h1:fresh"],
-        convertImage: mammoth.images.imgElement(async () => ({ src: '' })),
-      })
+      const { value } = await mammoth.convertToHtml(
+        { buffer },
+        {
+          ignoreEmptyParagraphs: false,
+          // Word keeps alignment outside the styles mammoth looks at, so lend it a style name.
+          transformDocument: mammoth.transforms.paragraph((p) =>
+            ['center', 'right', 'both'].includes(p.alignment) && !/heading|title/i.test(p.styleName ?? '') && !p.numbering
+              ? { ...p, styleId: null, styleName: `Braid ${p.alignment}` }
+              : p,
+          ),
+          styleMap: [
+            "br[type='page'] => br.page",
+            "p[style-name='Braid center'] => p.center:fresh",
+            "p[style-name='Braid right'] => p.right:fresh",
+            "p[style-name='Braid both'] => p.justify:fresh",
+            'u => u',
+            "p[style-name='Title'] => h1:fresh",
+          ],
+          convertImage: mammoth.images.imgElement(async () => ({ src: '' })),
+        },
+      )
       const notes = /<li id="(foot|end)note-/.test(value)
       return { name, kind: 'html', html: value, notes, comments, plain: await plainWord(bytes) }
     }
@@ -58,7 +106,15 @@ async function readForImport(file) {
       const zip = await JSZip.loadAsync(bytes)
       const part = async (entry) => (zip.file(entry) ? zip.file(entry).async('string') : '')
       const content = await part('content.xml')
-      return { name, kind: 'odt', content, styles: await part('styles.xml'), plain: plainOdt(content), notes: /<text:note[ >]/.test(content), left: (content.match(/<office:annotation[ >]/g) ?? []).length }
+      return {
+        name,
+        kind: 'odt',
+        content,
+        styles: await part('styles.xml'),
+        plain: plainOdt(content),
+        notes: /<text:note[ >]/.test(content),
+        left: (content.match(/<office:annotation[ >]/g) ?? []).length,
+      }
     }
     if (ext === 'txt' || ext === 'md') return { name, kind: 'text', text: decode(bytes) }
     if (ext === 'doc') throw new Error('This is the old Word format. Open it in Word and save it as .docx first.')
@@ -66,7 +122,9 @@ async function readForImport(file) {
   } catch (error) {
     const locked = error.code === 'EBUSY' || error.code === 'EPERM' ? 'The file is locked. Close it in Word and try again.' : null
     const gone = error.code === 'ENOENT' ? 'This file is not there any more. It may have been moved or renamed.' : null
-    const odd = /central directory|corrupted zip|end of data/i.test(error.message) ? 'This file could not be read. It may be damaged, or still on its way from the cloud.' : null
+    const odd = /central directory|corrupted zip|end of data/i.test(error.message)
+      ? 'This file could not be read. It may be damaged, or still on its way from the cloud.'
+      : null
     return { name, kind: 'error', error: locked ?? gone ?? odd ?? error.message }
   }
 }

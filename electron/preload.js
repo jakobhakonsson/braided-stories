@@ -31,7 +31,11 @@ contextBridge.exposeInMainWorld('braid', {
   onSaveNow: (fn) =>
     ipcRenderer.on('save-now', async (_event, token) => {
       let ok = false
-      try { ok = await fn() } catch (error) { console.error(error) }
+      try {
+        ok = await fn()
+      } catch (error) {
+        console.error(error)
+      }
       ipcRenderer.send('saved-now', token, ok)
     }),
 })

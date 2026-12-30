@@ -12,7 +12,10 @@ export const dragSource = (id: string, pick = (id: string) => [id]) => ({
     const ids = pick(id)
     e.dataTransfer.setData(TYPE, JSON.stringify(ids))
     if (ids.length > 1) {
-      const label = Object.assign(document.createElement('div'), { className: 'drag-count', textContent: `${ids.length} chapters` })
+      const label = Object.assign(document.createElement('div'), {
+        className: 'drag-count',
+        textContent: `${ids.length} chapters`,
+      })
       document.body.append(label)
       e.dataTransfer.setDragImage(label, -12, -8)
       setTimeout(() => label.remove())
@@ -20,7 +23,14 @@ export const dragSource = (id: string, pick = (id: string) => [id]) => ({
     e.dataTransfer.effectAllowed = 'move'
     // A moment later: changing the layout while a drag is starting can cancel it.
     const timer = setTimeout(() => document.body.classList.add('dragging'))
-    window.addEventListener('dragend', () => { clearTimeout(timer); document.body.classList.remove('dragging') }, { once: true })
+    window.addEventListener(
+      'dragend',
+      () => {
+        clearTimeout(timer)
+        document.body.classList.remove('dragging')
+      },
+      { once: true },
+    )
   },
 })
 
@@ -62,7 +72,9 @@ export function useDropList(onDrop: (ids: string[], before: string | null) => vo
         scrollNearEdge(e)
         setBefore(find(e))
       },
-      onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node)) setBefore(undefined) },
+      onDragLeave: (e: DragEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node)) setBefore(undefined)
+      },
       onDrop: (e: DragEvent) => {
         const ids = e.dataTransfer.getData(TYPE)
         if (!ids) return

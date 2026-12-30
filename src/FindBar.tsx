@@ -7,7 +7,17 @@ import { IconButton } from './ui'
 type Match = { chapterId: string; index: number }
 
 /** Searches every chapter in the current view, including ones not scrolled to yet. */
-export function FindBar({ chapterIds, pane, reveal, onClose }: { chapterIds: string[]; pane: () => HTMLElement | null | undefined; reveal: (id: string) => void; onClose: () => void }) {
+export function FindBar({
+  chapterIds,
+  pane,
+  reveal,
+  onClose,
+}: {
+  chapterIds: string[]
+  pane: () => HTMLElement | null | undefined
+  reveal: (id: string) => void
+  onClose: () => void
+}) {
   const [query, setText] = useState('')
   const [matches, setMatches] = useState<Match[]>([])
   const [at, setAt] = useState(-1)
@@ -15,7 +25,11 @@ export function FindBar({ chapterIds, pane, reveal, onClose }: { chapterIds: str
   const run = useRef(0)
   const key = chapterIds.join()
 
-  const repaint = () => chapterIds.forEach((id) => { const e = editorFor(id, pane()); e?.view.dispatch(e.state.tr.setMeta(refreshFind, true)) })
+  const repaint = () =>
+    chapterIds.forEach((id) => {
+      const e = editorFor(id, pane())
+      e?.view.dispatch(e.state.tr.setMeta(refreshFind, true))
+    })
 
   async function search() {
     const mine = ++run.current
@@ -33,7 +47,13 @@ export function FindBar({ chapterIds, pane, reveal, onClose }: { chapterIds: str
     const timer = setTimeout(() => void search(), 120)
     return () => clearTimeout(timer)
   }, [query, key])
-  useEffect(() => () => { setQuery(''); repaint() }, [key])
+  useEffect(
+    () => () => {
+      setQuery('')
+      repaint()
+    },
+    [key],
+  )
 
   async function go(step: number) {
     const found = await search() // the text may have changed since the last look
@@ -52,11 +72,33 @@ export function FindBar({ chapterIds, pane, reveal, onClose }: { chapterIds: str
   }
 
   return (
-    <form className="find" role="search" onSubmit={(e) => { e.preventDefault(); void go(1) }} onKeyDown={(e) => {
-      if (e.key === 'Escape') { e.stopPropagation(); onClose() }
-      if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); void go(-1) }
-    }}>
-      <input ref={input} autoFocus value={query} onChange={(e) => setText(e.target.value)} placeholder="Find" aria-label="Find" spellCheck={false} />
+    <form
+      className="find"
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void go(1)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation()
+          onClose()
+        }
+        if (e.key === 'Enter' && e.shiftKey) {
+          e.preventDefault()
+          void go(-1)
+        }
+      }}
+    >
+      <input
+        ref={input}
+        autoFocus
+        value={query}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Find"
+        aria-label="Find"
+        spellCheck={false}
+      />
       <span className="count">{query && (matches.length ? `${at < 0 ? '' : `${at + 1} of `}${matches.length}` : 'None')}</span>
       <IconButton icon="up" label="Previous (Shift+Enter)" onClick={() => void go(-1)} disabled={!matches.length} />
       <IconButton icon="down" label="Next (Enter)" onClick={() => void go(1)} disabled={!matches.length} />

@@ -36,27 +36,81 @@ const paths: Record<string, string> = {
 export function Icon({ name }: { name: string }) {
   const dots = name === 'menu' || name === 'grip'
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={dots ? 1.8 : 1.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={dots ? 1.8 : 1.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d={paths[name]} />
     </svg>
   )
 }
 
-export function IconButton({ icon, label, onClick, className = '', disabled }: { icon: string; label: string; onClick: (e?: React.MouseEvent) => void; className?: string; disabled?: boolean }) {
+export function IconButton({
+  icon,
+  label,
+  onClick,
+  className = '',
+  disabled,
+}: {
+  icon: string
+  label: string
+  onClick: (e?: React.MouseEvent) => void
+  className?: string
+  disabled?: boolean
+}) {
   return (
-    <button type="button" className={`icon-button ${className}`} title={label} aria-label={label} onClick={onClick} disabled={disabled}>
+    <button
+      type="button"
+      className={`icon-button ${className}`}
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+    >
       <Icon name={icon} />
     </button>
   )
 }
 
-export function Modal({ title, onClose, children, className = '' }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
+export function Modal({
+  title,
+  onClose,
+  children,
+  className = '',
+}: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  className?: string
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   // The dialog itself gets the focus, not its first button, which would light up as if chosen.
-  useEffect(() => { ref.current?.showModal(); ref.current?.focus() }, [])
+  useEffect(() => {
+    ref.current?.showModal()
+    ref.current?.focus()
+  }, [])
   return (
-    <dialog ref={ref} tabIndex={-1} className={`modal ${className}`} aria-label={title} onClose={onClose} onMouseDown={(e) => { if (e.target === ref.current) ref.current?.close() }}>
-      <header><h2>{title}</h2><IconButton icon="close" label="Close" onClick={() => ref.current?.close()} /></header>
+    <dialog
+      ref={ref}
+      tabIndex={-1}
+      className={`modal ${className}`}
+      aria-label={title}
+      onClose={onClose}
+      onMouseDown={(e) => {
+        if (e.target === ref.current) ref.current?.close()
+      }}
+    >
+      <header>
+        <h2>{title}</h2>
+        <IconButton icon="close" label="Close" onClick={() => ref.current?.close()} />
+      </header>
       {children}
     </dialog>
   )

@@ -11,8 +11,20 @@ export function CharacterPicker({ value, onChange }: { value: string | null; onC
   const { overview } = useApp()
   const current = overview.characters.find((c) => c.id === value)
   return (
-    <Popover buttonClass={`chip ${current ? '' : 'empty'}`} style={{ '--accent': current?.colour } as any} button={current?.name ?? 'Choose character'}>
-      {(close) => <CharacterList value={value} onChoose={(id) => { onChange(id); close() }} />}
+    <Popover
+      buttonClass={`chip ${current ? '' : 'empty'}`}
+      style={{ '--accent': current?.colour } as any}
+      button={current?.name ?? 'Choose character'}
+    >
+      {(close) => (
+        <CharacterList
+          value={value}
+          onChoose={(id) => {
+            onChange(id)
+            close()
+          }}
+        />
+      )}
     </Popover>
   )
 }
@@ -32,17 +44,41 @@ export function CharacterList({ value, onChoose }: { value: string | null; onCho
   return (
     <>
       {overview.characters.map((c) =>
-        renaming === c.id ? <Rename key={c.id} character={c} done={() => setRenaming(null)} /> : (
+        renaming === c.id ? (
+          <Rename key={c.id} character={c} done={() => setRenaming(null)} />
+        ) : (
           <div className="option" key={c.id}>
             <button type="button" className="main" onClick={() => onChoose(c.id)}>
-              <Badge id={c.id} /><span>{c.name}</span>{c.id === value && <Icon name="check" />}
+              <Badge id={c.id} />
+              <span>{c.name}</span>
+              {c.id === value && <Icon name="check" />}
             </button>
             <IconButton icon="pencil" label={`Rename ${c.name}`} onClick={() => setRenaming(c.id)} />
           </div>
-        ))}
-      {value && <div className="option"><button type="button" className="main quiet" onClick={() => onChoose(null)}><Badge id={null} /><span>No character</span></button></div>}
-      <form onSubmit={(e) => { e.preventDefault(); submit() }}>
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="New character" aria-label="New character" spellCheck={false} />
+        ),
+      )}
+      {value && (
+        <div className="option">
+          <button type="button" className="main quiet" onClick={() => onChoose(null)}>
+            <Badge id={null} />
+            <span>No character</span>
+          </button>
+        </div>
+      )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit()
+        }}
+      >
+        <input
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="New character"
+          aria-label="New character"
+          spellCheck={false}
+        />
       </form>
     </>
   )
@@ -51,18 +87,64 @@ export function CharacterList({ value, onChoose }: { value: string | null; onCho
 function Rename({ character, done }: { character: Character; done: () => void }) {
   const { overview, act } = useApp()
   const used = overview.chapters.concat(overview.bin).some((c) => c.characterId === character.id)
-  return <NameForm name={character.name} done={done} save={(name) => act(() => store.renameCharacter(character.id, name))}
-    remove={used ? undefined : { label: 'Delete character', run: () => act(() => store.deleteCharacter(character.id)) }} />
+  return (
+    <NameForm
+      name={character.name}
+      done={done}
+      save={(name) => act(() => store.renameCharacter(character.id, name))}
+      remove={used ? undefined : { label: 'Delete character', run: () => act(() => store.deleteCharacter(character.id)) }}
+    />
+  )
 }
 
-export function NameForm({ name: initial, save, done, remove }: { name: string; save: (name: string) => unknown; done: () => void; remove?: { label: string; run: () => unknown } }) {
+export function NameForm({
+  name: initial,
+  save,
+  done,
+  remove,
+}: {
+  name: string
+  save: (name: string) => unknown
+  done: () => void
+  remove?: { label: string; run: () => unknown }
+}) {
   const [name, setName] = useState(initial)
   return (
-    <form className="option" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void save(name.trim()); done() }}>
-      <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} aria-label="Name" spellCheck={false}
-        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); done() } }} />
-      {remove && <IconButton icon="bin" label={remove.label} onClick={() => { void remove.run(); done() }} />}
-      <button type="submit" className="icon-button" title="Save name" aria-label="Save name"><Icon name="check" /></button>
+    <form
+      className="option"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (name.trim()) void save(name.trim())
+        done()
+      }}
+    >
+      <input
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        aria-label="Name"
+        spellCheck={false}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation()
+            done()
+          }
+        }}
+      />
+      {remove && (
+        <IconButton
+          icon="bin"
+          label={remove.label}
+          onClick={() => {
+            void remove.run()
+            done()
+          }}
+        />
+      )}
+      <button type="submit" className="icon-button" title="Save name" aria-label="Save name">
+        <Icon name="check" />
+      </button>
     </form>
   )
 }

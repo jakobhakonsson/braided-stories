@@ -31,14 +31,23 @@ function setState(next: SaveState) {
 }
 export const saveState = {
   get: () => state,
-  subscribe: (fn: () => void) => { stateListeners.add(fn); return () => { stateListeners.delete(fn) } },
+  subscribe: (fn: () => void) => {
+    stateListeners.add(fn)
+    return () => {
+      stateListeners.delete(fn)
+    }
+  },
 }
 
 let onWords: (id: string, words: number) => void = () => {}
 let onEdit = () => {}
 /** Hears of every change you make to a text, also by pasting. Not of changes that are only shown here, such as in the second pane. */
-export const setEditListener = (fn: typeof onEdit) => { onEdit = fn }
-export const setWordsListener = (fn: typeof onWords) => { onWords = fn }
+export const setEditListener = (fn: typeof onEdit) => {
+  onEdit = fn
+}
+export const setWordsListener = (fn: typeof onWords) => {
+  onWords = fn
+}
 
 export const openEditors = () => [...open.values()].flatMap((set) => [...set])
 
@@ -92,13 +101,17 @@ export function show(id: string, doc: JSONContent) {
   dirty.delete(id)
   held.delete(id)
   if (state === 'saving') settled()
-  for (const editor of open.get(id) ?? []) editor.chain().setMeta(MIRRORED, true).setMeta('addToHistory', false).setContent(doc).run()
+  for (const editor of open.get(id) ?? [])
+    editor.chain().setMeta(MIRRORED, true).setMeta('addToHistory', false).setContent(doc).run()
 }
 /** No typing in these chapters while they are being rearranged. Returns the function that ends it. */
 export function lock(ids: string[]) {
   const editors = ids.flatMap((id) => [...(open.get(id) ?? [])])
   editors.forEach((editor) => editor.setEditable(false, false))
-  return () => editors.forEach((editor) => { if (!editor.isDestroyed) editor.setEditable(true, false) })
+  return () =>
+    editors.forEach((editor) => {
+      if (!editor.isDestroyed) editor.setEditable(true, false)
+    })
 }
 
 function markDirty(id: string) {
@@ -106,14 +119,20 @@ function markDirty(id: string) {
   dirty.set(id, since)
   if (state === 'saved') setState('saving')
   clearTimeout(timers.get(id))
-  timers.set(id, setTimeout(() => save(id), Math.max(0, Math.min(PAUSE, since + LONGEST_WAIT - Date.now()))))
+  timers.set(
+    id,
+    setTimeout(() => save(id), Math.max(0, Math.min(PAUSE, since + LONGEST_WAIT - Date.now()))),
+  )
 }
 
 function save(id: string): Promise<boolean> {
   clearTimeout(timers.get(id))
   if (!dirty.has(id)) return Promise.resolve(true)
   const doc = editorFor(id)?.getJSON() ?? held.get(id)
-  if (!doc) { dirty.delete(id); return Promise.resolve(true) }
+  if (!doc) {
+    dirty.delete(id)
+    return Promise.resolve(true)
+  }
   dirty.delete(id)
   const attempt = store.saveContent(id, doc).then(
     ({ words }) => {
@@ -128,7 +147,10 @@ function save(id: string): Promise<boolean> {
       if (!editorFor(id) && !held.has(id)) held.set(id, doc)
       setState('failed')
       clearTimeout(timers.get(id))
-      timers.set(id, setTimeout(() => save(id), 2000))
+      timers.set(
+        id,
+        setTimeout(() => save(id), 2000),
+      )
       return false
     },
   )
@@ -137,7 +159,9 @@ function save(id: string): Promise<boolean> {
   return attempt
 }
 
-const settled = () => { if (!dirty.size && !fields.size) setState('saved') }
+const settled = () => {
+  if (!dirty.size && !fields.size) setState('saved')
+}
 
 // Titles, descriptions, summaries, notes and comments are saved at every letter, or when you say
 // so. What the disk refuses waits here and is tried again, just like the text of a chapter.
@@ -149,29 +173,48 @@ export function saveField(key: string, work: Field['work'], saved?: Field['saved
   void tryField(key)
 }
 /** For a comment you decide not to keep after all. */
-export function dropField(key: string) { if (fields.delete(key)) settled() }
+export function dropField(key: string) {
+  if (fields.delete(key)) settled()
+}
 function tryField(key: string): Promise<boolean> {
   const field = fields.get(key)
   if (!field || trying.get(key) === field) return Promise.resolve(true) // nothing to do, or on its way
   trying.set(key, field)
   clearTimeout(timers.get(key))
-  const attempt = field.work().then(
-    () => { if (fields.get(key) === field) { fields.delete(key); settled() } field.saved?.(); return true },
-    (error) => {
-      console.error('Save failed', error)
-      if (fields.get(key) !== field) return true // something newer has taken over
-      setState('failed')
-      timers.set(key, setTimeout(() => void tryField(key), 2000))
-      return false
-    },
-  ).finally(() => { if (trying.get(key) === field) trying.delete(key); inFlight.delete(attempt) })
+  const attempt = field
+    .work()
+    .then(
+      () => {
+        if (fields.get(key) === field) {
+          fields.delete(key)
+          settled()
+        }
+        field.saved?.()
+        return true
+      },
+      (error) => {
+        console.error('Save failed', error)
+        if (fields.get(key) !== field) return true // something newer has taken over
+        setState('failed')
+        timers.set(
+          key,
+          setTimeout(() => void tryField(key), 2000),
+        )
+        return false
+      },
+    )
+    .finally(() => {
+      if (trying.get(key) === field) trying.delete(key)
+      inFlight.delete(attempt)
+    })
   inFlight.add(attempt)
   return attempt
 }
 
 /** A comment you are still writing is the one thing Braid does not save by itself. This is for Ctrl+S and for closing. */
 export function submitComments() {
-  for (const form of document.querySelectorAll<HTMLFormElement>('.comment form')) if (form.querySelector('textarea')!.value.trim()) form.requestSubmit()
+  for (const form of document.querySelectorAll<HTMLFormElement>('.comment form'))
+    if (form.querySelector('textarea')!.value.trim()) form.requestSubmit()
 }
 /** Save everything now. True means it is all on disk. */
 export async function saveAll(): Promise<boolean> {

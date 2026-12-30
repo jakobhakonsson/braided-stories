@@ -18,7 +18,9 @@ function tryFolder(dir) {
   try {
     fs.writeFileSync(file, 'Braid was checking whether it can save here. You can delete this file.')
     fs.renameSync(file, file + '2')
-  } finally { for (const f of [file, file + '2']) fs.rmSync(f, { force: true }) }
+  } finally {
+    for (const f of [file, file + '2']) fs.rmSync(f, { force: true })
+  }
 }
 
 /** Copies backups to another folder. What is there already stays, and the old ones stay where they are. */

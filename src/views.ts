@@ -2,10 +2,17 @@
 import type { Chapter, Order, Overview } from './api'
 import { noteFrom } from './splitting'
 
-export type View = { kind: 'book' } | { kind: 'board' } | { kind: 'characters' } | { kind: 'character'; id: string } | { kind: 'chapter'; id: string }
+export type View =
+  | { kind: 'book' }
+  | { kind: 'board' }
+  | { kind: 'characters' }
+  | { kind: 'character'; id: string }
+  | { kind: 'chapter'; id: string }
 
 /** The same lists with one chapter changed: what you typed shows before it is stored. */
-export const withChapter = (id: string, fields: Partial<Chapter>) => (o: Overview): Overview => ({ ...o, chapters: o.chapters.map((c) => (c.id === id ? { ...c, ...fields } : c)) })
+export const withChapter =
+  (id: string, fields: Partial<Chapter>) =>
+  (o: Overview): Overview => ({ ...o, chapters: o.chapters.map((c) => (c.id === id ? { ...c, ...fields } : c)) })
 
 export const unplaced = (o: Overview, order: Order) => o.chapters.filter((c) => !order.chapterIds.includes(c.id))
 
@@ -29,12 +36,27 @@ export function places(o: Overview, order: Order) {
   const found = new Map<string, Place>()
   const book = new Map(order.chapterIds.map((id, i) => [id, i + 1]))
   for (const { id, name } of o.characters) {
-    chaptersIn({ kind: 'character', id }, o, order).forEach((c, i) => found.set(c.id, { label: `${name} ${i + 1}`, note: noteFrom(c.title, name), book: book.get(c.id) ?? null, own: i + 1, owner: name }))
+    chaptersIn({ kind: 'character', id }, o, order).forEach((c, i) =>
+      found.set(c.id, {
+        label: `${name} ${i + 1}`,
+        note: noteFrom(c.title, name),
+        book: book.get(c.id) ?? null,
+        own: i + 1,
+        owner: name,
+      }),
+    )
   }
-  for (const c of [...o.chapters, ...o.bin]) if (!found.has(c.id)) {
-    const owner = o.characters.find((x) => x.id === c.characterId)?.name ?? null // only for those in the bin
-    found.set(c.id, { label: owner ?? (c.title.trim() || 'Untitled'), note: owner ? noteFrom(c.title, owner) : '', book: book.get(c.id) ?? null, own: null, owner })
-  }
+  for (const c of [...o.chapters, ...o.bin])
+    if (!found.has(c.id)) {
+      const owner = o.characters.find((x) => x.id === c.characterId)?.name ?? null // only for those in the bin
+      found.set(c.id, {
+        label: owner ?? (c.title.trim() || 'Untitled'),
+        note: owner ? noteFrom(c.title, owner) : '',
+        book: book.get(c.id) ?? null,
+        own: null,
+        owner,
+      })
+    }
   return found
 }
 
@@ -48,4 +70,8 @@ export function viewName(view: View, o: Overview, order: Order) {
 
 /** Is this view still possible? (Its character or chapter may have been deleted.) */
 export const exists = (view: View, o: Overview) =>
-  view.kind === 'character' ? o.characters.some((c) => c.id === view.id) : view.kind === 'chapter' ? o.chapters.some((c) => c.id === view.id) : ['book', 'board', 'characters'].includes(view.kind)
+  view.kind === 'character'
+    ? o.characters.some((c) => c.id === view.id)
+    : view.kind === 'chapter'
+      ? o.chapters.some((c) => c.id === view.id)
+      : ['book', 'board', 'characters'].includes(view.kind)

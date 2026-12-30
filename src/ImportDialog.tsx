@@ -7,35 +7,74 @@ import { noteFrom } from './splitting'
 import { Modal, words } from './ui'
 import type { View } from './views'
 
-const WAYS: [Split, string][] = [['headings', 'At headings'], ['chapterLines', 'At lines like “Chapter 1”'], ['pageBreaks', 'At page breaks'], ['none', 'Don’t split']]
+const WAYS: [Split, string][] = [
+  ['headings', 'At headings'],
+  ['chapterLines', 'At lines like “Chapter 1”'],
+  ['pageBreaks', 'At page breaks'],
+  ['none', 'Don’t split'],
+]
 
 export function ImportDialog({ files, onClose, show }: { files: ImportFile[]; onClose: () => void; show: (view: View) => void }) {
   const { overview, order, act, toast } = useApp()
-  const parsed = useMemo(() => files.map((file) => {
-    if (file.kind === 'error') return { file, error: file.error }
-    try { const box = toElements(file); return { file, box, best: bestSplit(box) } } catch (e: any) { return { file, error: e.message as string } }
-  }), [files])
+  const parsed = useMemo(
+    () =>
+      files.map((file) => {
+        if (file.kind === 'error') return { file, error: file.error }
+        try {
+          const box = toElements(file)
+          return { file, box, best: bestSplit(box) }
+        } catch (e: any) {
+          return { file, error: e.message as string }
+        }
+      }),
+    [files],
+  )
   const guess = (name: string) => {
     const lower = name.toLowerCase()
     return overview.characters.find((c) => lower.includes(c.name.toLowerCase()))?.name ?? name.replace(/[_-]+/g, ' ').trim()
   }
-  const [choices, setChoices] = useState(() => parsed.map((p) => ({ character: guess(p.file.name), split: p.best ?? ('none' as Split), skip: new Set<number>() })))
+  const [choices, setChoices] = useState(() =>
+    parsed.map((p) => ({ character: guess(p.file.name), split: p.best ?? ('none' as Split), skip: new Set<number>() })),
+  )
   const [placed, setPlaced] = useState(false)
-  const drafts = useMemo(() => parsed.map((p, i) => (p.box ? splitDocument(p.box, choices[i].split, p.file.name) : [])), [parsed, choices.map((c) => c.split).join()])
+  const drafts = useMemo(
+    () => parsed.map((p, i) => (p.box ? splitDocument(p.box, choices[i].split, p.file.name) : [])),
+    [parsed, choices.map((c) => c.split).join()],
+  )
   const missing = useMemo(() => parsed.map((p, i) => (p.box ? missingWords(p.file, drafts[i]) : null)), [drafts])
-  const change = (i: number, fields: Partial<(typeof choices)[number]>) => setChoices((all) => all.map((c, k) => (k === i ? { ...c, ...fields } : c)))
+  const change = (i: number, fields: Partial<(typeof choices)[number]>) =>
+    setChoices((all) => all.map((c, k) => (k === i ? { ...c, ...fields } : c)))
   const chosen = drafts.map((list, i) => list.filter((_d, k) => !choices[i].skip.has(k)))
   const count = chosen.flat().length
 
-  const run = () => act(async () => {
-    const ids = await store.importChapters(chosen.map((chapters, i) => ({ character: choices[i].character, chapters: chapters.map(({ title, content, comments }) => ({ title: choices[i].character.trim() ? noteFrom(title, choices[i].character) : title, content, comments })) })).filter((f) => f.chapters.length), placed ? order.id : null)
-    toast(`Imported ${count} ${count === 1 ? 'chapter' : 'chapters'}`)
-    // Show what just came in, instead of whatever was open before.
-    const now = await store.overview()
-    const first = now.chapters.find((c) => c.id === ids[0])
-    show(placed ? { kind: 'book' } : first?.characterId ? { kind: 'character', id: first.characterId } : { kind: 'chapter', id: ids[0] })
-    onClose()
-  })
+  const run = () =>
+    act(async () => {
+      const ids = await store.importChapters(
+        chosen
+          .map((chapters, i) => ({
+            character: choices[i].character,
+            chapters: chapters.map(({ title, content, comments }) => ({
+              title: choices[i].character.trim() ? noteFrom(title, choices[i].character) : title,
+              content,
+              comments,
+            })),
+          }))
+          .filter((f) => f.chapters.length),
+        placed ? order.id : null,
+      )
+      toast(`Imported ${count} ${count === 1 ? 'chapter' : 'chapters'}`)
+      // Show what just came in, instead of whatever was open before.
+      const now = await store.overview()
+      const first = now.chapters.find((c) => c.id === ids[0])
+      show(
+        placed
+          ? { kind: 'book' }
+          : first?.characterId
+            ? { kind: 'character', id: first.characterId }
+            : { kind: 'chapter', id: ids[0] },
+      )
+      onClose()
+    })
 
   return (
     <Modal title="Import" onClose={onClose} className="wide">
@@ -43,28 +82,91 @@ export function ImportDialog({ files, onClose, show }: { files: ImportFile[]; on
         {parsed.map((p, i) => (
           <section key={i} className="import-file">
             <h3>{p.file.name}</h3>
-            {p.error ? <p className="problem">{p.error}</p> : <>
-              <div className="fields">
-                <label>Character<input value={choices[i].character} list="characters" placeholder="No character" spellCheck={false} onChange={(e) => change(i, { character: e.target.value })} /></label>
-                <label>Split into chapters<select value={choices[i].split} onChange={(e) => change(i, { split: e.target.value as Split, skip: new Set() })}>{WAYS.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
-              </div>
-              {drafts[i].some((d) => d.comments.length) && <p className="hint">Comments: {drafts[i].reduce((n, d) => n + d.comments.length, 0)}. They come along.</p>}
-              {p.file.notes && <p className="hint">This file has footnotes. Their text ends up at the end of the last chapter.</p>}
-              <ul>{drafts[i].map((d, k) => (
-                <li key={k}><label><input type="checkbox" checked={!choices[i].skip.has(k)} onChange={() => { const skip = new Set(choices[i].skip); if (!skip.delete(k)) skip.add(k); change(i, { skip }) }} />
-                  <span><b>{d.title || 'Untitled'}</b><small>{d.start}</small></span><small>{words(d.words)}</small></label></li>
-              ))}</ul>
-              {!!p.file.left && <p className="hint">Comments in OpenOffice files do not come along. This file has {p.file.left}.</p>}
-              {missing[i] !== null && <p className="problem" role="alert">Some text of this file is not in the list above{missing[i] && <>, for example “{missing[i]}…”</>}. Please compare it with the original, and keep that file.</p>}
-              {!drafts[i].length && <p className="hint">No text found in this file.</p>}
-            </>}
+            {p.error ? (
+              <p className="problem">{p.error}</p>
+            ) : (
+              <>
+                <div className="fields">
+                  <label>
+                    Character
+                    <input
+                      value={choices[i].character}
+                      list="characters"
+                      placeholder="No character"
+                      spellCheck={false}
+                      onChange={(e) => change(i, { character: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Split into chapters
+                    <select
+                      value={choices[i].split}
+                      onChange={(e) => change(i, { split: e.target.value as Split, skip: new Set() })}
+                    >
+                      {WAYS.map(([value, text]) => (
+                        <option key={value} value={value}>
+                          {text}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                {drafts[i].some((d) => d.comments.length) && (
+                  <p className="hint">Comments: {drafts[i].reduce((n, d) => n + d.comments.length, 0)}. They come along.</p>
+                )}
+                {p.file.notes && (
+                  <p className="hint">This file has footnotes. Their text ends up at the end of the last chapter.</p>
+                )}
+                <ul>
+                  {drafts[i].map((d, k) => (
+                    <li key={k}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={!choices[i].skip.has(k)}
+                          onChange={() => {
+                            const skip = new Set(choices[i].skip)
+                            if (!skip.delete(k)) skip.add(k)
+                            change(i, { skip })
+                          }}
+                        />
+                        <span>
+                          <b>{d.title || 'Untitled'}</b>
+                          <small>{d.start}</small>
+                        </span>
+                        <small>{words(d.words)}</small>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                {!!p.file.left && (
+                  <p className="hint">Comments in OpenOffice files do not come along. This file has {p.file.left}.</p>
+                )}
+                {missing[i] !== null && (
+                  <p className="problem" role="alert">
+                    Some text of this file is not in the list above{missing[i] && <>, for example “{missing[i]}…”</>}. Please
+                    compare it with the original, and keep that file.
+                  </p>
+                )}
+                {!drafts[i].length && <p className="hint">No text found in this file.</p>}
+              </>
+            )}
           </section>
         ))}
-        <datalist id="characters">{overview.characters.map((c) => <option key={c.id} value={c.name} />)}</datalist>
+        <datalist id="characters">
+          {overview.characters.map((c) => (
+            <option key={c.id} value={c.name} />
+          ))}
+        </datalist>
       </div>
       <footer>
-        <label className="check"><input type="checkbox" checked={placed} onChange={(e) => setPlaced(e.target.checked)} />Also add them to the end of the book</label>
-        <button type="button" className="primary" disabled={!count} onClick={() => void run()}>Import {count} {count === 1 ? 'chapter' : 'chapters'}</button>
+        <label className="check">
+          <input type="checkbox" checked={placed} onChange={(e) => setPlaced(e.target.checked)} />
+          Also add them to the end of the book
+        </label>
+        <button type="button" className="primary" disabled={!count} onClick={() => void run()}>
+          Import {count} {count === 1 ? 'chapter' : 'chapters'}
+        </button>
       </footer>
     </Modal>
   )

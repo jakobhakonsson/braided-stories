@@ -7,7 +7,14 @@ import StarterKit from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extensions'
 import { TextAlign } from '@tiptap/extension-text-align'
 import { UniqueID } from '@tiptap/extension-unique-id'
-import { closeDoubleQuote, closeSingleQuote, ellipsis, emDash, openDoubleQuote, openSingleQuote } from '@tiptap/extension-typography'
+import {
+  closeDoubleQuote,
+  closeSingleQuote,
+  ellipsis,
+  emDash,
+  openDoubleQuote,
+  openSingleQuote,
+} from '@tiptap/extension-typography'
 import { CommentMark } from './comments'
 import { isMirrored } from './hub'
 
@@ -21,7 +28,10 @@ const findKey = new PluginKey<DecorationSet>('find')
 let pattern: RegExp | null = null
 
 export function setQuery(query: string) {
-  const source = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['‘’]/g, "['‘’]").replace(/["“”]/g, '["“”]')
+  const source = query
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/['‘’]/g, "['‘’]")
+    .replace(/["“”]/g, '["“”]')
   pattern = query ? new RegExp(source, 'giu') : null
 }
 
@@ -31,12 +41,17 @@ export function findMatches(doc: Node) {
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return
     const text = node.textBetween(0, node.content.size, undefined, '\ufffc')
-    for (const match of text.matchAll(pattern!)) found.push({ from: pos + 1 + match.index, to: pos + 1 + match.index + match[0].length })
+    for (const match of text.matchAll(pattern!))
+      found.push({ from: pos + 1 + match.index, to: pos + 1 + match.index + match[0].length })
   })
   return found
 }
 
-const highlight = (doc: Node) => DecorationSet.create(doc, findMatches(doc).map((m) => Decoration.inline(m.from, m.to, { class: 'found' })))
+const highlight = (doc: Node) =>
+  DecorationSet.create(
+    doc,
+    findMatches(doc).map((m) => Decoration.inline(m.from, m.to, { class: 'found' })),
+  )
 export const refreshFind = findKey
 
 const Find = Extension.create({
@@ -58,7 +73,9 @@ const base = [
   StarterKit.configure({
     heading: { levels: [1, 2, 3] },
     // Not useful in a novel. Pasted code and links keep their words, as plain text.
-    code: false, codeBlock: false, link: false,
+    code: false,
+    codeBlock: false,
+    link: false,
     trailingNode: false,
     dropcursor: { width: 2, color: 'var(--accent)' },
   }),
@@ -67,7 +84,12 @@ const base = [
   // A permanent id on every paragraph, so a later comment can find its way back.
   UniqueID.configure({ types: ['paragraph', 'heading', 'blockquote'], filterTransaction: (tr) => !isMirrored(tr) }),
 ]
-export const extensions = [...base, SmartPunctuation, Find, Placeholder.configure({ placeholder: ({ editor }) => (editor.isEmpty ? 'Start writing…' : '') })]
+export const extensions = [
+  ...base,
+  SmartPunctuation,
+  Find,
+  Placeholder.configure({ placeholder: ({ editor }) => (editor.isEmpty ? 'Start writing…' : '') }),
+]
 export const readOnlyExtensions = base
 export const schema = getSchema(base)
 

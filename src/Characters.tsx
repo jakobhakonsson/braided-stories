@@ -10,7 +10,9 @@ const LARGEST = 640 // pixels; plenty for how it is shown, and keeps the novel's
 
 /** Shrinks a photo before it is stored. */
 async function shrink(file: File) {
-  const image = await createImageBitmap(file).catch(() => { throw new Error('That file is not a picture Braid can read. Try a JPG or PNG.') })
+  const image = await createImageBitmap(file).catch(() => {
+    throw new Error('That file is not a picture Braid can read. Try a JPG or PNG.')
+  })
   const scale = Math.min(1, LARGEST / Math.max(image.width, image.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(image.width * scale))
@@ -31,8 +33,12 @@ function usePicture({ id, pictureAt }: Character) {
     let current = true
     const key = `${id}/${pictureAt}`
     if (pictureAt && !cache.has(key)) cache.set(key, store.picture(id))
-    void Promise.resolve(pictureAt ? cache.get(key)! : null).then((p) => { if (current) setPicture(p) })
-    return () => { current = false }
+    void Promise.resolve(pictureAt ? cache.get(key)! : null).then((p) => {
+      if (current) setPicture(p)
+    })
+    return () => {
+      current = false
+    }
   }, [id, pictureAt])
   return picture
 }
@@ -40,12 +46,24 @@ function usePicture({ id, pictureAt }: Character) {
 function Portrait({ character }: { character: Character }) {
   const picture = usePicture(character)
   const { overview } = useApp()
-  return picture ? <img src={picture} alt="" draggable={false} /> : <span className="no-picture" style={{ '--accent': character.colour } as any}>{initials(overview.characters).get(character.id)}</span>
+  return picture ? (
+    <img src={picture} alt="" draggable={false} />
+  ) : (
+    <span className="no-picture" style={{ '--accent': character.colour } as any}>
+      {initials(overview.characters).get(character.id)}
+    </span>
+  )
 }
 
 const NOT_BLANK = 'button, input, textarea, select, .popover, .note-editor, [data-link]'
 
-export function CharactersTab({ open, openChapter }: { open: (id: string, aside: boolean) => void; openChapter: (id: string, aside: boolean) => void }) {
+export function CharactersTab({
+  open,
+  openChapter,
+}: {
+  open: (id: string, aside: boolean) => void
+  openChapter: (id: string, aside: boolean) => void
+}) {
   const { overview, act } = useApp()
   const [name, setName] = useState('')
   const [shownId, setShown] = useState<string | null>(null) // whose heading is open
@@ -62,7 +80,11 @@ export function CharactersTab({ open, openChapter }: { open: (id: string, aside:
     if (same) setShown(same.id)
     else void act(async () => setShown(await store.createCharacter(clean)))
   }
-  const close = () => { const id = shownId; setShown(null); setTimeout(() => root.current?.querySelector<HTMLElement>(`[data-person="${id}"]`)?.focus({ preventScroll: true })) }
+  const close = () => {
+    const id = shownId
+    setShown(null)
+    setTimeout(() => root.current?.querySelector<HTMLElement>(`[data-person="${id}"]`)?.focus({ preventScroll: true }))
+  }
 
   useEffect(() => {
     if (!shown) return
@@ -71,37 +93,85 @@ export function CharactersTab({ open, openChapter }: { open: (id: string, aside:
     added.current = false
     const timer = setTimeout(() => head?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }), 260) // when it has grown
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || (e.target as Element).closest?.('.note-editor, dialog') || document.querySelector(':popover-open')) return
-      e.stopPropagation(); close()
+      if (
+        e.key !== 'Escape' ||
+        (e.target as Element).closest?.('.note-editor, dialog') ||
+        document.querySelector(':popover-open')
+      )
+        return
+      e.stopPropagation()
+      close()
     }
     window.addEventListener('keydown', key, true)
-    return () => { clearTimeout(timer); window.removeEventListener('keydown', key, true) }
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('keydown', key, true)
+    }
   }, [shown?.id])
 
   const heading = (id: string) => {
     const c = overview.characters.find((x) => x.id === id)!
-    if (id === shownId) return (
-      <Profile character={c}>
-        <button type="button" className="read" onClick={(e) => open(id, e.ctrlKey)}>Read {c.name}’s chapters</button>
-        <IconButton icon="close" label="Close (Esc)" onClick={close} />
-      </Profile>
-    )
+    if (id === shownId)
+      return (
+        <Profile character={c}>
+          <button type="button" className="read" onClick={(e) => open(id, e.ctrlKey)}>
+            Read {c.name}’s chapters
+          </button>
+          <IconButton icon="close" label="Close (Esc)" onClick={close} />
+        </Profile>
+      )
     return (
-      <button type="button" className="person" data-person={id} title={c.description || undefined} aria-expanded={false}
-        onClick={(e) => (e.ctrlKey ? open(id, true) : setShown(id))}>
-        <span className="portrait"><Portrait character={c} /></span>
+      <button
+        type="button"
+        className="person"
+        data-person={id}
+        title={c.description || undefined}
+        aria-expanded={false}
+        onClick={(e) => (e.ctrlKey ? open(id, true) : setShown(id))}
+      >
+        <span className="portrait">
+          <Portrait character={c} />
+        </span>
         <b>{c.name}</b>
       </button>
     )
   }
   return (
-    <div className="characters" ref={root} onPointerDown={(e) => { blank.current = !(e.target as Element).closest(NOT_BLANK) }}
-      onClick={(e) => { if (shown && blank.current && !(e.target as Element).closest(NOT_BLANK)) close() }}>
-      <Chart heading={heading} openId={shown?.id ?? null} openChapter={openChapter} tail={
-        <form className="new-character" onSubmit={(e) => { e.preventDefault(); add() }}>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New character" aria-label="New character" spellCheck={false} />
-          <button type="submit" className="primary" disabled={!name.trim()}>Add</button>
-        </form>} />
+    <div
+      className="characters"
+      ref={root}
+      onPointerDown={(e) => {
+        blank.current = !(e.target as Element).closest(NOT_BLANK)
+      }}
+      onClick={(e) => {
+        if (shown && blank.current && !(e.target as Element).closest(NOT_BLANK)) close()
+      }}
+    >
+      <Chart
+        heading={heading}
+        openId={shown?.id ?? null}
+        openChapter={openChapter}
+        tail={
+          <form
+            className="new-character"
+            onSubmit={(e) => {
+              e.preventDefault()
+              add()
+            }}
+          >
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="New character"
+              aria-label="New character"
+              spellCheck={false}
+            />
+            <button type="submit" className="primary" disabled={!name.trim()}>
+              Add
+            </button>
+          </form>
+        }
+      />
     </div>
   )
 }
@@ -109,31 +179,96 @@ export function CharactersTab({ open, openChapter }: { open: (id: string, aside:
 /** Picture, name and a few words, above the character's chapters and in the Characters tab. Never exported. */
 export function Profile({ character, children }: { character: Character; children?: React.ReactNode }) {
   const { act, keep } = useApp()
-  const type = (field: 'name' | 'description', value: string) => keep(`${field} ${character.id}`, () => store.updateCharacter(character.id, { [field]: value }), (o) => ({ ...o, characters: o.characters.map((c) => (c.id === character.id ? { ...c, [field]: value } : c)) }))
+  const type = (field: 'name' | 'description', value: string) =>
+    keep(
+      `${field} ${character.id}`,
+      () => store.updateCharacter(character.id, { [field]: value }),
+      (o) => ({ ...o, characters: o.characters.map((c) => (c.id === character.id ? { ...c, [field]: value } : c)) }),
+    )
   const file = useRef<HTMLInputElement>(null)
   const [name, setName] = useState(character.name)
   const [description, setDescription] = useState(character.description)
   const [typing, setTyping] = useState(false)
-  useEffect(() => { if (!typing) { setName(character.name); setDescription(character.description) } }, [character, typing])
+  useEffect(() => {
+    if (!typing) {
+      setName(character.name)
+      setDescription(character.description)
+    }
+  }, [character, typing])
 
-  const choose = (picked?: File | null) => { if (picked) void act(async () => store.updateCharacter(character.id, { picture: await shrink(picked) })) }
+  const choose = (picked?: File | null) => {
+    if (picked) void act(async () => store.updateCharacter(character.id, { picture: await shrink(picked) }))
+  }
   return (
-    <section className="profile" tabIndex={-1} aria-label={`About ${character.name}`} style={{ '--accent': character.colour } as any}
-      onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}
-      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
-      onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); choose(e.dataTransfer.files[0]) } }}>
+    <section
+      className="profile"
+      tabIndex={-1}
+      aria-label={`About ${character.name}`}
+      style={{ '--accent': character.colour } as any}
+      onFocus={() => setTyping(true)}
+      onBlur={() => setTyping(false)}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault()
+      }}
+      onDrop={(e) => {
+        if (e.dataTransfer.files.length) {
+          e.preventDefault()
+          choose(e.dataTransfer.files[0])
+        }
+      }}
+    >
       <div className="portrait">
-        <button type="button" title={character.pictureAt ? 'Change picture' : 'Add a picture'} aria-label={character.pictureAt ? 'Change picture' : 'Add a picture'} onClick={() => file.current?.click()}>
-          <Portrait character={character} /><span className="hover"><Icon name="pencil" /></span>
+        <button
+          type="button"
+          title={character.pictureAt ? 'Change picture' : 'Add a picture'}
+          aria-label={character.pictureAt ? 'Change picture' : 'Add a picture'}
+          onClick={() => file.current?.click()}
+        >
+          <Portrait character={character} />
+          <span className="hover">
+            <Icon name="pencil" />
+          </span>
         </button>
-        {!!character.pictureAt && <IconButton icon="close" label="Remove picture" onClick={() => void act(() => store.updateCharacter(character.id, { picture: null }))} />}
-        <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { choose(e.target.files?.[0]); e.target.value = '' }} />
+        {!!character.pictureAt && (
+          <IconButton
+            icon="close"
+            label="Remove picture"
+            onClick={() => void act(() => store.updateCharacter(character.id, { picture: null }))}
+          />
+        )}
+        <input
+          ref={file}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => {
+            choose(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
       </div>
       <div className="about">
-        <input className="name" value={name} aria-label="Character name" spellCheck={false}
-          onChange={(e) => { setName(e.target.value); const next = e.target.value.trim(); if (next) type('name', next) }} />
-        <textarea className="description" value={description} aria-label="Description" placeholder="Who are they? A short description, only for you."
-          onChange={(e) => { setDescription(e.target.value); type('description', e.target.value) }} />
+        <input
+          className="name"
+          value={name}
+          aria-label="Character name"
+          spellCheck={false}
+          onChange={(e) => {
+            setName(e.target.value)
+            const next = e.target.value.trim()
+            if (next) type('name', next)
+          }}
+        />
+        <textarea
+          className="description"
+          value={description}
+          aria-label="Description"
+          placeholder="Who are they? A short description, only for you."
+          onChange={(e) => {
+            setDescription(e.target.value)
+            type('description', e.target.value)
+          }}
+        />
       </div>
       {children}
     </section>

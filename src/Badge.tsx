@@ -15,7 +15,12 @@ export function initials(characters: Character[]) {
     const rival = characters.find((c) => labels.get(c.id)?.[0] === first)
     const other = [...(rival?.name.trim().toUpperCase().replace(/\s+/g, '') ?? '')]
     const parts = letters.findIndex((letter, i) => i > 0 && letter !== other[i])
-    const options = [first, ...(parts > 0 ? [first + letters[parts]] : []), ...letters.slice(1).map((l) => first + l), ...Array.from({ length: 99 }, (_x, i) => first + (i + 2))]
+    const options = [
+      first,
+      ...(parts > 0 ? [first + letters[parts]] : []),
+      ...letters.slice(1).map((l) => first + l),
+      ...Array.from({ length: 99 }, (_x, i) => first + (i + 2)),
+    ]
     const label = options.find((o) => !used.has(o.toUpperCase())) ?? first
     used.add(label.toUpperCase())
     labels.set(id, label[0] + label.slice(1).toLowerCase())
@@ -26,5 +31,9 @@ export function initials(characters: Character[]) {
 export function Badge({ id }: { id: string | null | undefined }) {
   const { overview } = useApp()
   const character = overview.characters.find((c) => c.id === id)
-  return <i className="badge" style={{ background: character?.colour }} aria-hidden="true">{character && initials(overview.characters).get(character.id)}</i>
+  return (
+    <i className="badge" style={{ background: character?.colour }} aria-hidden="true">
+      {character && initials(overview.characters).get(character.id)}
+    </i>
+  )
 }

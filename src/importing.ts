@@ -8,16 +8,31 @@ import { isChapterLine as fits } from './splitting'
 
 /** `plain`: all words of the file, found in a second, simpler way, to check that nothing was left out. */
 export type ImportFile = { name: string; notes?: boolean; /** comments that stay behind */ left?: number; plain?: string } & (
-  | { kind: 'html'; html: string; comments?: string } | { kind: 'odt'; content: string; styles: string } | { kind: 'text'; text: string } | { kind: 'error'; error: string })
+  | { kind: 'html'; html: string; comments?: string }
+  | { kind: 'odt'; content: string; styles: string }
+  | { kind: 'text'; text: string }
+  | { kind: 'error'; error: string }
+)
 export type Split = 'headings' | 'chapterLines' | 'pageBreaks' | 'none'
-export type Draft = { title: string; content: JSONContent; words: number; start: string; comments: ImportedComment[]; /** the title and all of the text, to compare with the file */ all: string }
+export type Draft = {
+  title: string
+  content: JSONContent
+  words: number
+  start: string
+  comments: ImportedComment[]
+  /** the title and all of the text, to compare with the file */ all: string
+}
 export type ImportedComment = { id: string; author: string; body: string; at?: number }
 
 const PAGE = 'page' // class of the <hr> that marks a page break
 
 export function toElements(file: ImportFile): HTMLElement {
   const box = document.implementation.createHTMLDocument('').body
-  if (file.kind === 'html') { box.innerHTML = file.html; cutAtPages(box); readComments(file.comments ?? '', box) }
+  if (file.kind === 'html') {
+    box.innerHTML = file.html
+    cutAtPages(box)
+    readComments(file.comments ?? '', box)
+  }
   if (file.kind === 'odt') readOdt(file.content, file.styles, box)
   if (file.kind === 'text') readText(file.text, box)
   for (const p of box.querySelectorAll('p')) {
@@ -38,10 +53,17 @@ function cutAtPages(box: HTMLElement) {
     while (top.parentElement !== box) top = top.parentElement!
     const page = box.ownerDocument.createElement('hr')
     page.className = PAGE
-    if (top === mark) { mark.replaceWith(page); continue }
-    if (!/^(P|H\d|[OU]L)$/.test(top.nodeName)) { mark.remove(); continue } // in a table: the words matter, the page does not
+    if (top === mark) {
+      mark.replaceWith(page)
+      continue
+    }
+    if (!/^(P|H\d|[OU]L)$/.test(top.nodeName)) {
+      mark.remove()
+      continue
+    } // in a table: the words matter, the page does not
     const rest = box.ownerDocument.createRange()
-    rest.setStartAfter(mark); rest.setEndAfter(top.lastChild!)
+    rest.setStartAfter(mark)
+    rest.setEndAfter(top.lastChild!)
     const second = top.cloneNode(false) as Element
     second.append(rest.extractContents())
     mark.remove()
@@ -60,7 +82,8 @@ export function missingWords(file: ImportFile, drafts: Draft[]): string | null {
   for (const l of letters(drafts.map((d) => d.all).join('\n'))) count.set(l, (count.get(l) ?? 0) - 1)
   if (![...count.values()].some((n) => n > 0)) return null
   const found = new Set(drafts.flatMap((d) => d.all.match(/[\p{L}\p{N}]+/gu) ?? []))
-  const words = source.match(/[\p{L}\p{N}]+/gu) ?? [], at = words.findIndex((w) => !found.has(w))
+  const words = source.match(/[\p{L}\p{N}]+/gu) ?? [],
+    at = words.findIndex((w) => !found.has(w))
   return at < 0 ? '' : words.slice(at, at + 6).join(' ')
 }
 
@@ -71,9 +94,18 @@ const commentsOf = new WeakMap<HTMLElement, Map<string, ImportedComment>>()
 function readComments(xml: string, box: HTMLElement) {
   const found = new Map<string, ImportedComment>() // Word's number -> our comment
   for (const c of xml ? new DOMParser().parseFromString(xml, 'application/xml').getElementsByTagName('w:comment') : []) {
-    const body = [...c.getElementsByTagName('w:p')].map((p) => [...p.getElementsByTagName('w:t')].map((t) => t.textContent).join('')).join('\n').trim()
+    const body = [...c.getElementsByTagName('w:p')]
+      .map((p) => [...p.getElementsByTagName('w:t')].map((t) => t.textContent).join(''))
+      .join('\n')
+      .trim()
     const at = Date.parse(c.getAttribute('w:date') ?? '')
-    if (body) found.set(c.getAttribute('w:id')!, { id: crypto.randomUUID(), author: c.getAttribute('w:author') ?? '', body, at: at || undefined })
+    if (body)
+      found.set(c.getAttribute('w:id')!, {
+        id: crypto.randomUUID(),
+        author: c.getAttribute('w:author') ?? '',
+        body,
+        at: at || undefined,
+      })
   }
   const open = new Set<string>()
   const walker = box.ownerDocument.createTreeWalker(box, NodeFilter.SHOW_TEXT)
@@ -84,27 +116,47 @@ function readComments(xml: string, box: HTMLElement) {
     const out = box.ownerDocument.createDocumentFragment()
     for (const part of text.data.split(/([\uE000\uE002]\d+\uE001)/)) {
       const marker = /^([\uE000\uE002])(\d+)\uE001$/.exec(part)
-      if (marker) { if (marker[1] === '\uE000') open.add(marker[2]); else open.delete(marker[2]); continue }
+      if (marker) {
+        if (marker[1] === '\uE000') open.add(marker[2])
+        else open.delete(marker[2])
+        continue
+      }
       if (!part) continue
-      out.append(wrap(box.ownerDocument.createTextNode(part), [...open].flatMap((n) => found.get(n)?.id ?? [])))
+      out.append(
+        wrap(
+          box.ownerDocument.createTextNode(part),
+          [...open].flatMap((n) => found.get(n)?.id ?? []),
+        ),
+      )
     }
     text.replaceWith(out)
   }
   commentsOf.set(box, new Map([...found.values()].map((c) => [c.id, c])))
 }
 function wrap(node: Node, ids: string[]) {
-  for (const id of ids) { const span = node.ownerDocument!.createElement('span'); span.dataset.comment = id; span.append(node); node = span }
+  for (const id of ids) {
+    const span = node.ownerDocument!.createElement('span')
+    span.dataset.comment = id
+    span.append(node)
+    node = span
+  }
   return node
 }
 
 function readText(text: string, box: HTMLElement) {
-  const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n')
+  const lines = text
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
   const blank = lines.filter((l) => !l.trim()).length
   // Two habits exist: an empty line between all paragraphs, or only at real breaks.
   const spaced = blank > lines.length * 0.35
   let gap = 0
   for (const line of lines) {
-    if (!line.trim()) { gap++; continue }
+    if (!line.trim()) {
+      gap++
+      continue
+    }
     if (box.childNodes.length) for (let i = spaced ? 1 : 0; i < gap; i++) box.append(box.ownerDocument.createElement('p'))
     gap = 0
     const heading = /^(#{1,3})\s+(.+)$/.exec(line)
@@ -115,7 +167,15 @@ function readText(text: string, box: HTMLElement) {
 }
 
 // -- OpenOffice / LibreOffice --------------------------------------------------
-type Look = { bold?: boolean; italic?: boolean; underline?: boolean; breakBefore?: boolean; title?: boolean; strike?: boolean; align?: string }
+type Look = {
+  bold?: boolean
+  italic?: boolean
+  underline?: boolean
+  breakBefore?: boolean
+  title?: boolean
+  strike?: boolean
+  align?: string
+}
 
 function readOdt(content: string, stylesXml: string, box: HTMLElement) {
   const xml = new DOMParser().parseFromString(content, 'application/xml')
@@ -152,39 +212,61 @@ function readOdt(content: string, stylesXml: string, box: HTMLElement) {
     return style && depth < 20 ? { ...lookOf(family, style.parent, depth + 1), ...style.look } : {}
   }
 
-  const notes: Element[] = [], boxes: Element[] = [] // met inside a paragraph, and written after it
+  const notes: Element[] = [],
+    boxes: Element[] = [] // met inside a paragraph, and written after it
   const inline = (node: Element, into: Node, look: Look) => {
     for (const child of node.childNodes) {
       if (child.nodeType === 3) {
         let piece: Node = doc.createTextNode(child.nodeValue!.replace(/[ \t\r\n]+/g, ' '))
-        for (const [on, tag] of [[look.strike, 's'], [look.underline, 'u'], [look.italic, 'em'], [look.bold, 'strong']] as const) {
-          if (on) { const wrap = doc.createElement(tag); wrap.append(piece); piece = wrap }
+        for (const [on, tag] of [
+          [look.strike, 's'],
+          [look.underline, 'u'],
+          [look.italic, 'em'],
+          [look.bold, 'strong'],
+        ] as const) {
+          if (on) {
+            const wrap = doc.createElement(tag)
+            wrap.append(piece)
+            piece = wrap
+          }
         }
         into.appendChild(piece)
       } else if (child.nodeType === 1) {
         const e = child as Element
         if (e.nodeName === 'text:span') inline(e, into, { ...look, ...lookOf('text', e.getAttribute('text:style-name')) })
-        else if (e.nodeName === 'text:s') into.appendChild(doc.createTextNode(' '.repeat(Math.min(100, Number(e.getAttribute('text:c')) || 1))))
+        else if (e.nodeName === 'text:s')
+          into.appendChild(doc.createTextNode(' '.repeat(Math.min(100, Number(e.getAttribute('text:c')) || 1))))
         else if (e.nodeName === 'text:tab') into.appendChild(doc.createTextNode(' '))
         else if (e.nodeName === 'text:line-break') into.appendChild(doc.createElement('br'))
-        else if (e.nodeName === 'text:note') { // the mark stays here, the note itself goes to the end, as with Word files
+        else if (e.nodeName === 'text:note') {
+          // the mark stays here, the note itself goes to the end, as with Word files
           const body = e.getElementsByTagName('text:note-body')[0]
-          if (body) { notes.push(body); into.appendChild(doc.createTextNode(`[${notes.length}]`)) }
+          if (body) {
+            notes.push(body)
+            into.appendChild(doc.createTextNode(`[${notes.length}]`))
+          }
         } else if (e.nodeName === 'draw:text-box') boxes.push(e)
         else if (!/^(office:annotation|svg:)/.test(e.nodeName)) inline(e, into, look)
       }
     }
   }
   const numbered = new Set<string>()
-  for (const source of sources) for (const l of source.getElementsByTagName('text:list-style')) {
-    if ([...l.children].find((c) => c.getAttribute('text:level') === '1')?.nodeName === 'text:list-level-style-number') numbered.add(l.getAttribute('style:name')!)
-  }
+  for (const source of sources)
+    for (const l of source.getElementsByTagName('text:list-style')) {
+      if ([...l.children].find((c) => c.getAttribute('text:level') === '1')?.nodeName === 'text:list-level-style-number')
+        numbered.add(l.getAttribute('style:name')!)
+    }
   const blocks = (node: Element, box: Element, ordered = false) => {
     for (const e of node.children) {
       if (e.nodeName === 'text:h' || e.nodeName === 'text:p') {
         const look = lookOf('paragraph', e.getAttribute('text:style-name'))
-        const level = e.nodeName === 'text:h' ? Math.min(3, Number(e.getAttribute('text:outline-level') ?? 1)) : look.title ? 1 : 0
-        if (look.breakBefore) { const hr = doc.createElement('hr'); hr.className = PAGE; box.append(hr) }
+        const level =
+          e.nodeName === 'text:h' ? Math.min(3, Number(e.getAttribute('text:outline-level') ?? 1)) : look.title ? 1 : 0
+        if (look.breakBefore) {
+          const hr = doc.createElement('hr')
+          hr.className = PAGE
+          box.append(hr)
+        }
         const out = doc.createElement(level ? `h${level}` : 'p')
         inline(e, out, level ? {} : look)
         if (['center', 'right', 'justify'].includes(look.align ?? '')) out.style.textAlign = look.align!
@@ -197,9 +279,14 @@ function readOdt(content: string, stylesXml: string, box: HTMLElement) {
         const last = box.lastElementChild
         const continues = e.getAttribute('text:continue-numbering') === 'true' && last?.localName === tag
         const list = continues ? last : doc.createElement(tag)
-        for (const item of e.children) { const li = doc.createElement('li'); blocks(item, li, isOrdered); if (li.childNodes.length) list.append(li) }
+        for (const item of e.children) {
+          const li = doc.createElement('li')
+          blocks(item, li, isOrdered)
+          if (li.childNodes.length) list.append(li)
+        }
         // Some documents wrap headings in lists just to number them. Those are not lists.
-        if (list.querySelector('h1,h2,h3')) box.append(...[...list.children].flatMap((li) => [...li.children])); else if (!continues) box.append(list)
+        if (list.querySelector('h1,h2,h3')) box.append(...[...list.children].flatMap((li) => [...li.children]))
+        else if (!continues) box.append(list)
       } else if (!/^(text:tracked-changes|text:sequence-decls|office:annotation)$/.test(e.nodeName)) blocks(e, box)
     }
   }
@@ -208,7 +295,11 @@ function readOdt(content: string, stylesXml: string, box: HTMLElement) {
   blocks(body, box)
   if (notes.length) {
     const list = doc.createElement('ol')
-    for (const note of notes) { const li = doc.createElement('li'); blocks(note, li); list.append(li) } // a note cannot hold a note
+    for (const note of notes) {
+      const li = doc.createElement('li')
+      blocks(note, li)
+      list.append(li)
+    } // a note cannot hold a note
     box.append(list)
   }
 }
@@ -227,30 +318,52 @@ const idsIn = (e: Element) => [...new Set([...e.querySelectorAll<HTMLElement>('[
 
 export function splitDocument(box: HTMLElement, how: Split, fallbackTitle: string): Draft[] {
   const level = chapterLevel(box)
-  const starts = (e: Element) => how === 'headings' ? e.nodeName === `H${level}` && !!e.textContent!.trim() : how === 'chapterLines' ? isChapterLine(e) : how === 'pageBreaks' ? isPage(e) : false
+  const starts = (e: Element) =>
+    how === 'headings'
+      ? e.nodeName === `H${level}` && !!e.textContent!.trim()
+      : how === 'chapterLines'
+        ? isChapterLine(e)
+        : how === 'pageBreaks'
+          ? isPage(e)
+          : false
   const pieces: { title: string; elements: Element[]; titleComments?: string[] }[] = [{ title: '', elements: [] }]
   for (const e of box.children) {
-    if (starts(e)) pieces.push({ title: isPage(e) ? '' : e.textContent!.trim().replace(/\s+/g, ' '), elements: [], titleComments: idsIn(e) })
+    if (starts(e))
+      pieces.push({ title: isPage(e) ? '' : e.textContent!.trim().replace(/\s+/g, ' '), elements: [], titleComments: idsIn(e) })
     else if (!isPage(e)) pieces.at(-1)!.elements.push(e)
   }
-  const drafts = pieces.map(({ title, elements, titleComments = [] }) => {
-    const holder = box.ownerDocument.createElement('div')
-    const empty = (e?: Element) => !!e && e.nodeName === 'P' && !e.textContent!.trim()
-    while (empty(elements[0])) elements.shift()
-    while (empty(elements.at(-1))) elements.pop()
-    // After a page break the first heading is the chapter's title.
-    if (!title && how === 'pageBreaks' && /^H\d$/.test(elements[0]?.nodeName ?? '')) title = elements.shift()!.textContent!.trim()
-    holder.append(...elements.map((e) => e.cloneNode(true)))
-    // Titles are plain. A comment on one moves to the chapter's first paragraph.
-    const first = [...holder.children].find((e) => e.textContent!.trim() && !/^[OU]L$/.test(e.nodeName))
-    if (titleComments.length && first) { const all = box.ownerDocument.createDocumentFragment(); all.append(...first.childNodes); first.append(wrap(all.childNodes.length === 1 ? all.firstChild! : all, titleComments)) }
-    tidySpaces(holder)
-    const doc = EditorParser.fromSchema(schema).parse(holder, { preserveWhitespace: true })
-    const text = doc.textBetween(0, doc.content.size, ' ').trim()
-    const content = doc.toJSON() as JSONContent
-    giveIds(content)
-    return { title, content, all: `${title}\n${text}`, words: text.match(/[\p{L}\p{N}]+(?:['’\-.,][\p{L}\p{N}]+)*/gu)?.length ?? 0, start: text.slice(0, 90), comments: commentIds(doc).flatMap((id) => commentsOf.get(box)?.get(id) ?? []) }
-  }).filter((d, i) => d.start || d.content.content?.some((n) => n.type === 'horizontalRule') || (d.title && i > 0))
+  const drafts = pieces
+    .map(({ title, elements, titleComments = [] }) => {
+      const holder = box.ownerDocument.createElement('div')
+      const empty = (e?: Element) => !!e && e.nodeName === 'P' && !e.textContent!.trim()
+      while (empty(elements[0])) elements.shift()
+      while (empty(elements.at(-1))) elements.pop()
+      // After a page break the first heading is the chapter's title.
+      if (!title && how === 'pageBreaks' && /^H\d$/.test(elements[0]?.nodeName ?? ''))
+        title = elements.shift()!.textContent!.trim()
+      holder.append(...elements.map((e) => e.cloneNode(true)))
+      // Titles are plain. A comment on one moves to the chapter's first paragraph.
+      const first = [...holder.children].find((e) => e.textContent!.trim() && !/^[OU]L$/.test(e.nodeName))
+      if (titleComments.length && first) {
+        const all = box.ownerDocument.createDocumentFragment()
+        all.append(...first.childNodes)
+        first.append(wrap(all.childNodes.length === 1 ? all.firstChild! : all, titleComments))
+      }
+      tidySpaces(holder)
+      const doc = EditorParser.fromSchema(schema).parse(holder, { preserveWhitespace: true })
+      const text = doc.textBetween(0, doc.content.size, ' ').trim()
+      const content = doc.toJSON() as JSONContent
+      giveIds(content)
+      return {
+        title,
+        content,
+        all: `${title}\n${text}`,
+        words: text.match(/[\p{L}\p{N}]+(?:['’\-.,][\p{L}\p{N}]+)*/gu)?.length ?? 0,
+        start: text.slice(0, 90),
+        comments: commentIds(doc).flatMap((id) => commentsOf.get(box)?.get(id) ?? []),
+      }
+    })
+    .filter((d, i) => d.start || d.content.content?.some((n) => n.type === 'horizontalRule') || (d.title && i > 0))
   if (drafts.length === 1 && !drafts[0].title) drafts[0].title = fallbackTitle
   return drafts
 }
@@ -263,7 +376,10 @@ function tidySpaces(holder: HTMLElement) {
     while (walker.nextNode()) {
       const text = walker.currentNode as Text
       text.data = text.data.replace(/[\t\n\r]+/g, ' ')
-      if (start) { text.data = text.data.replace(/^ +/, ''); start = !text.data }
+      if (start) {
+        text.data = text.data.replace(/^ +/, '')
+        start = !text.data
+      }
     }
     const last = holder.ownerDocument.createTreeWalker(line, NodeFilter.SHOW_TEXT)
     let end: Text | null = null

@@ -100,7 +100,8 @@ function plainText(node) {
 }
 /** How much of the old text is gone, counted from the first difference to the last. */
 function lost(old, now) {
-  let start = 0, end = 0
+  let start = 0,
+    end = 0
   const most = Math.min(old.length, now.length)
   while (start < most && old[start] === now[start]) start++
   while (end < most - start && old[old.length - 1 - end] === now[now.length - 1 - end]) end++
@@ -126,9 +127,15 @@ class Store {
   }
 
   // -- plumbing ------------------------------------------------------------
-  one(sql, ...args) { return this.db.prepare(sql).get(...args) }
-  all(sql, ...args) { return this.db.prepare(sql).all(...args) }
-  run(sql, ...args) { return this.db.prepare(sql).run(...args) }
+  one(sql, ...args) {
+    return this.db.prepare(sql).get(...args)
+  }
+  all(sql, ...args) {
+    return this.db.prepare(sql).all(...args)
+  }
+  run(sql, ...args) {
+    return this.db.prepare(sql).run(...args)
+  }
 
   /** Everything inside happens completely or not at all. */
   write(fn) {
@@ -178,8 +185,12 @@ class Store {
   }
 
   /** Goes up by one with every change, which is how a backup knows whether there is anything new. */
-  revision() { return Number(this.one(`SELECT value FROM meta WHERE key = 'revision'`)?.value ?? 0) }
-  close() { this.db.close() }
+  revision() {
+    return Number(this.one(`SELECT value FROM meta WHERE key = 'revision'`)?.value ?? 0)
+  }
+  close() {
+    this.db.close()
+  }
 
   // -- reading -------------------------------------------------------------
   /** Everything except the chapter texts, which are loaded one by one. */
@@ -190,14 +201,20 @@ class Store {
       characters: this.all('SELECT id, name, colour, description, picture_at AS pictureAt FROM characters ORDER BY rank'),
       chapters: this.all(`${chapter} WHERE deleted_at IS NULL ORDER BY rank`),
       bin: this.all(`${chapter} WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC`),
-      comments: this.all('SELECT id, chapter_id AS chapterId, author, body, created_at AS createdAt, resolved_at AS resolvedAt FROM comments WHERE deleted_at IS NULL ORDER BY created_at'),
+      comments: this.all(
+        'SELECT id, chapter_id AS chapterId, author, body, created_at AS createdAt, resolved_at AS resolvedAt FROM comments WHERE deleted_at IS NULL ORDER BY created_at',
+      ),
       // A line to a chapter in the bin is hidden, and comes back with the chapter.
-      links: this.all(`SELECT id, a, b, note FROM links WHERE NOT EXISTS (SELECT 1 FROM chapters WHERE chapters.id IN (a, b) AND deleted_at IS NOT NULL) ORDER BY rowid`),
+      links: this.all(
+        `SELECT id, a, b, note FROM links WHERE NOT EXISTS (SELECT 1 FROM chapters WHERE chapters.id IN (a, b) AND deleted_at IS NOT NULL) ORDER BY rowid`,
+      ),
       orders: this.all('SELECT id, name FROM orders ORDER BY rank').map((order) => ({
         ...order,
         chapterIds: this.all(
           `SELECT chapter_id FROM order_items JOIN chapters ON chapters.id = chapter_id
-           WHERE order_id = ? AND deleted_at IS NULL ORDER BY position`, order.id).map((r) => r.chapter_id),
+           WHERE order_id = ? AND deleted_at IS NULL ORDER BY position`,
+          order.id,
+        ).map((r) => r.chapter_id),
       })),
     }
   }
@@ -214,7 +231,12 @@ class Store {
   }
   setFormat({ font, size, spacing }) {
     if (!(size >= 6 && size <= 72) || !(spacing >= 0.8 && spacing <= 3)) throw new Error('That size does not work.')
-    this.write(() => this.run(`INSERT INTO meta VALUES ('format', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, JSON.stringify({ font, size, spacing })))
+    this.write(() =>
+      this.run(
+        `INSERT INTO meta VALUES ('format', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+        JSON.stringify({ font, size, spacing }),
+      ),
+    )
   }
 
   content(id) {
@@ -233,7 +255,15 @@ class Store {
       this.run(
         `INSERT INTO chapters (id, character_id, title, content, words, rank, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, characterId, title, JSON.stringify(content), countWords(plainText(content)), rank, now, now)
+        id,
+        characterId,
+        title,
+        JSON.stringify(content),
+        countWords(plainText(content)),
+        rank,
+        now,
+        now,
+      )
       if (orderId) {
         const ids = this.orderIds(orderId)
         const at = ids.indexOf(afterId)
@@ -298,38 +328,63 @@ class Store {
   // Both answer with a note of how things were, which `undoRearrange` puts back.
   remember(ids) {
     return {
-      chapters: ids.map((id) => ({ id, title: this.one('SELECT title FROM chapters WHERE id = ?', id).title, content: this.content(id) })),
+      chapters: ids.map((id) => ({
+        id,
+        title: this.one('SELECT title FROM chapters WHERE id = ?', id).title,
+        content: this.content(id),
+      })),
       comments: ids.flatMap((id) => this.all('SELECT id, chapter_id AS chapterId FROM comments WHERE chapter_id = ?', id)),
-      made: [], binned: [], links: [],
+      made: [],
+      binned: [],
+      links: [],
     }
   }
   /** Comments belong to the chapter that has their mark. */
   moveComments(content, chapterId) {
     const marked = new Set()
-    const look = (node) => { for (const m of node.marks ?? []) if (m.type === 'comment') marked.add(m.attrs.id); node.content?.forEach(look) }
+    const look = (node) => {
+      for (const m of node.marks ?? []) if (m.type === 'comment') marked.add(m.attrs.id)
+      node.content?.forEach(look)
+    }
     look(content)
     for (const id of marked) this.run('UPDATE comments SET chapter_id = ? WHERE id = ?', chapterId, id)
   }
   /** The first piece stays in this chapter. The others become new ones, right after it in every book. */
   splitChapter(id, pieces) {
     const [first, ...rest] = pieces
-    const row = this.one('SELECT title, content, character_id AS characterId FROM chapters WHERE id = ? AND deleted_at IS NULL', id)
+    const row = this.one(
+      'SELECT title, content, character_id AS characterId FROM chapters WHERE id = ? AND deleted_at IS NULL',
+      id,
+    )
     if (!row || !rest.length) throw new Error('There is nothing to split.')
     const size = (doc) => countWords(plainText(doc))
-    if (pieces.reduce((n, p) => n + size(p.content) + countWords(p.line ?? ''), 0) // the line "Chapter 4" has left the text
-      < size(JSON.parse(row.content))) throw new Error('Refused: some words would be lost.')
+    if (
+      pieces.reduce((n, p) => n + size(p.content) + countWords(p.line ?? ''), 0) < // the line "Chapter 4" has left the text
+      size(JSON.parse(row.content))
+    )
+      throw new Error('Refused: some words would be lost.')
     const undo = this.remember([id])
     this.write(() => {
       this.keepVersion(id)
       const now = this.now()
-      this.run('UPDATE chapters SET title = ?, content = ?, words = ?, updated_at = ? WHERE id = ?', first.title, JSON.stringify(first.content), size(first.content), now, id)
+      this.run(
+        'UPDATE chapters SET title = ?, content = ?, words = ?, updated_at = ? WHERE id = ?',
+        first.title,
+        JSON.stringify(first.content),
+        size(first.content),
+        now,
+        id,
+      )
       let last = id
       for (const { title, content } of rest) {
         const next = this.createChapter({ characterId: row.characterId, title, content })
         for (const { id: order } of this.all('SELECT id FROM orders')) {
           const ids = this.orderIds(order)
           const at = ids.indexOf(last)
-          if (at >= 0) { ids.splice(at + 1, 0, next); this.writeOrder(order, ids) }
+          if (at >= 0) {
+            ids.splice(at + 1, 0, next)
+            this.writeOrder(order, ids)
+          }
         }
         const { rank } = this.one('SELECT rank FROM chapters WHERE id = ?', last)
         this.run('UPDATE chapters SET rank = rank + 1 WHERE rank > ?', rank)
@@ -349,11 +404,18 @@ class Store {
     const undo = this.remember([id, second])
     this.write(() => {
       this.keepVersion(id)
-      this.run('UPDATE chapters SET content = ?, words = ?, updated_at = ? WHERE id = ?', JSON.stringify(content), size(content), this.now(), id)
+      this.run(
+        'UPDATE chapters SET content = ?, words = ?, updated_at = ? WHERE id = ?',
+        JSON.stringify(content),
+        size(content),
+        this.now(),
+        id,
+      )
       this.run('UPDATE comments SET chapter_id = ? WHERE chapter_id = ?', id, second)
       for (const link of this.all('SELECT a, b, note FROM links WHERE a = ? OR b = ?', second, second)) {
         const other = link.a === second ? link.b : link.a
-        if (other === id || this.one('SELECT 1 FROM links WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', id, other, other, id)) continue
+        if (other === id || this.one('SELECT 1 FROM links WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', id, other, other, id))
+          continue
         undo.links.push(this.createLink(id, other, link.note))
       }
       this.deleteChapter(second)
@@ -366,7 +428,14 @@ class Store {
     this.write(() => {
       for (const { id, title, content } of chapters) {
         this.keepVersion(id)
-        this.run('UPDATE chapters SET title = ?, content = ?, words = ?, updated_at = ? WHERE id = ?', title, JSON.stringify(content), countWords(plainText(content)), this.now(), id)
+        this.run(
+          'UPDATE chapters SET title = ?, content = ?, words = ?, updated_at = ? WHERE id = ?',
+          title,
+          JSON.stringify(content),
+          countWords(plainText(content)),
+          this.now(),
+          id,
+        )
       }
       for (const c of comments) this.run('UPDATE comments SET chapter_id = ? WHERE id = ?', c.chapterId, c.id)
       binned.forEach((id) => this.restoreChapter(id))
@@ -374,14 +443,19 @@ class Store {
       // Something written in a new chapter since then is kept in the bin.
       for (const id of made) {
         const row = this.one('SELECT created_at = updated_at AS untouched FROM chapters WHERE id = ?', id)
-        if (row?.untouched && !this.one('SELECT 1 FROM comments WHERE chapter_id = ?', id)) this.run('DELETE FROM chapters WHERE id = ?', id)
+        if (row?.untouched && !this.one('SELECT 1 FROM comments WHERE chapter_id = ?', id))
+          this.run('DELETE FROM chapters WHERE id = ?', id)
         else this.deleteChapter(id)
       }
     })
   }
 
-  deleteChapter(id) { this.write(() => this.run('UPDATE chapters SET deleted_at = ? WHERE id = ?', this.now(), id)) }
-  restoreChapter(id) { this.write(() => this.run('UPDATE chapters SET deleted_at = NULL WHERE id = ?', id)) }
+  deleteChapter(id) {
+    this.write(() => this.run('UPDATE chapters SET deleted_at = ? WHERE id = ?', this.now(), id))
+  }
+  restoreChapter(id) {
+    this.write(() => this.run('UPDATE chapters SET deleted_at = NULL WHERE id = ?', id))
+  }
 
   // -- older versions ------------------------------------------------------
   /** Copy the text as it is on disk right now into the version list. */
@@ -393,12 +467,17 @@ class Store {
     this.run('INSERT INTO versions VALUES (?, ?, ?, ?, ?)', randomUUID(), id, row.content, row.words, now)
     this.thinVersions(id, now)
   }
-  snapshot(id) { this.write(() => this.keepVersion(id)) }
+  snapshot(id) {
+    this.write(() => this.keepVersion(id))
+  }
 
   /** Keep everything from the last day, then one an hour for a week, then one a day. */
   thinVersions(id, now) {
     const seen = new Set()
-    for (const v of this.all('SELECT id, created_at AS at FROM versions WHERE chapter_id = ? ORDER BY created_at DESC, rowid DESC', id)) {
+    for (const v of this.all(
+      'SELECT id, created_at AS at FROM versions WHERE chapter_id = ? ORDER BY created_at DESC, rowid DESC',
+      id,
+    )) {
       const age = now - v.at
       if (age < DAY) continue
       const slot = age < 7 * DAY ? 'h' + Math.floor(v.at / HOUR) : 'd' + Math.floor(v.at / DAY)
@@ -408,18 +487,36 @@ class Store {
   }
 
   versions(id) {
-    return this.all('SELECT id, words, created_at AS at FROM versions WHERE chapter_id = ? ORDER BY created_at DESC, rowid DESC', id)
+    return this.all(
+      'SELECT id, words, created_at AS at FROM versions WHERE chapter_id = ? ORDER BY created_at DESC, rowid DESC',
+      id,
+    )
   }
-  versionContent(id) { return JSON.parse(this.one('SELECT content FROM versions WHERE id = ?', id).content) }
+  versionContent(id) {
+    return JSON.parse(this.one('SELECT content FROM versions WHERE id = ?', id).content)
+  }
 
   // -- comments ------------------------------------------------------------
   saveComment({ id, chapterId, body, author = '', at = this.now() }) {
-    this.write(() => this.run(
-      `INSERT INTO comments (id, chapter_id, author, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`, id, chapterId, author, body, at, this.now()))
+    this.write(() =>
+      this.run(
+        `INSERT INTO comments (id, chapter_id, author, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`,
+        id,
+        chapterId,
+        author,
+        body,
+        at,
+        this.now(),
+      ),
+    )
   }
-  resolveComment(id, resolved) { this.write(() => this.run('UPDATE comments SET resolved_at = ? WHERE id = ?', resolved ? this.now() : null, id)) }
-  deleteComment(id, deleted) { this.write(() => this.run('UPDATE comments SET deleted_at = ? WHERE id = ?', deleted ? this.now() : null, id)) }
+  resolveComment(id, resolved) {
+    this.write(() => this.run('UPDATE comments SET resolved_at = ? WHERE id = ?', resolved ? this.now() : null, id))
+  }
+  deleteComment(id, deleted) {
+    this.write(() => this.run('UPDATE comments SET deleted_at = ? WHERE id = ?', deleted ? this.now() : null, id))
+  }
 
   // -- lines between chapters, drawn in the Characters tab -------------------
   /** Connects two chapters. If they already are, that line is returned. */
@@ -431,8 +528,12 @@ class Store {
     this.write(() => this.run('INSERT INTO links (id, a, b, note) VALUES (?, ?, ?, ?)', id, a, b, note))
     return id
   }
-  setLinkNote(id, note) { this.write(() => this.run('UPDATE links SET note = ? WHERE id = ?', note, id)) }
-  deleteLink(id) { this.write(() => this.run('DELETE FROM links WHERE id = ?', id)) }
+  setLinkNote(id, note) {
+    this.write(() => this.run('UPDATE links SET note = ? WHERE id = ?', note, id))
+  }
+  deleteLink(id) {
+    this.write(() => this.run('DELETE FROM links WHERE id = ?', id))
+  }
 
   // -- characters ----------------------------------------------------------
   createCharacter(name) {
@@ -459,18 +560,25 @@ class Store {
       for (const c of old) if (!SUCCESSOR[c.colour]) give(c.id, this.freeColour())
     })
   }
-  renameCharacter(id, name) { this.updateCharacter(id, { name }) }
+  renameCharacter(id, name) {
+    this.updateCharacter(id, { name })
+  }
   updateCharacter(id, { name, description, picture }) {
     if (picture && !/^data:image\/jpeg;base64,[\w+/=]+$/.test(picture)) throw new Error('That is not a picture.')
     this.write(() => {
       if (name !== undefined) this.run('UPDATE characters SET name = ? WHERE id = ?', name, id)
       if (description !== undefined) this.run('UPDATE characters SET description = ? WHERE id = ?', description, id)
-      if (picture !== undefined) this.run('UPDATE characters SET picture = ?, picture_at = ? WHERE id = ?', picture, picture ? this.now() : null, id)
+      if (picture !== undefined)
+        this.run('UPDATE characters SET picture = ?, picture_at = ? WHERE id = ?', picture, picture ? this.now() : null, id)
     })
   }
-  picture(id) { return this.one('SELECT picture FROM characters WHERE id = ?', id)?.picture ?? null }
+  picture(id) {
+    return this.one('SELECT picture FROM characters WHERE id = ?', id)?.picture ?? null
+  }
   /** Their chapters stay; they just no longer belong to anyone. */
-  deleteCharacter(id) { this.write(() => this.run('DELETE FROM characters WHERE id = ?', id)) }
+  deleteCharacter(id) {
+    this.write(() => this.run('DELETE FROM characters WHERE id = ?', id))
+  }
 
   // -- book orders ---------------------------------------------------------
   /** Includes chapters in the bin, so a restored chapter returns to its old place. */
@@ -490,7 +598,8 @@ class Store {
   arrange(orderId, ids, placed, beforeId = null) {
     const before = { placed: this.orderIds(orderId), all: this.all('SELECT id FROM chapters ORDER BY rank').map((r) => r.id) }
     const insert = (list) => {
-      const rest = list.filter((id) => !ids.includes(id)), at = rest.indexOf(beforeId)
+      const rest = list.filter((id) => !ids.includes(id)),
+        at = rest.indexOf(beforeId)
       rest.splice(at < 0 ? rest.length : at, 0, ...ids)
       return rest
     }
@@ -507,9 +616,15 @@ class Store {
   }
   /** Undoes `arrange`. What was added in the meantime stays, at the end. */
   undoArrange(orderId, was) {
-    const known = new Set(was.all), all = this.all('SELECT id FROM chapters ORDER BY rank').map((r) => r.id)
+    const known = new Set(was.all),
+      all = this.all('SELECT id FROM chapters ORDER BY rank').map((r) => r.id)
     const added = (id) => !known.has(id)
-    this.write(() => this.writeArrangement(orderId, { placed: [...was.placed.filter((id) => all.includes(id)), ...this.orderIds(orderId).filter(added)], all: [...was.all.filter((id) => all.includes(id)), ...all.filter(added)] }))
+    this.write(() =>
+      this.writeArrangement(orderId, {
+        placed: [...was.placed.filter((id) => all.includes(id)), ...this.orderIds(orderId).filter(added)],
+        all: [...was.all.filter((id) => all.includes(id)), ...all.filter(added)],
+      }),
+    )
   }
 
   createOrder(name, copyFrom = null) {
@@ -521,7 +636,9 @@ class Store {
     })
     return id
   }
-  renameOrder(id, name) { this.write(() => this.run('UPDATE orders SET name = ? WHERE id = ?', name, id)) }
+  renameOrder(id, name) {
+    this.write(() => this.run('UPDATE orders SET name = ? WHERE id = ?', name, id))
+  }
   deleteOrder(id) {
     if (this.one('SELECT count(*) AS n FROM orders').n === 1) throw new Error('A book needs at least one order.')
     this.write(() => this.run('DELETE FROM orders WHERE id = ?', id))

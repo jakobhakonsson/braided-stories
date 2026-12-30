@@ -10,7 +10,9 @@ export const CommentMark = Mark.create({
   name: 'comment',
   inclusive: false, // typing at the end of a commented passage does not extend it
   excludes: '', // comments may overlap
-  addAttributes: () => ({ id: { default: null, parseHTML: (e) => e.getAttribute('data-comment'), renderHTML: (a) => ({ 'data-comment': a.id }) } }),
+  addAttributes: () => ({
+    id: { default: null, parseHTML: (e) => e.getAttribute('data-comment'), renderHTML: (a) => ({ 'data-comment': a.id }) },
+  }),
   parseHTML: () => [{ tag: 'span[data-comment]' }],
   renderHTML: ({ HTMLAttributes }) => ['span', HTMLAttributes, 0],
 })
@@ -21,7 +23,8 @@ const key = new PluginKey<DecorationSet>('comments')
 export function drawComments(editors: Iterable<Editor>, ids: Set<string>, active: string | null) {
   drawn.ids = ids
   drawn.active = active
-  for (const editor of editors) if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(key, true).setMeta('addToHistory', false))
+  for (const editor of editors)
+    if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(key, true).setMeta('addToHistory', false))
 }
 
 const paint = (doc: Node) => {
@@ -29,7 +32,10 @@ const paint = (doc: Node) => {
   doc.descendants((node, pos) => {
     if (!node.isText) return
     const ids = node.marks.filter((m) => m.type.name === 'comment' && drawn.ids.has(m.attrs.id)).map((m) => m.attrs.id)
-    if (ids.length) found.push(Decoration.inline(pos, pos + node.nodeSize, { class: ids.includes(drawn.active) ? 'commented active' : 'commented' }))
+    if (ids.length)
+      found.push(
+        Decoration.inline(pos, pos + node.nodeSize, { class: ids.includes(drawn.active) ? 'commented active' : 'commented' }),
+      )
   })
   return DecorationSet.create(doc, found)
 }
@@ -39,25 +45,35 @@ export const CommentHighlights = Extension.create<{ onClick: (id: string | null)
   addOptions: () => ({ onClick: () => {} }),
   addProseMirrorPlugins() {
     const { onClick } = this.options
-    return [new Plugin({
-      key,
-      state: { init: (_c, state) => paint(state.doc), apply: (tr, old) => (tr.docChanged || tr.getMeta(key) ? paint(tr.doc) : old) },
-      props: {
-        decorations: (state) => key.getState(state),
-        handleClick: (view, pos) => {
-          const marks = view.state.doc.resolve(pos).marks().concat(view.state.doc.nodeAt(pos)?.marks ?? [])
-          onClick(marks.find((m) => m.type.name === 'comment' && drawn.ids.has(m.attrs.id))?.attrs.id ?? null)
-          return false
+    return [
+      new Plugin({
+        key,
+        state: {
+          init: (_c, state) => paint(state.doc),
+          apply: (tr, old) => (tr.docChanged || tr.getMeta(key) ? paint(tr.doc) : old),
         },
-      },
-    })]
+        props: {
+          decorations: (state) => key.getState(state),
+          handleClick: (view, pos) => {
+            const marks = view.state.doc
+              .resolve(pos)
+              .marks()
+              .concat(view.state.doc.nodeAt(pos)?.marks ?? [])
+            onClick(marks.find((m) => m.type.name === 'comment' && drawn.ids.has(m.attrs.id))?.attrs.id ?? null)
+            return false
+          },
+        },
+      }),
+    ]
   },
 })
 
 /** Ids of the comments in a text, in reading order. */
 export function commentIds(doc: Node) {
   const ids = new Set<string>()
-  doc.descendants((node) => { for (const m of node.marks) if (m.type.name === 'comment') ids.add(m.attrs.id) })
+  doc.descendants((node) => {
+    for (const m of node.marks) if (m.type.name === 'comment') ids.add(m.attrs.id)
+  })
   return [...ids]
 }
 
