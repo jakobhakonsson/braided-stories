@@ -389,7 +389,8 @@ if (!app.requestSingleInstanceLock()) {
     updates = setUpUpdates({
       tell: (state) => command('update', state),
       leave: async () => {
-        if (!(await askWindowToSave())) return false
+        win.setEnabled(false) // or the last letters typed after saving would be lost
+        if (!(await askWindowToSave())) { win.setEnabled(true); return false }
         if (!win.isFullScreen()) setSetting('bounds', win.getNormalBounds())
         backup({ force: true })
         closing = true

@@ -20,7 +20,11 @@ const server = http.createServer((req, res) => {
   if (req.url.startsWith('/latest.yml')) return res.end(feed)
   if (!req.url.startsWith('/' + name)) { res.statusCode = 404; return res.end() }
   res.setHeader('content-length', setup.length)
-  if (!damaged) return res.end(setup)
+  if (!damaged) { // slowly, so there is time to go on writing
+    const part = Math.ceil(setup.length / 40); let at = 0
+    const send = () => { if (at >= setup.length) return res.end(); res.write(setup.subarray(at, at += part)); setTimeout(send, 200) }
+    return send()
+  }
   const bad = Buffer.from(setup); bad[1000] ^= 1; res.end(bad)
 }).listen(0, '127.0.0.1')
 await new Promise((r) => server.once('listening', r))
