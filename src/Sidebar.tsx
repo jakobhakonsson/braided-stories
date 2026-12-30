@@ -28,9 +28,11 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newCha
   const book = useDropList(order.chapterIds, place)
   const shelf = useDropList(looseIds, unplace)
 
+  // One list is active at a time: this one, or the characters below it.
+  const reading = view.kind === 'book' || view.kind === 'chapter'
   // In a long book, keep the chapter you are reading visible in the list.
   const list = useRef<HTMLDivElement>(null)
-  useEffect(() => { list.current?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' }) }, [current])
+  useEffect(() => { list.current?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' }) }, [current, reading])
 
   const row = (id: string, n: number | null, list: typeof book, ids: string[], move: (id: string, before: string | null) => void) => {
     const c = byId.get(id)!
@@ -44,7 +46,7 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newCha
     }
     return (
       <li key={id} data-row={id} className={`row ${list.mark(id)}`} {...dragSource(id)} onKeyDown={keys}>
-        <button type="button" className="main" aria-current={id === current} title={`${[label, note].filter(Boolean).join(' · ')}\nDrag to move. Double-click to open it on its own.`}
+        <button type="button" className="main" aria-current={reading && id === current} title={`${[label, note].filter(Boolean).join(' · ')}\nDrag to move. Double-click to open it on its own.`}
           onClick={(e) => goTo(id, e.ctrlKey)} onDoubleClick={() => open({ kind: 'chapter', id }, false)}>
           {n !== null && <span className="n">{n}</span>}
           <Badge id={c.characterId} />

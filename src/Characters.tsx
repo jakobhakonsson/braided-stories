@@ -45,34 +45,45 @@ function Portrait({ character }: { character: Character }) {
 export function CharactersTab({ open, openChapter }: { open: (id: string, aside: boolean) => void; openChapter: (id: string, aside: boolean) => void }) {
   const { overview, act } = useApp()
   const [name, setName] = useState('')
+  const [shownId, setShown] = useState<string | null>(null) // whose box is open, above the chart
+  const shown = overview.characters.find((c) => c.id === shownId)
   const add = () => {
     const clean = name.trim()
     if (!clean) return
     const same = overview.characters.find((c) => c.name.toLowerCase() === clean.toLowerCase())
     setName('')
-    if (same) open(same.id, false)
-    else void act(async () => open(await store.createCharacter(clean), false))
+    if (same) setShown(same.id)
+    else void act(async () => setShown(await store.createCharacter(clean)))
   }
   const heading = (id: string) => {
     const c = overview.characters.find((x) => x.id === id)!
     return (
-      <button type="button" className="person" style={{ '--accent': c.colour } as any} title={c.description || undefined} onClick={(e) => open(c.id, e.ctrlKey)}>
+      <button type="button" className="person" style={{ '--accent': c.colour } as any} title={c.description || undefined} aria-expanded={c.id === shownId}
+        onClick={(e) => (e.ctrlKey ? open(c.id, true) : setShown(c.id === shownId ? null : c.id))}>
         <span className="portrait"><Portrait character={c} /></span>
         <b><Badge id={c.id} /><span>{c.name}</span></b>
       </button>
     )
   }
   return (
+    <div className="characters" onKeyDown={(e) => { if (e.key === 'Escape' && shown) { e.stopPropagation(); setShown(null) } }}>
+    {shown && (
+      <Profile key={shown.id} character={shown}>
+        <button type="button" className="read" onClick={(e) => open(shown.id, e.ctrlKey)}>Read {shown.name}’s chapters</button>
+        <IconButton icon="close" label="Close (Esc)" onClick={() => setShown(null)} />
+      </Profile>
+    )}
     <Chart heading={heading} openChapter={openChapter} tail={
       <form className="new-character" onSubmit={(e) => { e.preventDefault(); add() }}>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New character" aria-label="New character" spellCheck={false} />
         <button type="submit" className="primary" disabled={!name.trim()}>Add</button>
       </form>} />
+    </div>
   )
 }
 
-/** Picture, name and a few words, above the character's chapters. Never exported. */
-export function Profile({ character }: { character: Character }) {
+/** Picture, name and a few words, above the character's chapters and in the Characters tab. Never exported. */
+export function Profile({ character, children }: { character: Character; children?: React.ReactNode }) {
   const { act } = useApp()
   const file = useRef<HTMLInputElement>(null)
   const [name, setName] = useState(character.name)
@@ -99,6 +110,7 @@ export function Profile({ character }: { character: Character }) {
         <textarea className="description" value={description} aria-label="Description" placeholder="Who are they? A short description, only for you."
           onChange={(e) => { setDescription(e.target.value); const next = e.target.value; void act(() => store.updateCharacter(character.id, { description: next })) }} />
       </div>
+      {children}
     </section>
   )
 }

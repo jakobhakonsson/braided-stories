@@ -86,10 +86,10 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   }
   const goTo = (id: string, aside: boolean) => {
     if (aside) return open({ kind: 'chapter', id }, true)
-    if (focused.view.kind !== 'chapter' && (focused.view.kind === 'board' || chaptersIn(focused.view, overview, order).some((c) => c.id === id))) {
-      change(focused.key, { current: id })
-      handles.current.get(focused.key)?.scrollTo(id)
-    } else show(focused.key, { kind: 'chapter', id })
+    // The list shows the book's order, so it opens the book there, ready to read on in either direction.
+    if (!order.chapterIds.includes(id)) return show(focused.key, { kind: 'chapter', id })
+    if (focused.view.kind === 'book') handles.current.get(focused.key)?.scrollTo(id)
+    change(focused.key, { view: { kind: 'book' }, current: id })
   }
   const closePane = (key: number) => { const rest = panes.filter((p) => p.key !== key); setPanes(rest); setFocusedKey(rest[0].key) }
   const split = () => (panes.length > 1 ? closePane(panes.find((p) => p.key !== focused.key)!.key) : open(focused.view.kind === 'book' ? { kind: 'chapter', id: chapter?.id ?? order.chapterIds[0] ?? '' } : { kind: 'book' }, true))

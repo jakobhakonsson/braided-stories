@@ -41,6 +41,20 @@ await page.click('.sidebar .slim:nth-child(1) .main')
 await page.waitForFunction((id) => document.querySelector(`[data-section="${id}"] .tiptap`)?.textContent.includes('FROMBOOK FROMANNA'), ids[0])
 step('an edit in a character document shows in the book, and back')
 
+// The list above the characters is the book: a click there reads on across characters
+const active = () => page.$$eval('.sidebar .row [aria-current=true]', (b) => b.map((x) => x.closest('.row').dataset.row ?? 'character'))
+assert.deepEqual(await active(), ['character'])
+for (const i of [3, 5, 1]) {
+  await page.click('.sidebar .slim:nth-child(1) .main'); await page.waitForFunction(() => document.querySelectorAll('.section').length === 3)
+  await page.click(`.row[data-row="${ids[i]}"] .main`); await page.waitForFunction(() => document.querySelectorAll('.section').length === 6); await wait(900)
+  assert.deepEqual(await active(), [ids[i]])
+  assert.ok(await page.$eval(`[data-section="${ids[i]}"]`, (s) => { const r = s.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 100 }), 'in view')
+}
+await page.hover('.section .tiptap'); await page.mouse.wheel(0, 2500); await wait(400)
+assert.ok(n((await active())[0]) > 1, 'the list follows'); await page.mouse.wheel(0, -20000); await wait(400)
+assert.deepEqual(await active(), [ids[0]])
+step('a chapter in the order opens the book there, and the list follows while scrolling')
+
 await page.click('.sidebar .heading > .main')
 await page.dragAndDrop(`.row[data-row="${ids[5]}"]`, `.row[data-row="${ids[1]}"]`, { targetPosition: { x: 60, y: 4 } })
 await page.waitForFunction((id) => document.querySelectorAll('ol .row')[1].dataset.row === id, ids[5])

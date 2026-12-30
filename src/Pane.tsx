@@ -38,6 +38,7 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
   const character = view.kind === 'character' ? overview.characters.find((c) => c.id === view.id) : undefined
   const viewKey = JSON.stringify(view)
   const stopChasing = useRef(() => {})
+  const aim = useRef<string | null>(null) // the chapter being scrolled to
 
   const section = (id: string) => scroller.current?.querySelector<HTMLElement>(`[data-section="${id}"]`)
 
@@ -48,7 +49,8 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
     const box = scroller.current
     if (!box) return
     let live = true
-    const stop = () => { live = false; box.removeEventListener('wheel', stop); box.removeEventListener('pointerdown', stop); window.removeEventListener('keydown', stop) }
+    aim.current = id
+    const stop = () => { live = false; if (aim.current === id) aim.current = null; box.removeEventListener('wheel', stop); box.removeEventListener('pointerdown', stop); window.removeEventListener('keydown', stop) }
     stopChasing.current = stop
     box.addEventListener('wheel', stop, { passive: true }); box.addEventListener('pointerdown', stop); window.addEventListener('keydown', stop)
     const until = performance.now() + 700
@@ -74,13 +76,14 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
   }
   useImperativeHandle(ref, () => ({ root: scroller.current, scrollTo }))
 
-  useLayoutEffect(() => { scroller.current!.scrollTop = 0; return () => stopChasing.current() }, [viewKey])
+  useLayoutEffect(() => { scroller.current!.scrollTop = 0; if (isDocument && current) scrollTo(current); return () => stopChasing.current() }, [viewKey])
 
   // The chapter you are reading is the last one whose top has passed the upper third.
   const report = useRef(() => {})
   report.current = () => {
     const box = scroller.current
     if (!box || !isDocument) return
+    if (aim.current) return onCurrent(aim.current) // a short last chapter never reaches the top
     const line = box.getBoundingClientRect().top + box.clientHeight / 3
     let found = chapters[0]?.id
     for (const c of chapters) { const s = section(c.id); if (s && s.getBoundingClientRect().top <= line) found = c.id }
