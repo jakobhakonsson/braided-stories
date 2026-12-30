@@ -1,3 +1,4 @@
+// Choosing whose chapter this is, and adding or renaming characters while you are at it.
 import { useState } from 'react'
 import { store, type Character } from './api'
 import { Badge } from './Badge'

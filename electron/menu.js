@@ -1,0 +1,139 @@
+// The menus: File, Edit, View and Spelling at the top, and the one you get with a right-click.
+//
+// Windows' own menu bar does not fit in Braid's title bar, so the real menus stay invisible. They
+// still handle the keyboard shortcuts. The window asks for their contents (`menus`), draws them
+// itself (src/MenuBar.tsx), and says which entry was clicked (`run-menu`).
+//
+// Most entries only send a command to the window: a name like 'zoom-in', which src/App.tsx knows.
+const { Menu, ipcMain, session } = require('electron')
+
+/**
+ * `command` sends a command to the window. `actions` are the entries that need files, which
+ * main.js does itself. `hasProject` tells whether a book is open, `theme` which colours are chosen.
+ */
+function setUpMenus({ window, command, actions, hasProject, theme }) {
+  // The languages in use come first. The order only changes when the menu opens again, so nothing jumps while you choose.
+  function languageItems() {
+    const names = new Intl.DisplayNames(['en'], { type: 'language' })
+    const { defaultSession } = session
+    const on = defaultSession.getSpellCheckerLanguages()
+    const items = defaultSession.availableSpellCheckerLanguages.map((code) => {
+      let label = code
+      try { label = names.of(code) } catch { /* a code it does not know */ }
+      return { label, type: 'checkbox', checked: on.includes(code), always: true, click: () => toggleLanguage(code) }
+    }).sort((a, b) => a.label.localeCompare(b.label))
+    const used = items.filter((i) => i.checked)
+    return [...used, ...(used.length ? [{ type: 'separator' }] : []), ...items.filter((i) => !i.checked)]
+  }
+  let languagesChanged = false
+  function toggleLanguage(code) {
+    const { defaultSession } = session
+    const now = defaultSession.getSpellCheckerLanguages()
+    defaultSession.setSpellCheckerLanguages(now.includes(code) ? now.filter((c) => c !== code) : [...now, code])
+    languagesChanged = true
+  }
+  function buildMenu() {
+    languagesChanged = false
+    const template = [
+      {
+        label: 'File',
+        submenu: [
+          { label: 'All projects', accelerator: 'CmdOrCtrl+Shift+P', click: actions.showProjects },
+          { type: 'separator' },
+          { label: 'New chapter', accelerator: 'CmdOrCtrl+N', click: () => command('new-chapter') },
+          { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => command('save') },
+          { type: 'separator' },
+          { label: 'Import…', accelerator: 'CmdOrCtrl+O', click: actions.importFiles },
+          { label: 'Export…', accelerator: 'CmdOrCtrl+E', click: () => command('export') },
+          { type: 'separator' },
+          { label: 'Back up now', click: actions.backUpNow },
+          { label: 'Open backup folder', click: actions.openBackups },
+          { label: 'Open Word files folder', click: actions.openWordFiles },
+          { label: 'Choose save folder…', click: actions.chooseSaveFolder },
+          { label: 'Restore from a backup…', click: actions.restoreBackup },
+          { type: 'separator' },
+          { label: 'Check for updates…', click: actions.checkForUpdates },
+          { type: 'separator' },
+          { label: 'Quit', accelerator: 'CmdOrCtrl+Q', click: () => window().close() },
+        ],
+      },
+      {
+        label: 'Edit',
+        submenu: [
+          { label: 'Undo', accelerator: 'CmdOrCtrl+Z', registerAccelerator: false, click: () => command('undo') },
+          { label: 'Redo', accelerator: 'CmdOrCtrl+Y', registerAccelerator: false, click: () => command('redo') },
+          { type: 'separator' },
+          { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle', label: 'Paste without formatting' },
+          { type: 'separator' },
+          { label: 'Find', accelerator: 'CmdOrCtrl+F', click: () => command('find') },
+          { label: 'Comment', accelerator: 'CmdOrCtrl+Shift+M', click: () => command('comment') },
+          { label: 'Show or hide resolved comments', click: () => command('resolved-comments') },
+          { label: 'Split chapter at the cursor', accelerator: 'CmdOrCtrl+Enter', registerAccelerator: false, click: () => command('split-cursor') },
+          { label: 'Split with the scissors', click: () => command('scissors') },
+          { label: 'Split at “Chapter” lines…', click: () => command('find-chapters') },
+          { label: 'Older versions of this chapter', accelerator: 'CmdOrCtrl+H', click: () => command('versions') },
+          { label: 'Deleted chapters', click: () => command('bin') },
+        ],
+      },
+      {
+        label: 'View',
+        submenu: [
+          { label: 'Sidebar', accelerator: 'F9', click: () => command('toggle-sidebar') },
+          { label: 'Outline', accelerator: 'CmdOrCtrl+Shift+B', click: () => command('board') },
+          { label: 'Characters', accelerator: 'CmdOrCtrl+Shift+H', click: () => command('characters') },
+          { label: 'Side by side', accelerator: 'F8', click: () => command('split') },
+          { label: 'Full screen', accelerator: 'F11', click: actions.toggleFullScreen },
+          { type: 'separator' },
+          { label: 'Larger page', accelerator: 'CmdOrCtrl+=', click: () => command('zoom-in') },
+          { label: 'Larger page', accelerator: 'CmdOrCtrl+Plus', visible: false, click: () => command('zoom-in') }, // the same for the other plus key
+          { label: 'Smaller page', accelerator: 'CmdOrCtrl+-', click: () => command('zoom-out') },
+          { label: 'Page at 100%', accelerator: 'CmdOrCtrl+0', click: () => command('zoom-reset') },
+          { type: 'separator' },
+          ...[['system', 'App colours: match Windows'], ['light', 'App colours: light'], ['dark', 'App colours: dark']].map(([value, text]) => ({
+            label: text, type: 'radio', checked: theme() === value, click: () => actions.setTheme(value),
+          })),
+        ],
+      },
+      { label: 'Spelling', submenu: languageItems() },
+    ]
+    // On the start page, only what makes sense without a book.
+    const general = /^(Check for updates|Quit|Full screen|App colours)/
+    if (!hasProject()) for (const menu of template) for (const item of menu.submenu) if (item.label && !item.always && !general.test(item.label)) item.enabled = false
+    Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+  }
+
+  /** The right-click menu. In a chapter it can also comment and split, exactly where you clicked. */
+  function contextMenu(_event, params) {
+    if (!params.isEditable && !params.selectionText) return
+    const items = []
+    if (params.misspelledWord) {
+      for (const word of params.dictionarySuggestions.slice(0, 5)) items.push({ label: word, click: () => window().webContents.replaceMisspelling(word) })
+      if (!items.length) items.push({ label: 'No suggestions', enabled: false })
+      items.push({ label: 'Add to dictionary', click: () => session.defaultSession.addWordToSpellCheckerDictionary(params.misspelledWord) }, { type: 'separator' })
+    }
+    const at = { x: params.x, y: params.y }
+    const inChapter = params.isEditable && ['none', undefined].includes(params.formControlType) // not a title or a search field
+    if (inChapter) items.push({ label: 'Comment', accelerator: 'CmdOrCtrl+Shift+M', registerAccelerator: false, click: () => command('comment-here', at) }, { type: 'separator' })
+    items.push({ role: 'cut', enabled: params.editFlags.canCut }, { role: 'copy', enabled: params.editFlags.canCopy }, { role: 'paste', enabled: params.editFlags.canPaste }, { role: 'pasteAndMatchStyle', label: 'Paste without formatting', enabled: params.editFlags.canPaste })
+    if (inChapter) items.push({ type: 'separator' }, { label: 'Split chapter here', accelerator: 'CmdOrCtrl+Enter', registerAccelerator: false, click: () => command('split-here', at) })
+    Menu.buildFromTemplate(items).popup({ window: window() })
+  }
+
+  // The top bar draws the menus itself, next to the window's own buttons.
+  const KEYS = { cut: 'Ctrl+X', copy: 'Ctrl+C', paste: 'Ctrl+V', pasteandmatchstyle: 'Ctrl+Shift+V' }
+  const keysOf = (item) => KEYS[item.role?.toLowerCase()] ?? item.accelerator?.replace('CmdOrCtrl', 'Ctrl').replace('+=', '++') ?? ''
+  ipcMain.handle('menus', () => {
+    if (languagesChanged) buildMenu()
+    return Menu.getApplicationMenu().items.map(({ label, submenu }) => ({
+      label,
+      entries: submenu.items.map((item, index) => ({ index, type: item.type, label: item.label.replace('&', ''), keys: keysOf(item), enabled: item.enabled, checked: item.checked, visible: item.visible })).filter((e) => e.visible),
+    }))
+  })
+  ipcMain.on('run-menu', (_event, menu, index) => {
+    const item = Menu.getApplicationMenu().items[menu]?.submenu.items[index]
+    if (item?.enabled) item.click({}, window(), window().webContents)
+  })
+
+  return { buildMenu, contextMenu }
+}
+module.exports = { setUpMenus }

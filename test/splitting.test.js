@@ -1,3 +1,4 @@
+// Which lines start a chapter, and that a cut never loses a word.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chapterLines, cut, isChapterLine, noteFrom, join, textOf } from '../src/splitting.ts'

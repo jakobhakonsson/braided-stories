@@ -1,3 +1,4 @@
+// Ctrl+F. It searches the text of every chapter on the page, also those that are not loaded yet.
 import { useEffect, useRef, useState } from 'react'
 import { findMatches, refreshFind, schema, setQuery } from './editing'
 import { editorFor, load } from './hub'

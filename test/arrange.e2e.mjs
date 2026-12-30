@@ -1,3 +1,4 @@
+// Moving chapters with buttons, keys and the mouse, characters, and more than one book order.
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { command, newFolder, query, quit, start, wait } from './harness.mjs'

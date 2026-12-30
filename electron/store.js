@@ -23,6 +23,8 @@ const COLOURS = ['#3b6fd4', '#b5820c', '#6540b0', '#2a9dbd', '#a63a86', '#75551f
 // Up to 0.14.0 there were others. These have a clear successor; the reds and greens get a free one.
 const SUCCESSOR = { '#8a56c2': '#6540b0', '#b7791f': '#b5820c', '#1f8a9c': '#2a9dbd', '#c24a86': '#a63a86', '#5b6678': '#667285' }
 
+// How the file is organised. When that changes, a step is added at the end and the ones before are
+// never touched, so a novel from any older Braid can be brought up to date, one step after the other.
 const MIGRATIONS = [
   `
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -143,6 +145,7 @@ class Store {
     }
   }
 
+  /** Checks the file, and brings one from an older Braid up to date. A copy from before is kept beside it. */
   migrate(create) {
     const version = this.one('PRAGMA user_version').user_version
     const appId = this.one('PRAGMA application_id').application_id
@@ -174,6 +177,7 @@ class Store {
     }
   }
 
+  /** Goes up by one with every change, which is how a backup knows whether there is anything new. */
   revision() { return Number(this.one(`SELECT value FROM meta WHERE key = 'revision'`)?.value ?? 0) }
   close() { this.db.close() }
 
@@ -262,6 +266,7 @@ class Store {
     return ids
   }
 
+  /** Title, summary or character: whichever of them is in `fields`. */
   updateChapter(id, fields) {
     const columns = { title: 'title', synopsis: 'synopsis', characterId: 'character_id' }
     this.write(() => {
@@ -271,6 +276,7 @@ class Store {
     })
   }
 
+  /** Stores the text of a chapter. Before a big change, or every few minutes, the text from before is kept as a version. */
   saveContent(id, doc) {
     const row = this.one('SELECT content, words FROM chapters WHERE id = ?', id)
     if (!row) throw new Error('That chapter no longer exists.')
@@ -355,6 +361,7 @@ class Store {
     })
     return undo
   }
+  /** Puts back what a split or a join changed, from the note they answered with. */
   undoRearrange({ chapters, comments, made, binned, links }) {
     this.write(() => {
       for (const { id, title, content } of chapters) {
@@ -414,7 +421,7 @@ class Store {
   resolveComment(id, resolved) { this.write(() => this.run('UPDATE comments SET resolved_at = ? WHERE id = ?', resolved ? this.now() : null, id)) }
   deleteComment(id, deleted) { this.write(() => this.run('UPDATE comments SET deleted_at = ? WHERE id = ?', deleted ? this.now() : null, id)) }
 
-  // -- characters ----------------------------------------------------------
+  // -- lines between chapters, drawn in the Characters tab -------------------
   /** Connects two chapters. If they already are, that line is returned. */
   createLink(one, other, note = '') {
     const [a, b] = [one, other].sort()
@@ -427,6 +434,7 @@ class Store {
   setLinkNote(id, note) { this.write(() => this.run('UPDATE links SET note = ? WHERE id = ?', note, id)) }
   deleteLink(id) { this.write(() => this.run('DELETE FROM links WHERE id = ?', id)) }
 
+  // -- characters ----------------------------------------------------------
   createCharacter(name) {
     const id = randomUUID()
     this.write(() => {

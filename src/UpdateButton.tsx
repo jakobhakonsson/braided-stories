@@ -1,3 +1,4 @@
+// "Update to 0.17.0", in the bar at the bottom. Only there when there is a newer version.
 import { useEffect, useState } from 'react'
 import { bridge } from './api'
 

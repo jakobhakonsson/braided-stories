@@ -1,3 +1,4 @@
+// The Characters tab: profiles, pictures, the chart and the lines in it.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'

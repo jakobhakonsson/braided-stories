@@ -1,3 +1,4 @@
+// The outline: cards, summaries, dragging between the two columns.
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { command, newFolder, query, quit, start, wait } from './harness.mjs'

@@ -1,3 +1,4 @@
+// Comments: adding them in every way there is, and keeping them on their words.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'

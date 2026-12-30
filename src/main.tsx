@@ -1,3 +1,4 @@
+// Where the window begins: with the project you used last, or else with the start page.
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/literata'
 import '@fontsource-variable/literata/wght-italic.css'

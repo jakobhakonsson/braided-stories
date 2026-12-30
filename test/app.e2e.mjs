@@ -1,3 +1,4 @@
+// Writing: typing in two views at once, saving, versions, deleting, closing, and a disk that refuses.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'

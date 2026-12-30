@@ -18,31 +18,59 @@ Needs [Node.js](https://nodejs.org) 22.13 or newer.
 An Electron app is two programs. The **main process** may touch your files. The
 **window** is a web page, which may not. They talk through a short, fixed list of requests.
 
-| Where | What it does |
-|---|---|
-| `electron/store.js` | The database. A chapter's text is stored once; a book order is only a list of chapter ids. |
-| `electron/move.js` | Puts a finished file in its place, also where Windows refuses to rename |
-| `electron/helping.js`, `electron/helper.js` | Writes backups and Word files in a process of its own, so a slow folder cannot freeze the window |
-| `electron/projects.js` | One folder per project, and moving an older novel into one |
-| `electron/backup.js` | Backups, the readable copy, restoring |
-| `electron/copies.js` | Keeps a Word file for every character up to date |
-| `electron/main.js` | Window, menu, closing safely |
-| `electron/updating.js` | Finds, downloads and installs a new version, when you ask |
-| `electron/preload.js` | The list of requests the window may make |
-| `electron/importing.js`, `exporting.js` | Reading and writing Word, OpenOffice, PDF, EPUB |
-| `src/hub.ts` | Autosave, and mirroring a chapter that is open twice |
-| `src/views.ts` | Book, character and chapter views, as questions about the same chapters |
-| `src/Pane.tsx` | Shows a view as one long document |
-| `src/Toolbar.tsx`, `src/format.ts` | Formatting, and the font, size and spacing of the whole book |
-| `src/comments.ts`, `src/CommentLayer.tsx` | Comments: a mark in the text, the words in the database |
-| `src/Chart.tsx` | The chart: a dot per chapter, and the lines between them |
-| `src/selection.ts`, `src/SelectionBar.tsx` | Selecting several chapters, and moving them together |
-| `src/OrderMenu.tsx` | The name of the book order, and the menu to choose another |
-| `src/Characters.tsx` | The Characters tab, and the picture and description above a character's chapters |
-| `src/splitting.ts` | Recognises lines like "Chapter 4", and cuts or joins texts |
-| `src/styles.css` | All colours, sizes and spacing. The variables are at the top. |
+### Where to start reading
 
-Start with `src/views.ts`: it is short, and it is the idea the whole app rests on.
+Every file opens with a few lines on what it is for. In this order, each one builds on the last:
+
+1. `src/views.ts` is short, and it is the idea the whole app rests on: the book, a character's
+   document and a single chapter are questions about the same list of chapters.
+2. `electron/store.js` is where that list is kept: the tables, and everything that can be done to them.
+3. `electron/preload.js` is the complete list of what the window may ask for.
+4. `src/hub.ts` saves what you type, and keeps two views of one chapter the same.
+5. `src/App.tsx` ties the screen together. Read the top and the names of the functions first.
+6. `electron/main.js` does the same for the window, your files, and closing safely.
+
+### In the main process (`electron/`)
+
+| File | What it does |
+|---|---|
+| `main.js` | Starts everything; projects, backups and closing, in the right order |
+| `menu.js` | The menus, and the right-click menu |
+| `preload.js` | The list of requests the window may make |
+| `store.js` | The database. A chapter's text is stored once; a book order is only a list of chapter ids. |
+| `projects.js` | One folder per project, and moving an older novel into one |
+| `backup.js` | Backups, the readable copy, restoring |
+| `copies.js` | Keeps a Word file for every character up to date |
+| `folders.js` | Where the backups and Word files of a project go |
+| `helping.js`, `helper.js` | Writes both in a process of its own, so a slow folder cannot freeze the window |
+| `move.js` | Puts a finished file in its place, also where Windows refuses to rename |
+| `documents.js` | Import and Export as you see them: choosing files, saving the result |
+| `importing.js`, `exporting.js` | Reading and writing Word, OpenOffice, PDF, EPUB |
+| `updating.js` | Finds, downloads and installs a new version, when you ask |
+| `launching.js`, `starter.js` | Starts its installer, and notices when Windows does not allow it |
+
+### In the window (`src/`)
+
+| File | What it does |
+|---|---|
+| `main.tsx`, `Start.tsx` | Where the window begins, and the page with your projects |
+| `App.tsx`, `context.ts` | What the parts of the screen share |
+| `views.ts` | Book, character and chapter views, as questions about the same chapters |
+| `hub.ts` | Autosave, and mirroring a chapter that is open twice |
+| `Pane.tsx`, `ChapterEditor.tsx` | A view as one long document, and one chapter in it |
+| `editing.ts` | What a chapter may contain, and finding words in it |
+| `Toolbar.tsx`, `format.ts` | Formatting, and the font, size and spacing of the whole book |
+| `Sidebar.tsx`, `OrderMenu.tsx` | The lists on the left, and choosing another book order |
+| `Board.tsx` | The outline |
+| `Characters.tsx`, `Chart.tsx` | The Characters tab: profiles, a dot per chapter, and the lines between them |
+| `comments.ts`, `CommentLayer.tsx` | Comments: a mark in the text, the words in the database |
+| `drag.ts`, `selection.ts`, `SelectionBar.tsx` | Dragging chapters, and selecting several |
+| `splitting.ts`, `Scissors.tsx`, `SplitDialog.tsx` | Cutting and joining chapters |
+| `importing.ts`, `ImportDialog.tsx` | Turning a file into chapters |
+| `styles.css` | All colours, sizes and spacing. The variables are at the top. |
+
+The rest are small pieces, named after what they show. `test/` holds the tests: `*.test.js` check
+one part by itself, `*.e2e.mjs` start the real app and use it like a person would.
 
 ## Releasing a new version
 
@@ -54,8 +82,9 @@ anyone who has an older version.
 
 - Your projects: `%APPDATA%\Braid\projects`, one folder with one `novel.db` for each
 - The novel from before 0.11, kept after it was moved into a project: `%APPDATA%\Braid\before projects ….db`
-- Backups: `Documents\Braid backups\<project>` (changeable in the File menu)
-- A Word file for every character: `Documents\Braid Word files\<project>` (changeable in the File menu), updated every 15
+- Backups: `Documents\Braid backups\<project>`, or `<save folder>\<project>\Backups` once you chose a save folder
+- A Word file for every character: `Documents\Braid Word files\<project>`, or
+  `<save folder>\<project>\Word files`, updated every 15
   minutes and when Braid closes. These are copies; Braid does not read them back.
 - `Readable copy.html` in the backup folder opens in Word or a browser, without Braid
 

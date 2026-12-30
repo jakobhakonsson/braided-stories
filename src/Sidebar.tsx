@@ -1,3 +1,4 @@
+// The left side while writing: the book in order, what is not in it, and the characters.
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { Badge } from './Badge'
 import { OrderMenu } from './OrderMenu'

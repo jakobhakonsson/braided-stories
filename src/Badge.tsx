@@ -1,3 +1,4 @@
+// The small coloured circle with a character's initials.
 import type { Character } from './api'
 import { useApp } from './context'
 

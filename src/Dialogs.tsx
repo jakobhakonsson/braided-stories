@@ -1,3 +1,4 @@
+// Two ways back: older versions of a chapter, and the chapters you deleted.
 import { useEffect, useState } from 'react'
 import { Editor, EditorContent } from '@tiptap/react'
 import { store, type Chapter, type Version } from './api'

@@ -1,3 +1,4 @@
+// Cutting one long chapter at its "Chapter 1" lines, with a look at the result first.
 import { useMemo, useState } from 'react'
 import type { JSONContent } from '@tiptap/core'
 import { chapterLines, cut, textOf } from './splitting'

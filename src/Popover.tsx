@@ -1,3 +1,4 @@
+// The small panels that open from a button: menus, the character list, the zoom.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 /** A button that opens a small panel. Closes on Escape or a click elsewhere. */

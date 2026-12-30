@@ -1,3 +1,4 @@
+// What to export, and as what. The file itself is made in electron/exporting.js.
 import { useState } from 'react'
 import { bridge } from './api'
 import { useApp } from './context'

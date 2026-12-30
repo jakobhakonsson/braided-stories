@@ -1,9 +1,19 @@
+// The window with a project open. App holds everything the parts of the screen share: the lists of
+// chapters and characters, what each half of the screen shows, and what is selected. It passes that
+// on through `useApp()` (context.ts), so the parts never have to know about each other.
+//
+// The pattern, everywhere: change something in the store, then ask for the lists again (`act`).
+// The screen is always drawn from those lists, so it cannot disagree with what is stored.
+// The text itself is the exception: it lives in the editors, and hub.ts saves it.
+//
+// From top to bottom: the state, doing things, comments, splitting and joining, what the other
+// parts may use (`api`), what the menus can ask for (`commands`), and at the end the page itself.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Editor, JSONContent } from '@tiptap/react'
 import { bridge, store, type Overview, type Rearranged } from './api'
 import { drawComments, markForComment } from './comments'
 import { AppContext, type App as AppApi } from './context'
-import { editorFor, load, lock, openEditors, saveAll, saveField, saveNow, saveState, setEditListener, setWordsListener, submitComments, show as showText } from './hub'
+import { editorFor, load, lock, openEditors, saveAll, saveField, saveNow, setEditListener, setWordsListener, submitComments, show as showText } from './hub'
 import { BinDialog, VersionsDialog } from './Dialogs'
 import { ExportDialog } from './ExportDialog'
 import { FindBar } from './FindBar'
@@ -12,19 +22,19 @@ import type { ImportFile } from './importing'
 import { MenuBar, TopStrip } from './MenuBar'
 import { Pane, type Hold, type PaneHandle } from './Pane'
 import { Sidebar } from './Sidebar'
-import { clampZoom, pageStyle, stepZoom, ZOOMS } from './format'
+import { clampZoom, pageStyle, stepZoom } from './format'
 import { SplitDialog } from './SplitDialog'
 import { chapterLines, cut, join } from './splitting'
-import { Popover } from './Popover'
-import { UpdateButton } from './UpdateButton'
+import { StatusBar } from './StatusBar'
 import { Toolbar } from './Toolbar'
-import { Icon, IconButton, number, words } from './ui'
+import { Icon, IconButton } from './ui'
 import { Saved, type SavedNote } from './Saved'
 import { Scissors, type Cut } from './Scissors'
 import { SelectionBar } from './SelectionBar'
 import { useSelection } from './selection'
 import { chaptersIn, exists, unplaced, places as namePlaces, type View } from './views'
 
+// What one half of the screen shows. `current` is the chapter you are at in it.
 type PaneState = { key: number; view: View; current: string | null }
 let paneKeys = 0
 const pane = (view: View): PaneState => ({ key: ++paneKeys, view, current: view.kind === 'chapter' ? view.id : null })
@@ -34,8 +44,10 @@ const isDark = () => darkQuery.matches
 const watchDark = (fn: () => void) => { darkQuery.addEventListener('change', fn); return () => darkQuery.removeEventListener('change', fn) }
 
 export function App({ initial, settings }: { initial: Overview; settings: Record<string, any> }) {
+  // What is stored
   const [overview, setOverview] = useState(initial)
   const [orderId, setOrderId] = useState<string>(settings.order)
+  // What is on screen: one pane, or two side by side
   const [panes, setPanes] = useState<PaneState[]>(() => {
     const saved = ((settings.panes ?? []) as View[]).filter((v) => exists(v, initial)).map(pane)
     if (saved.length) return saved
@@ -60,14 +72,13 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const setPageDark = (dark: boolean) => { const next = dark ? 'dark' : 'light'; setPageTheme(next); void bridge.setSetting('page', next) }
   const handles = useRef(new Map<number, PaneHandle>())
   const [chartBy, setChartBy] = useState<'character' | 'book'>(settings.chartBy === 'book' ? 'book' : 'character')
-  const saving = useSyncExternalStore(saveState.subscribe, saveState.get)
 
   const order = overview.orders.find((o) => o.id === orderId) ?? overview.orders[0]
   const byId = useMemo(() => new Map(overview.chapters.map((c) => [c.id, c])), [overview])
   const selection = useSelection((id) => byId.has(id))
   const [cutting, setCutting] = useState(false)
   const [savedNote, setSavedNote] = useState<SavedNote | null>(null)
-  const failures = useRef(0)
+  const failures = useRef(0) // counted, so that Ctrl+S does not say "saved" when something else just went wrong
   const [filter, setFilter] = useState<(string | null)[]>([])
   const places = useMemo(() => namePlaces(overview, order), [overview, order])
   const nameOf = (id: string) => places.get(id)?.label ?? 'Untitled'
@@ -78,6 +89,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const toast = useCallback((text: string, undo?: () => void) => setToast({ text, undo }), [])
   useEffect(() => { if (!toastState) return; const t = setTimeout(() => setToast(null), toastState.undo ? 8000 : Math.max(3000, toastState.text.length * 70)); return () => clearTimeout(t) }, [toastState])
 
+  /** Do something to the store, say so if it fails, and get the lists again. */
   const act = useCallback(async (work: () => Promise<unknown>) => {
     try { await work() } catch (error: any) { failures.current++; toast('That did not work: ' + String(error?.message ?? error).replace(/^.*Error: /, '')) }
     await refresh()
@@ -170,6 +182,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   }
   const undoRearranged = (ids: string[], before: Rearranged) => () => rearrange(ids, () => store.undoRearrange(before))
   const nameOwner = (id: string) => places.get(id)?.owner ?? undefined
+  /** Cuts a chapter before the blocks in `at`. `many`: from the dialog, so it stays where you are. `held`: with the scissors, so the page does not move under the pointer. */
   const splitAt = (id: string, at: number[], many: boolean, cursor?: number, held?: Cut) => act(async () => {
     const pieces = cut(await load(id), at, byId.get(id)!.title, nameOwner(id))
     const before = await rearrange([id], () => store.splitChapter(id, pieces))
@@ -202,6 +215,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     })
   }
 
+  /** Puts chapters somewhere in the book, or among those that are not in it. Behind every drag, button and shortcut. */
   const move = (ids: string[], before: string | null, placed: boolean) => {
     const loose = unplaced(overview, order).map((c) => c.id), list = placed ? order.chapterIds : loose
     const moving = [...order.chapterIds, ...loose].filter((id) => ids.includes(id))
@@ -225,6 +239,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     void splitAt(id, [atEnd ? at + 1 : at], false, $from.pos)
   }
 
+  // -- what the parts of the screen may use, see context.ts --------------------
   const api: AppApi = {
     splitHere,
     suggestSplit: (id) => void load(id).then((doc) => (chapterLines(doc).some((p) => p > 0) ? setSplitting({ id, doc }) : toast('No lines like “Chapter 1” in this chapter'))),
@@ -290,6 +305,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     await bridge.settings() // answered after everything sent before it, such as titles and descriptions
     if (failures.current === before) setSavedNote({ ok, at: Date.now() })
   }
+  /** What the menus and their shortcuts ask for, by the names in electron/menu.js. */
   const commands: Record<string, (value?: any) => void> = {
     save: () => void save(),
     'new-chapter': newChapter,
@@ -329,13 +345,13 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     redo: () => active.current?.commands.redo(),
     toast: (text) => toast(text),
   }
+  // Listening starts once, but the commands must see the state of now, not of then.
   const latest = useRef(commands)
   latest.current = commands
   useEffect(() => bridge.onCommand((name, value) => latest.current[name]?.(value)), [])
 
   const inView = chaptersIn(focused.view, overview, order)
   const hasText = panes.some((p) => ['book', 'character', 'chapter'].includes(p.view.kind) && chaptersIn(p.view, overview, order).length > 0)
-  const sum = (list: { words: number }[]) => list.reduce((n, c) => n + c.words, 0)
 
   const tab = (name: string, view: View, kinds: string[]) => <button type="button" aria-current={kinds.includes(focused.view.kind)} title="Ctrl+click: to the side" onClick={(e) => open(view, e.ctrlKey)}>{name}</button>
 
@@ -374,23 +390,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
                 current={p.current} openCharacter={(id, aside) => open({ kind: 'character', id }, aside)} openChapter={(id, aside) => open({ kind: 'chapter', id }, aside)} />
             ))}
           </div>
-          <footer className="status">
-            <UpdateButton />
-            {saving === 'failed'
-              ? <strong role="alert">Not saved. Braid keeps trying; don’t close it yet.</strong>
-              : <>{chapter && <span>{words(chapter.words)}</span>}
-                  {!['chapter', 'characters'].includes(focused.view.kind) && <span>{chapter ? number(sum(inView)) : words(sum(inView))} in this {focused.view.kind !== 'character' ? 'book' : 'document'}</span>}
-                  <span>{chapter || !['chapter', 'characters'].includes(focused.view.kind) ? number(sum(overview.chapters)) : words(sum(overview.chapters))} in total</span><span className="saved">{saving === 'saved' ? 'Saved' : 'Saving…'}</span></>}
-            {writing && <span className="zoom">
-              <IconButton icon="minus" label="Smaller page (Ctrl+-)" onClick={() => setZoom(stepZoom(zoom, -1))} />
-              <Popover buttonClass="percent" label="Zoom" button={`${Math.round(zoom * 100)}%`}>{(close) => <>
-                <div className="option"><button type="button" className="main" onClick={() => { close(); fitWidth() }}><span>Fit page width</span></button></div>
-                {ZOOMS.map((z) => <div className="option" key={z}><button type="button" className="main" onClick={() => { close(); setZoom(z) }}><span>{Math.round(z * 100)}%</span>{z === zoom && <Icon name="check" />}</button></div>)}
-              </>}</Popover>
-              <IconButton icon="plus" label="Larger page (Ctrl++)" onClick={() => setZoom(stepZoom(zoom, 1))} />
-            </span>}
-            <IconButton icon="full" label={fullScreen ? 'Leave full screen (Esc)' : 'Full screen (F11)'} onClick={() => bridge.toggleFullScreen()} />
-          </footer>
+          <StatusBar chapter={chapter} view={focused.view} shown={inView} writing={writing} fullScreen={fullScreen} zoom={zoom} setZoom={setZoom} fitWidth={fitWidth} />
         </main>
         {cutting && hasText ? <Scissors cut={(at) => splitAt(at.id, [at.block], false, undefined, at)} close={() => setCutting(false)} /> : <SelectionBar />}
         {dialog === 'versions' && chapter && <VersionsDialog chapter={chapter} onClose={() => setDialog(null)} />}

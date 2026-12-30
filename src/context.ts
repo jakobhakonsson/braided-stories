@@ -1,3 +1,5 @@
+// What every part of the screen may use, and ask for, without knowing about the others. App.tsx fills
+// it in; `const { act } = useApp()` gets it. React calls this a context.
 import { createContext, useContext } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { Chapter, Order, Overview } from './api'

@@ -1,3 +1,5 @@
+// One chapter as you write in it: whose it is, its title, and the text in a Tiptap editor. The book,
+// a character's document and a single chapter are all made of these, stacked under each other.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Editor, EditorContent } from '@tiptap/react'
 import { store, type Chapter } from './api'

@@ -1,3 +1,4 @@
+// The Word files for every character: what is written, and what must be left alone.
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')

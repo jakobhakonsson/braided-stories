@@ -1,16 +1,32 @@
-// The main process: owns the window, the menu, the novel's file and the backups.
-const { app, powerMonitor, BrowserWindow, Menu, ipcMain, dialog, screen, shell, nativeTheme, session } = require('electron')
+// The main process: the half of Braid that may touch your files. It opens the window, keeps the
+// one connection to the novel, and decides when backups and Word files are made. The window
+// (everything in src/) is a web page, and has to ask for whatever it needs.
+//
+// In this file, from top to bottom:
+//   settings            what Braid remembers about itself and about each project
+//   backups             making one, and saying so when it fails
+//   the save folder     where backups and Word files go
+//   Word files          one for each character, always a little behind the novel
+//   restoring           putting a backup in the place of the novel
+//   projects            opening, leaving, renaming, deleting
+//   the window's asks   the list of what the page may request
+//   menu, window        what they look like is elsewhere; this is what they do
+//   start               the order in which everything begins
+//
+// One rule runs through all of it: text is saved before anything closes, moves or is replaced,
+// and when that fails, nothing closes, moves or is replaced.
+const { app, powerMonitor, BrowserWindow, ipcMain, dialog, screen, shell, nativeTheme, session } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const { Store } = require('./store')
 const { makeBackup, swapIn } = require('./backup')
-const { readForImport, EXTENSIONS } = require('./importing')
+const { chooseImports, exportBook } = require('./documents')
 const { help, helpersDone } = require('./helping')
 const { Projects } = require('./projects')
 const { moveFile } = require('./move')
 const { foldersOf } = require('./folders')
 const { setUpUpdates } = require('./updating')
-const { collect, toDocx, toEpub, toPrintHtml } = require('./exporting')
+const { setUpMenus } = require('./menu')
 
 // Tests point this somewhere else so they never touch a real novel.
 if (process.env.BRAID_DATA) app.setPath('userData', process.env.BRAID_DATA)
@@ -20,12 +36,12 @@ const projects = new Projects(DATA)
 const SETTINGS = path.join(DATA, 'settings.json')
 const BACKUP_EVERY = 15 * 60_000
 
-let win = null
+let win = null // the one window
 let store = null // the open project's database, or null on the start page
 let project = null // { id, name, folder, settings }
-let closing = false
-let updates = null
-let saveIsFailing = false
+let closing = false // from the moment you close Braid until it is gone
+let updates = null // checks for and installs new versions, see updating.js
+let saveIsFailing = false // the window says so; no backups meanwhile, as they would miss your last words
 
 // -- settings --------------------------------------------------------------
 const settings = {
@@ -126,6 +142,7 @@ let copying = Promise.resolve()
 let copyAgain = null
 const behind = new Set() // the projects whose Word files are not up to date
 const told = new Set() // said once for each project
+/** One line in error.log, for finding out afterwards what happened on a computer nobody here can see. */
 const note = (text) => fs.appendFile(path.join(DATA, 'error.log'), `${new Date().toISOString()} ${app.getVersion()} ${text}\n`, () => {})
 /**
  * Brings the Word files of a project up to date, also after it was closed. Answers with null,
@@ -177,12 +194,14 @@ async function openFolder(folder) {
   shell.openPath(folder)
 }
 
+// -- restoring a backup ------------------------------------------------------
 async function pickBackup(parent) {
   const options = { title: 'Choose a backup', defaultPath: await fs.promises.access(backupFolder()).then(() => backupFolder(), () => undefined), properties: ['openFile'], filters: [{ name: 'Braid backup', extensions: ['braid'] }] }
   const { canceled, filePaths } = await (parent ? dialog.showOpenDialog(parent, options) : dialog.showOpenDialog(options))
   return canceled ? null : filePaths[0]
 }
 
+/** Puts a backup in the place of the novel. Before that, the novel as it is now is saved and backed up itself. */
 async function restoreBackup() {
   const file = await pickBackup(win)
   if (!file) return
@@ -214,54 +233,8 @@ async function restoreBackup() {
   }
 }
 
-// -- import and export -----------------------------------------------------
-async function importFiles() {
-  const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-    title: 'Import', properties: ['openFile', 'multiSelections'],
-    filters: [{ name: 'Documents', extensions: EXTENSIONS }, { name: 'All files', extensions: ['*'] }],
-  })
-  if (!canceled) command('import', await Promise.all(filePaths.map(readForImport)))
-}
-
-async function printToPdf(html, page) {
-  const file = path.join(app.getPath('temp'), `braid-${process.pid}-${Date.now()}.html`)
-  const printer = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } })
-  try {
-    fs.writeFileSync(file, html)
-    await printer.loadFile(file)
-    return await printer.webContents.printToPDF({
-      pageSize: page, generateTaggedPDF: true, generateDocumentOutline: true,
-      margins: page === 'A5' ? { top: 0.75, bottom: 0.75, left: 0.7, right: 0.7 } : { top: 1, bottom: 1, left: 1, right: 1 },
-      displayHeaderFooter: true, headerTemplate: '<span></span>',
-      footerTemplate: '<div style="width:100%;text-align:center;font:9px Georgia,serif;color:#555"><span class="pageNumber"></span></div>',
-    })
-  } finally {
-    printer.destroy()
-    fs.rmSync(file, { force: true })
-  }
-}
-
-async function exportBook(options) {
-  const { format, page } = options
-  const book = collect(store, options)
-  const who = options.what.kind === 'character' ? store.overview().characters.find((c) => c.id === options.what.id).name : null
-  const name = ([options.title || (who ? null : 'My book'), who].filter(Boolean).join(' - ') || 'Book').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim() || 'Book'
-  const { canceled, filePath } = await dialog.showSaveDialog(win, {
-    title: 'Export', defaultPath: path.join(settings.exportDir ?? app.getPath('documents'), `${name}.${format}`),
-    filters: [{ name: { docx: 'Word document', pdf: 'PDF', epub: 'E-book' }[format], extensions: [format] }],
-  })
-  if (canceled) return null
-  const data = format === 'docx' ? await toDocx(book, { page })
-    : format === 'epub' ? await toEpub(book, { language: session.defaultSession.getSpellCheckerLanguages()[0] ?? app.getLocale() })
-    : await printToPdf(toPrintHtml(book, path.join(__dirname, '..', 'dist', 'assets')), page)
-  try { await fs.promises.writeFile(filePath, data) } catch (error) {
-    throw new Error(['EBUSY', 'EPERM'].includes(error.code) ? 'That file is open in another program. Close it and try again.' : error.message)
-  }
-  setSetting('exportDir', path.dirname(filePath))
-  return path.basename(filePath)
-}
-
 // -- opening and leaving a project ----------------------------------------------
+/** Opens a project's novel. If the file is missing or damaged, you can put a backup in its place. False: you chose not to. */
 async function openProject(id) {
   if (store) throw new Error('Another project is still open.')
   const found = projects.list().find((p) => p.id === id)
@@ -371,6 +344,7 @@ ipcMain.handle('delete-project', async (_event, id) => {
 })
 
 // -- talking to the window -------------------------------------------------
+// These run in the store itself, by name. A page that was tampered with still could not call anything else.
 const ALLOWED = new Set([
   'overview', 'content', 'createChapter', 'importChapters', 'updateChapter', 'saveContent', 'deleteChapter', 'restoreChapter',
   'snapshot', 'versions', 'versionContent', 'setFormat', 'saveComment', 'resolveComment', 'deleteComment', 'splitChapter', 'joinChapters', 'undoRearrange', 'createLink', 'setLinkNote', 'deleteLink', 'createCharacter', 'renameCharacter', 'updateCharacter', 'picture', 'deleteCharacter',
@@ -386,29 +360,19 @@ ipcMain.handle('set-setting', (_event, key, value) => {
   if (OF_PROJECT.includes(key)) setProjectSetting(key, value)
   else if (['sidebar', 'zoom', 'page', 'chartBy'].includes(key)) setSetting(key, value)
 })
-ipcMain.on('toggle-full-screen', () => win.setFullScreen(!win.isFullScreen()))
+ipcMain.on('toggle-full-screen', toggleFullScreen)
 ipcMain.on('save-failed', (_event, failed) => { saveIsFailing = failed })
 ipcMain.on('update', () => updates.install())
-// The top bar draws the menus itself, next to the window's own buttons.
-const KEYS = { cut: 'Ctrl+X', copy: 'Ctrl+C', paste: 'Ctrl+V', pasteandmatchstyle: 'Ctrl+Shift+V' }
-const keysOf = (item) => KEYS[item.role?.toLowerCase()] ?? item.accelerator?.replace('CmdOrCtrl', 'Ctrl').replace('+=', '++') ?? ''
-ipcMain.handle('menus', () => {
-  if (languagesChanged) buildMenu()
-  return Menu.getApplicationMenu().items.map(({ label, submenu }) => ({
-    label,
-    entries: submenu.items.map((item, index) => ({ index, type: item.type, label: item.label.replace('&', ''), keys: keysOf(item), enabled: item.enabled, checked: item.checked, visible: item.visible })).filter((e) => e.visible),
-  }))
+ipcMain.handle('export', async (_event, options) => {
+  const file = await exportBook(win, store, options, settings.exportDir)
+  if (file) setSetting('exportDir', path.dirname(file))
+  return file && path.basename(file)
 })
-ipcMain.on('run-menu', (_event, menu, index) => {
-  const item = Menu.getApplicationMenu().items[menu]?.submenu.items[index]
-  if (item?.enabled) item.click({}, win, win.webContents)
-})
-
-ipcMain.handle('export', (_event, options) => exportBook(options))
 
 const command = (name, value) => win?.webContents.send('command', name, value)
 
-let tokens = 0
+let tokens = 0 // a number for each question, so a late answer to an old one does not count
+/** Your last words may still be in the window. This asks it to save them, and answers whether that worked. */
 function askWindowToSave() {
   return new Promise((resolve) => {
     const token = ++tokens
@@ -429,117 +393,36 @@ function setTheme(theme) {
   setSetting('theme', theme)
   nativeTheme.themeSource = theme
 }
-
-// The languages in use come first. The order only changes when the menu opens again, so nothing jumps while you choose.
-function languageItems() {
-  const names = new Intl.DisplayNames(['en'], { type: 'language' })
-  const { defaultSession } = session
-  const on = defaultSession.getSpellCheckerLanguages()
-  const items = defaultSession.availableSpellCheckerLanguages.map((code) => {
-    let label = code
-    try { label = names.of(code) } catch { /* a code it does not know */ }
-    return { label, type: 'checkbox', checked: on.includes(code), always: true, click: () => toggleLanguage(code) }
-  }).sort((a, b) => a.label.localeCompare(b.label))
-  const used = items.filter((i) => i.checked)
-  return [...used, ...(used.length ? [{ type: 'separator' }] : []), ...items.filter((i) => !i.checked)]
-}
-let languagesChanged = false
-function toggleLanguage(code) {
-  const { defaultSession } = session
-  const now = defaultSession.getSpellCheckerLanguages()
-  defaultSession.setSpellCheckerLanguages(now.includes(code) ? now.filter((c) => c !== code) : [...now, code])
-  languagesChanged = true
-}
-function buildMenu() {
-  languagesChanged = false
-  const template = [
-    {
-      label: 'File',
-      submenu: [
-        { label: 'All projects', accelerator: 'CmdOrCtrl+Shift+P', click: showProjects },
-        { type: 'separator' },
-        { label: 'New chapter', accelerator: 'CmdOrCtrl+N', click: () => command('new-chapter') },
-        { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => command('save') },
-        { type: 'separator' },
-        { label: 'Import…', accelerator: 'CmdOrCtrl+O', click: importFiles },
-        { label: 'Export…', accelerator: 'CmdOrCtrl+E', click: () => command('export') },
-        { type: 'separator' },
-        {
-          label: 'Back up now',
-          click: async () => {
-            await askWindowToSave()
-            const made = await backup({ force: true })
-            if (made) command('toast', 'Backup made')
-          },
-        },
-        { label: 'Open backup folder', click: () => openFolder(backupFolder()) },
-        { label: 'Open Word files folder', click: async () => { await askWindowToSave(); const problem = await copyToWord(); if (problem) command('toast', problem); await openFolder(wordFolder()) } },
-        { label: 'Choose save folder…', click: async () => { const was = project.saveDir; const problem = await chooseSaveFolder(project.id); if (problem) dialog.showMessageBox(win, { type: 'warning', message: 'The save folder', detail: problem }); else if (project?.saveDir !== was) command('toast', 'Your backups and Word files are in the new folder. The old ones are still in the old place.') } },
-        { label: 'Restore from a backup…', click: restoreBackup },
-        { type: 'separator' },
-        { label: 'Check for updates…', click: () => updates.check() },
-        { type: 'separator' },
-        { label: 'Quit', accelerator: 'CmdOrCtrl+Q', click: () => win.close() },
-      ],
+function toggleFullScreen() { win.setFullScreen(!win.isFullScreen()) }
+/** What the entries in the File menu do. The menus themselves are in menu.js. */
+const { buildMenu, contextMenu } = setUpMenus({
+  window: () => win, command, hasProject: () => !!store, theme: () => settings.theme,
+  actions: {
+    showProjects, restoreBackup, setTheme, toggleFullScreen,
+    checkForUpdates: () => updates.check(),
+    async importFiles() {
+      const files = await chooseImports(win)
+      if (files) command('import', files)
     },
-    {
-      label: 'Edit',
-      submenu: [
-        { label: 'Undo', accelerator: 'CmdOrCtrl+Z', registerAccelerator: false, click: () => command('undo') },
-        { label: 'Redo', accelerator: 'CmdOrCtrl+Y', registerAccelerator: false, click: () => command('redo') },
-        { type: 'separator' },
-        { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle', label: 'Paste without formatting' },
-        { type: 'separator' },
-        { label: 'Find', accelerator: 'CmdOrCtrl+F', click: () => command('find') },
-        { label: 'Comment', accelerator: 'CmdOrCtrl+Shift+M', click: () => command('comment') },
-        { label: 'Show or hide resolved comments', click: () => command('resolved-comments') },
-        { label: 'Split chapter at the cursor', accelerator: 'CmdOrCtrl+Enter', registerAccelerator: false, click: () => command('split-cursor') },
-        { label: 'Split with the scissors', click: () => command('scissors') },
-        { label: 'Split at “Chapter” lines…', click: () => command('find-chapters') },
-        { label: 'Older versions of this chapter', accelerator: 'CmdOrCtrl+H', click: () => command('versions') },
-        { label: 'Deleted chapters', click: () => command('bin') },
-      ],
+    async backUpNow() {
+      await askWindowToSave()
+      if (await backup({ force: true })) command('toast', 'Backup made')
     },
-    {
-      label: 'View',
-      submenu: [
-        { label: 'Sidebar', accelerator: 'F9', click: () => command('toggle-sidebar') },
-        { label: 'Outline', accelerator: 'CmdOrCtrl+Shift+B', click: () => command('board') },
-        { label: 'Characters', accelerator: 'CmdOrCtrl+Shift+H', click: () => command('characters') },
-        { label: 'Side by side', accelerator: 'F8', click: () => command('split') },
-        { label: 'Full screen', accelerator: 'F11', click: () => win.setFullScreen(!win.isFullScreen()) },
-        { type: 'separator' },
-{ label: 'Larger page', accelerator: 'CmdOrCtrl+=', click: () => command('zoom-in') }, { label: 'Larger page', accelerator: 'CmdOrCtrl+Plus', visible: false, click: () => command('zoom-in') },
-        { label: 'Smaller page', accelerator: 'CmdOrCtrl+-', click: () => command('zoom-out') }, { label: 'Page at 100%', accelerator: 'CmdOrCtrl+0', click: () => command('zoom-reset') },
-        { type: 'separator' },
-        ...[['system', 'App colours: match Windows'], ['light', 'App colours: light'], ['dark', 'App colours: dark']].map(([value, text]) => ({
-          label: text, type: 'radio', checked: settings.theme === value, click: () => setTheme(value),
-        })),
-      ],
+    openBackups: () => openFolder(backupFolder()),
+    async openWordFiles() {
+      await askWindowToSave()
+      const problem = await copyToWord()
+      if (problem) command('toast', problem)
+      await openFolder(wordFolder())
     },
-    { label: 'Spelling', submenu: languageItems() },
-  ]
-  // On the start page, only what makes sense without a book.
-  const general = /^(Check for updates|Quit|Full screen|App colours)/
-  if (!store) for (const menu of template) for (const item of menu.submenu) if (item.label && !item.always && !general.test(item.label)) item.enabled = false
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
-}
-
-function contextMenu(_event, params) {
-  if (!params.isEditable && !params.selectionText) return
-  const items = []
-  if (params.misspelledWord) {
-    for (const word of params.dictionarySuggestions.slice(0, 5)) items.push({ label: word, click: () => win.webContents.replaceMisspelling(word) })
-    if (!items.length) items.push({ label: 'No suggestions', enabled: false })
-    items.push({ label: 'Add to dictionary', click: () => session.defaultSession.addWordToSpellCheckerDictionary(params.misspelledWord) }, { type: 'separator' })
-  }
-  const at = { x: params.x, y: params.y }
-  const inChapter = params.isEditable && ['none', undefined].includes(params.formControlType) // not a title or a search field
-  if (inChapter) items.push({ label: 'Comment', accelerator: 'CmdOrCtrl+Shift+M', registerAccelerator: false, click: () => command('comment-here', at) }, { type: 'separator' })
-  items.push({ role: 'cut', enabled: params.editFlags.canCut }, { role: 'copy', enabled: params.editFlags.canCopy }, { role: 'paste', enabled: params.editFlags.canPaste }, { role: 'pasteAndMatchStyle', label: 'Paste without formatting', enabled: params.editFlags.canPaste })
-  if (inChapter) items.push({ type: 'separator' }, { label: 'Split chapter here', accelerator: 'CmdOrCtrl+Enter', registerAccelerator: false, click: () => command('split-here', at) })
-  Menu.buildFromTemplate(items).popup({ window: win })
-}
+    async chooseSaveFolder() {
+      const was = project.saveDir
+      const problem = await chooseSaveFolder(project.id)
+      if (problem) dialog.showMessageBox(win, { type: 'warning', message: 'The save folder', detail: problem })
+      else if (project?.saveDir !== was) command('toast', 'Your backups and Word files are in the new folder. The old ones are still in the old place.')
+    },
+  },
+})
 
 // -- window ----------------------------------------------------------------
 const titleBar = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#a9a9b2' : '#5c5c66', height: 33 })
@@ -568,7 +451,7 @@ function watchForFreezes() {
   setInterval(() => {
     const stuck = Date.now() - last - 1000
     last = Date.now()
-    if (stuck > 3000 && stuck < 3_600_000) fs.appendFile(path.join(DATA, 'error.log'), `${new Date().toISOString()} ${app.getVersion()} did not respond for ${Math.round(stuck / 1000)} s\n`, () => {})
+    if (stuck > 3000 && stuck < 3_600_000) note(`did not respond for ${Math.round(stuck / 1000)} s`)
   }, 1000)
 }
 

@@ -1,3 +1,4 @@
+// Splitting and joining: at the cursor, with the scissors, at "Chapter" lines, and taking it back.
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { command, newFolder, query, quit, start, wait } from './harness.mjs'

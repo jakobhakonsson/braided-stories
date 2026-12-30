@@ -1,3 +1,4 @@
+// Shows how each file would be cut into chapters, before anything is added to the book.
 import { useMemo, useState } from 'react'
 import { store } from './api'
 import { useApp } from './context'
