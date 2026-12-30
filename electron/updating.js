@@ -8,8 +8,8 @@ const { launch } = require('./launching')
 
 const EVERY = 6 * 60 * 60_000
 
-/** `leave` saves and finishes the files, and answers whether that worked. `back` undoes that. `tell` informs the window, `note` writes in the log. */
-function setUpUpdates({ tell, leave, back, note, data }) {
+/** `prepare` makes the last backup and Word files. `leave` saves the text and lets nothing more be typed, and answers whether that worked. `back` undoes that. `tell` informs the window, `note` writes in the log. */
+function setUpUpdates({ tell, prepare, leave, back, note, data }) {
   const TRYING = path.join(data, 'updating.json') // stays behind when an update never finished
   const remember = (what) => { try { what ? fs.writeFileSync(TRYING, JSON.stringify(what)) : fs.rmSync(TRYING, { force: true }) } catch { /* only a note */ } }
   let state = null // { version, percent? }
@@ -51,27 +51,33 @@ function setUpUpdates({ tell, leave, back, note, data }) {
       const installer = autoUpdater.installerPath
       note(`update to ${version}: downloaded`)
       say({ version, percent: 100 })
-      if (!(await leave())) throw new Error('Your latest changes could not be saved, so Braid stayed open.')
+      await prepare()
       // Braid closes only when the installer really runs. Otherwise it would be gone, and nothing would open.
+      // Until then you can go on writing: Windows may be checking the file for a minute or longer.
       const options = ['--updated', '/S', '--force-run']
-      let started = await launch(installer, options)
-      note(`update to ${version}: ${started.ok ? 'the installer runs' : `the installer did not start: ${started.code} ${started.message}`}`)
+      let saved = null
+      const tell = (what) => {
+        if (what === 'held') say({ version, percent: 100, held: true })
+        else saved = leave() // it runs, and will want to replace Braid in a moment
+      }
+      let started = await launch(installer, options, { tell, note: (text) => note(`update to ${version}: ${text}`), pause: local ? 1000 : undefined })
       if (!started.ok) {
-        back()
+        if (await saved) back()
         say({ version })
-        const refused = started.code !== 'HELD' && fs.existsSync(installer)
+        const refused = fs.existsSync(installer)
         const buttons = refused ? ['Try as administrator', 'Show the installer', 'Not now'] : ['OK']
         const { response } = await dialog.showMessageBox({
           type: 'warning', buttons, defaultId: 0, cancelId: buttons.length - 1, message: 'Braid was not updated.',
-          detail: `The installer for Braid ${version} did not start. ${fs.existsSync(installer) ? 'Windows or a security program may have stopped it.' : 'The downloaded file is gone. A security program may have removed it.'}\n\nNothing was changed, your text is saved, and you can go on writing.\n\n${started.code}: ${started.message}`,
+          detail: `The installer for Braid ${version} did not start. ${fs.existsSync(installer) ? 'Windows or a security program may have stopped it to check it first. That can take a few hours, so trying again later may work.' : 'The downloaded file is gone. A security program may have removed it.'}\n\nNothing was changed, your text is saved, and you can go on writing.\n\n${started.code}: ${started.message}`,
         })
         if (!refused || response === 2) return
         if (response === 1) return shell.showItemInFolder(installer)
-        if (!(await leave())) return
-        started = await launch(path.join(process.resourcesPath, 'elevate.exe'), [installer, ...options], { wait: true }) // Windows asks for permission first
-        note(`update to ${version}: as administrator: ${started.ok ? 'started' : `${started.code} ${started.message}`}`)
-        if (!started.ok) { back(); throw new Error('It did not start as administrator either.') }
+        say({ version, percent: 100 })
+        started = await launch(path.join(process.resourcesPath, 'elevate.exe'), [installer, ...options], { wait: true, tries: 1, note: (text) => note(`update to ${version}, as administrator: ${text}`) }) // Windows asks for permission first
+        if (!started.ok) throw new Error('The installer did not start as administrator either.')
+        saved = leave()
       }
+      if (!(await saved)) note(`update to ${version}: the last changes could not be saved`) // Braid stays open then, with its own warning; the installer closes it
       remember({ version, installer })
       app.quit()
       return

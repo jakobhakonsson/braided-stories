@@ -1,30 +1,37 @@
 // Starts the installer of an update, and only answers once it is really running.
 //
-// Windows or a virus scanner may refuse a file nobody has seen before, or hold it for a while
-// first. Holding stops whoever starts the file, so that happens in a thread beside Braid.
-const { Worker } = require('node:worker_threads')
+// Windows or a security program may hold a file nobody has seen before, for a minute or more, and
+// then refuse it. Holding stops whoever starts the file, so starter.js does it in a process of its
+// own while Braid goes on working.
+const path = require('node:path')
 
-const START = `
-const { workerData: { file, args, alive, wait }, parentPort } = require('node:worker_threads')
-const { spawn } = require('node:child_process')
-try {
-  const child = spawn(file, args, { detached: true, stdio: 'ignore', cwd: require('node:path').dirname(file) })
-  child.once('error', (error) => parentPort.postMessage({ code: error.code, message: error.message }))
-  child.once('spawn', () => {
-    if (!wait) setTimeout(() => { child.unref(); parentPort.postMessage({ ok: true }) }, alive)
-  })
-  child.once('exit', (exit) => parentPort.postMessage(wait && exit === 0 ? { ok: true } : { code: 'EXIT', message: 'It stopped right away (' + exit + ').' }))
-} catch (error) { parentPort.postMessage({ code: error.code, message: error.message }) }`
-
-/** Answers { ok } when it still runs after `alive` ms (or, with `wait`, has ended well), else { code, message }. */
-function launch(file, args, { alive = 1500, wait = false, patience = 5 * 60_000 } = {}) {
+function inOwnProcess(job, tell, patience) {
+  const { utilityProcess } = require('electron')
   return new Promise((resolve) => {
-    const worker = new Worker(START, { eval: true, workerData: { file, args, alive, wait } })
-    const end = (result) => { clearTimeout(timer); resolve(result) } // the worker is not stopped: it may be inside a start that is being held
+    const child = utilityProcess.fork(path.join(__dirname, 'starter.js'), [], { serviceName: 'Braid update' })
+    const end = (result) => { clearTimeout(timer); child.kill(); resolve(result) }
     const timer = setTimeout(() => end({ code: 'HELD', message: 'Windows or a security program is still holding it.' }), patience)
-    worker.once('message', end)
-    worker.once('error', (error) => end({ code: error.code, message: error.message }))
-    worker.unref()
+    child.on('message', (message) => (message.spawned ? tell('spawned') : end(message)))
+    child.once('exit', () => end({ code: 'GONE', message: 'The start was cut off.' }))
+    child.postMessage(job)
   })
+}
+
+/**
+ * Answers { ok } when it still runs after `alive` ms (or, with `wait`, has ended well), else { code, message }.
+ * A refused file is tried again, because it may have been checked by then. `tell` hears 'held' when it
+ * takes long, and 'spawned' the moment the installer runs.
+ */
+async function launch(file, args, { alive = 1500, wait = false, patience = 5 * 60_000, tries = 3, pause = 20_000, slow = 3000, tell = () => {}, note = () => {}, start = inOwnProcess } = {}) {
+  for (let n = 1; ; n++) {
+    const began = Date.now()
+    const timer = setTimeout(() => tell('held'), n > 1 ? 0 : slow)
+    const result = await start({ file, args, alive, wait, attempt: n }, (what) => { clearTimeout(timer); tell(what) }, patience)
+    clearTimeout(timer)
+    note(`attempt ${n}, ${Math.round((Date.now() - began) / 1000)} s: ${result.ok ? 'the installer runs' : `did not start: ${result.code} ${result.message}`}`)
+    if (result.ok || n >= tries || !['EACCES', 'EPERM', 'EBUSY', 'UNKNOWN'].includes(result.code)) return result
+    tell('held')
+    await new Promise((r) => setTimeout(r, pause))
+  }
 }
 module.exports = { launch }

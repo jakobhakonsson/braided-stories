@@ -144,7 +144,7 @@ async function copyFiles(id) {
   const since = projects.read(id).wordBehind
   if (!problem) {
     behind.delete(id); told.delete(id)
-    if (since) projects.write(id, { wordBehind: undefined })
+    if (since) { projects.write(id, { wordBehind: undefined }); note('Word files: up to date again') }
     return null
   }
   if (!since) projects.write(id, { wordBehind: Date.now() })
@@ -641,12 +641,15 @@ if (!app.requestSingleInstanceLock()) {
     updates = setUpUpdates({
       tell: (state) => command('update', state),
       note, data: DATA,
+      prepare: async () => {
+        await askWindowToSave()
+        await Promise.race([Promise.all([backup({ force: true }), copyToWord()]), new Promise((r) => setTimeout(r, PATIENCE))])
+      },
       leave: async () => {
         win.setEnabled(false) // or the last letters typed after saving would be lost
         if (store && !(await askWindowToSave())) { win.setEnabled(true); return false }
         if (!win.isFullScreen()) setSetting('bounds', win.getNormalBounds())
         closing = true
-        await finishFiles({ force: true })
         return true
       },
       back: () => { closing = false; win.setEnabled(true); showWindow() },
