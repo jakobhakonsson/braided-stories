@@ -17,7 +17,12 @@ export async function start(data) {
   if (process.env.SHOTS) process.on('uncaughtExceptionMonitor', () => console.log('page problems:', problems))
   return { app, page, problems, data }
 }
-export const kill = async ({ app }) => { const gone = new Promise((r) => app.process().once('exit', r)); app.process().kill('SIGKILL'); await gone }
+// Kills the app itself. On Windows, the process Playwright started can be only a wrapper around it.
+export const kill = async ({ app }) => {
+  const gone = new Promise((r) => app.process().once('exit', r))
+  process.kill(await app.evaluate(() => process.pid), 'SIGKILL')
+  await gone
+}
 export const quit = async ({ app }) => { const gone = new Promise((r) => app.process().once('exit', r)); await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close()).catch(() => {}); await gone }
 export const command = ({ app }, name, value) => app.evaluate(({ BrowserWindow }, [n, v]) => BrowserWindow.getAllWindows()[0].webContents.send('command', n, v), [name, value])
 export function query(data, sql, ...args) {

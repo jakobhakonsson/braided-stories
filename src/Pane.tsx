@@ -3,7 +3,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import type { Editor } from '@tiptap/react'
 import type { Chapter } from './api'
 import { Board } from './Board'
-import { ChapterEditor } from './ChapterEditor'
+import { ChapterEditor, roughHeight } from './ChapterEditor'
 import { useApp } from './context'
 import { dragSource, useDropList } from './drag'
 import { editorFor } from './hub'
@@ -141,7 +141,7 @@ function Lazy({ words, root, eager, children }: { words: number; root: React.Ref
     watch.observe(box.current!)
     return () => watch.disconnect()
   }, [near])
-  return near ? children : <div ref={box} style={{ height: 180 + words * 3.1 }} />
+  return near ? children : <div ref={box} style={{ height: 180 + roughHeight(words) }} />
 }
 
 /** The space between two chapters in the book: drop one here, or press + to put one in. */

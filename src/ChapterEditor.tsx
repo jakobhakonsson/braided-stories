@@ -7,6 +7,9 @@ import { load, register } from './hub'
 import { CharacterPicker } from './CharacterPicker'
 import { useApp } from './context'
 
+/** A guess at how tall a text will be, for chapters that are not loaded yet. */
+export const roughHeight = (words: number) => words * 3.1
+
 /** One chapter: whose it is, its title, its text. Every view is built from these. */
 export function ChapterEditor({ chapter, onActive, autoFocus, tools, onStep }: { chapter: Chapter; onActive: (id: string, editor: Editor) => void; autoFocus?: boolean; tools?: ReactNode; /** The cursor leaves the text at the bottom (1) or top (-1). */ onStep?: (direction: 1 | -1) => boolean }) {
   const { overview, act } = useApp()
@@ -58,6 +61,8 @@ export function ChapterEditor({ chapter, onActive, autoFocus, tools, onStep }: {
         <TitleField ref={title} chapter={chapter} onEnter={() => { editor?.view.focus(); editor?.commands.setTextSelection(1) }} />
       </header>
       {error && <p className="problem">This chapter could not be opened, so it is locked to protect it. {error}</p>}
+      {/* Hold the space until the text is here. Otherwise the next chapter slides into view, loads too, and so on through the whole book. */}
+      {!editor && !error && <div style={{ height: roughHeight(chapter.words) }} />}
       {editor && <><FormatMenu editor={editor} /><EditorContent editor={editor} className="text" /></>}
     </article>
   )
