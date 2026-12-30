@@ -1,7 +1,7 @@
 // The Characters tab, and the profile at the top of a character's own document.
 import { useEffect, useRef, useState } from 'react'
 import { store, type Character } from './api'
-import { Badge } from './Badge'
+import { initials } from './Badge'
 import { Chart } from './Chart'
 import { useApp } from './context'
 import { Icon, IconButton } from './ui'
@@ -39,45 +39,69 @@ function usePicture({ id, pictureAt }: Character) {
 
 function Portrait({ character }: { character: Character }) {
   const picture = usePicture(character)
-  return picture ? <img src={picture} alt="" draggable={false} /> : <span className="no-picture" style={{ '--accent': character.colour } as any}>{[...character.name.trim()][0]?.toUpperCase()}</span>
+  const { overview } = useApp()
+  return picture ? <img src={picture} alt="" draggable={false} /> : <span className="no-picture" style={{ '--accent': character.colour } as any}>{initials(overview.characters).get(character.id)}</span>
 }
+
+const NOT_BLANK = 'button, input, textarea, select, .popover, .note-editor, [data-link]'
 
 export function CharactersTab({ open, openChapter }: { open: (id: string, aside: boolean) => void; openChapter: (id: string, aside: boolean) => void }) {
   const { overview, act } = useApp()
   const [name, setName] = useState('')
-  const [shownId, setShown] = useState<string | null>(null) // whose box is open, above the chart
+  const [shownId, setShown] = useState<string | null>(null) // whose heading is open
   const shown = overview.characters.find((c) => c.id === shownId)
+  const root = useRef<HTMLDivElement>(null)
+  const blank = useRef(false) // the press began beside everything, so it is not the end of a drag or a selection
+  const added = useRef(false)
   const add = () => {
     const clean = name.trim()
     if (!clean) return
     const same = overview.characters.find((c) => c.name.toLowerCase() === clean.toLowerCase())
     setName('')
+    added.current = true
     if (same) setShown(same.id)
     else void act(async () => setShown(await store.createCharacter(clean)))
   }
+  const close = () => { const id = shownId; setShown(null); setTimeout(() => root.current?.querySelector<HTMLElement>(`[data-person="${id}"]`)?.focus({ preventScroll: true })) }
+
+  useEffect(() => {
+    if (!shown) return
+    const head = root.current?.querySelector<HTMLElement>('.head.open')
+    head?.querySelector<HTMLElement>(added.current ? 'textarea' : '.profile')?.focus({ preventScroll: true })
+    added.current = false
+    const timer = setTimeout(() => head?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }), 260) // when it has grown
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || (e.target as Element).closest?.('.note-editor, dialog') || document.querySelector(':popover-open')) return
+      e.stopPropagation(); close()
+    }
+    window.addEventListener('keydown', key, true)
+    return () => { clearTimeout(timer); window.removeEventListener('keydown', key, true) }
+  }, [shown?.id])
+
   const heading = (id: string) => {
     const c = overview.characters.find((x) => x.id === id)!
+    if (id === shownId) return (
+      <Profile character={c}>
+        <button type="button" className="read" onClick={(e) => open(id, e.ctrlKey)}>Read {c.name}’s chapters</button>
+        <IconButton icon="close" label="Close (Esc)" onClick={close} />
+      </Profile>
+    )
     return (
-      <button type="button" className="person" style={{ '--accent': c.colour } as any} title={c.description || undefined} aria-expanded={c.id === shownId}
-        onClick={(e) => (e.ctrlKey ? open(c.id, true) : setShown(c.id === shownId ? null : c.id))}>
+      <button type="button" className="person" data-person={id} title={c.description || undefined} aria-expanded={false}
+        onClick={(e) => (e.ctrlKey ? open(id, true) : setShown(id))}>
         <span className="portrait"><Portrait character={c} /></span>
-        <b><Badge id={c.id} /><span>{c.name}</span></b>
+        <b>{c.name}</b>
       </button>
     )
   }
   return (
-    <div className="characters" onKeyDown={(e) => { if (e.key === 'Escape' && shown) { e.stopPropagation(); setShown(null) } }}>
-    {shown && (
-      <Profile key={shown.id} character={shown}>
-        <button type="button" className="read" onClick={(e) => open(shown.id, e.ctrlKey)}>Read {shown.name}’s chapters</button>
-        <IconButton icon="close" label="Close (Esc)" onClick={() => setShown(null)} />
-      </Profile>
-    )}
-    <Chart heading={heading} openChapter={openChapter} tail={
-      <form className="new-character" onSubmit={(e) => { e.preventDefault(); add() }}>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New character" aria-label="New character" spellCheck={false} />
-        <button type="submit" className="primary" disabled={!name.trim()}>Add</button>
-      </form>} />
+    <div className="characters" ref={root} onPointerDown={(e) => { blank.current = !(e.target as Element).closest(NOT_BLANK) }}
+      onClick={(e) => { if (shown && blank.current && !(e.target as Element).closest(NOT_BLANK)) close() }}>
+      <Chart heading={heading} openId={shown?.id ?? null} openChapter={openChapter} tail={
+        <form className="new-character" onSubmit={(e) => { e.preventDefault(); add() }}>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New character" aria-label="New character" spellCheck={false} />
+          <button type="submit" className="primary" disabled={!name.trim()}>Add</button>
+        </form>} />
     </div>
   )
 }
@@ -93,7 +117,7 @@ export function Profile({ character, children }: { character: Character; childre
 
   const choose = (picked?: File | null) => { if (picked) void act(async () => store.updateCharacter(character.id, { picture: await shrink(picked) })) }
   return (
-    <section className="profile" aria-label={`About ${character.name}`} style={{ '--accent': character.colour } as any}
+    <section className="profile" tabIndex={-1} aria-label={`About ${character.name}`} style={{ '--accent': character.colour } as any}
       onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); choose(e.dataTransfer.files[0]) } }}>

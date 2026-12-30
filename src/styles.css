@@ -282,34 +282,45 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 .portrait img, .no-picture { width: 100%; height: 100%; object-fit: cover; display: grid; place-items: center; }
 .no-picture { background: color-mix(in oklab, var(--accent) 16%, var(--raised)); color: light-dark(var(--accent), color-mix(in oklab, var(--accent) 65%, white)); font: 600 34px/1 'Literata Variable', Georgia, serif; }
 .characters { height: 100%; display: flex; flex-direction: column; }
-.characters .profile { flex: none; width: min(680px, 100% - 32px); left: 0; margin: 16px 16px 4px; padding-right: 48px; }
-.characters .profile .about { padding-bottom: 32px; }
-.characters .profile textarea { max-height: 24vh; }
-.characters .read { position: absolute; left: 140px; bottom: 12px; padding: 4px 0; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--soft); }
-.characters .read:hover { text-decoration-color: currentColor; }
-.characters .profile > .icon-button { position: absolute; top: 10px; right: 10px; }
-.person[aria-expanded='true'] { background: var(--chosen); }
-.chart-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 16px 4px; }
+.chart-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 20px; }
 .switch { display: flex; padding: 2px; border-radius: 8px; background: var(--chosen); }
 .switch button { height: 26px; padding: 0 12px; border-radius: 6px; color: var(--soft); }
 .switch button:hover { color: var(--ink); }
 .switch button[aria-pressed='true'] { background: var(--raised); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px #0000002b; }
-.rule { stroke: var(--line); }
+.rule { stroke: color-mix(in oklab, var(--soft) 28%, transparent); }
 .place { position: absolute; left: 0; width: 36px; text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; }
 .loose-title { position: absolute; left: 0; margin: 0; padding: 8px 16px 0; border-top: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--soft); }
-.chart { flex: 1; min-height: 0; overflow: auto; }
-.canvas { position: relative; }
-.heads { position: sticky; top: 0; z-index: 4; display: flex; height: 122px; background: var(--desk); border-bottom: 1px solid var(--line); }
-.head { flex: none; padding: 10px 6px 8px; }
-.person { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; border-radius: 8px; padding: 6px; }
+/* In the middle as long as it fits. Larger than that, it starts at the top left, so all of it can be scrolled to. */
+.chart { flex: 1; min-height: 0; overflow: auto; display: grid; place-content: safe center; --move: .24s cubic-bezier(.3, .7, .2, 1); }
+.chart > .hint { max-width: 340px; text-align: center; line-height: 1.6; }
+.canvas { box-sizing: content-box; padding: 0 32px 40px; transition: width var(--move); }
+/* All as tall as the open one, so the dots of every column stay in their rows. */
+.heads { position: sticky; top: 0; z-index: 4; display: flex; align-items: flex-end; padding: 8px 0 22px; background: var(--desk); }
+.head { flex: none; height: 148px; padding: 0 8px; interpolate-size: allow-keywords; transition: width var(--move), height var(--move); }
+.head.open { height: auto; min-height: 148px; }
+.person { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; border-radius: 12px; padding: 10px 8px; }
 button.person:hover { background: var(--hover); }
-.person .portrait { width: 52px; height: 52px; border-radius: 50%; overflow: hidden; flex: none; }
-.person .no-picture { font-size: 20px; }
-.person b { display: flex; align-items: center; gap: 6px; max-width: 100%; font-weight: 600; }
-.person b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tail { width: 220px; padding: 0 16px; align-self: center; }
-.new-character { display: flex; gap: 6px; }
-.canvas > svg { position: absolute; top: 0; left: 0; }
+.person .portrait { width: 80px; height: 80px; border-radius: 50%; overflow: hidden; flex: none; border: 2px solid var(--accent); padding: 3px; }
+.person .portrait > * { border-radius: 50%; }
+.person .no-picture { font-size: 26px; }
+.person b { max-width: 100%; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The same heading, opened. */
+.head .profile { left: 0; width: auto; margin: 0; gap: 18px; padding: 16px; border-radius: 12px; overflow: hidden; animation: opened .24s ease; }
+.head .profile:focus { outline: 0; }
+.head .profile .about { padding-bottom: 30px; }
+.head .profile .name { width: calc(100% - 30px); }
+.head .profile textarea { max-height: 24vh; }
+.head .read { position: absolute; left: 138px; bottom: 14px; padding: 4px 0; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--soft); max-width: calc(100% - 154px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head .read:hover { text-decoration-color: currentColor; }
+.head .profile > .icon-button { position: absolute; top: 10px; right: 10px; }
+@keyframes opened { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .head .profile { animation: none; } }
+.body { position: relative; }
+.body > svg { position: absolute; top: 0; left: 0; overflow: visible; }
+.body path { transition: d var(--move); }
+.body path.draft { transition: none; }
+.dot, .more, .place { transition: left var(--move), top var(--move); }
+.new-character { display: flex; gap: 6px; margin-left: auto; }
 .chart path { fill: none; }
 .spine { stroke-width: 2; opacity: .35; }
 .link { cursor: pointer; outline: 0; }
@@ -317,7 +328,7 @@ button.person:hover { background: var(--hover); }
 .link .wide { stroke: transparent; stroke-width: 18; pointer-events: stroke; }
 .link.lit path:not(.wide) { stroke: var(--ink); stroke-width: 3; }
 .draft { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
-.dot { position: absolute; z-index: 1; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font: 600 11px/1 system-ui, sans-serif; display: grid; place-items: center; touch-action: none; cursor: pointer; }
+.dot { position: absolute; z-index: 1; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font: 600 12px/1 system-ui, sans-serif; display: grid; place-items: center; touch-action: none; cursor: pointer; }
 .dot::before { content: ''; position: absolute; inset: -8px; border-radius: 50%; } /* easier to hit */
 .dot.hollow { background: var(--desk); color: var(--ink); box-shadow: inset 0 0 0 2px var(--accent); }
 .dot.lit, .dot:hover { outline: 3px solid color-mix(in oklab, var(--accent) 40%, transparent); }
@@ -327,7 +338,7 @@ button.person:hover { background: var(--hover); }
 .tip { position: absolute; z-index: 3; translate: 0 -50%; display: grid; gap: 1px; width: max-content; max-width: 240px; padding: 6px 10px; border-radius: 7px; background: var(--raised); border: 1px solid var(--line); box-shadow: 0 4px 16px #0000002e; pointer-events: none; }
 .tip.note { translate: -50% calc(-100% - 10px); white-space: pre-wrap; overflow-wrap: anywhere; }
 .tip em { color: var(--soft); }
-.note-editor { position: absolute; z-index: 5; width: 260px; padding: 10px; display: grid; gap: 8px; border-radius: 9px; background: var(--raised); border: 1px solid var(--line); box-shadow: 0 6px 24px #0000003d; scroll-margin: 130px 12px 12px; }
+.note-editor { position: absolute; z-index: 5; width: 260px; padding: 10px; display: grid; gap: 8px; border-radius: 9px; background: var(--raised); border: 1px solid var(--line); box-shadow: 0 6px 24px #0000003d; scroll-margin: 190px 12px 12px; }
 .note-editor textarea { field-sizing: content; min-height: 52px; max-height: 200px; resize: none; background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; line-height: 1.4; }
 .note-editor div { display: flex; justify-content: space-between; align-items: center; }
 .note-editor .remove { display: flex; align-items: center; gap: 6px; color: var(--soft); padding: 6px; border-radius: 6px; }
