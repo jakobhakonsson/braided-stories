@@ -1,0 +1,112 @@
+// The hub: knows which chapters are open in an editor right now.
+//
+// It does two jobs.
+// 1. Saving. A moment after you pause typing (at most two seconds after you
+//    start), the chapter goes to disk. If that fails, it keeps trying and says so.
+// 2. Mirroring. If the same chapter is open twice, an edit in one is replayed
+//    in the other at once, before anything is saved.
+import type { Editor, JSONContent } from '@tiptap/core'
+import { bridge, store } from './api'
+
+const PAUSE = 400
+const LONGEST_WAIT = 2000
+const MIRRORED = 'mirrored'
+export const isMirrored = (tr: { getMeta(key: string): any }) => !!tr.getMeta(MIRRORED)
+
+const open = new Map<string, Set<Editor>>()
+const dirty = new Map<string, number>() // chapter id -> when the oldest unsaved change was made
+const held = new Map<string, JSONContent>() // unsaved text whose editor has been closed
+const timers = new Map<string, ReturnType<typeof setTimeout>>()
+const inFlight = new Set<Promise<boolean>>()
+
+export type SaveState = 'saved' | 'saving' | 'failed'
+let state: SaveState = 'saved'
+const stateListeners = new Set<() => void>()
+function setState(next: SaveState) {
+  if (next === state) return
+  if ((next === 'failed') !== (state === 'failed')) bridge.saveFailed(next === 'failed')
+  state = next
+  stateListeners.forEach((fn) => fn())
+}
+export const saveState = {
+  get: () => state,
+  subscribe: (fn: () => void) => { stateListeners.add(fn); return () => { stateListeners.delete(fn) } },
+}
+
+let onWords: (id: string, words: number) => void = () => {}
+export const setWordsListener = (fn: typeof onWords) => { onWords = fn }
+
+export const editorFor = (id: string) => open.get(id)?.values().next().value as Editor | undefined
+
+/** The newest text of a chapter, wherever it is: in an editor, waiting to be saved, or on disk. */
+export async function load(id: string): Promise<JSONContent> {
+  const here = () => editorFor(id)?.getJSON() ?? held.get(id)
+  return here() ?? store.content(id).then((fromDisk) => here() ?? fromDisk)
+}
+
+export function register(id: string, editor: Editor) {
+  if (!open.has(id)) open.set(id, new Set())
+  open.get(id)!.add(editor)
+
+  editor.on('transaction', ({ transaction, appendedTransactions }) => {
+    if (isMirrored(transaction)) return
+    const steps = [transaction, ...appendedTransactions].flatMap((tr) => tr.steps)
+    if (!steps.length) return
+    for (const other of open.get(id) ?? []) {
+      if (other === editor) continue
+      const tr = other.state.tr
+      steps.forEach((step) => tr.step(step))
+      other.view.dispatch(tr.setMeta(MIRRORED, true).setMeta('addToHistory', false))
+    }
+    markDirty(id)
+  })
+
+  return () => {
+    if (dirty.has(id)) held.set(id, editor.getJSON())
+    open.get(id)?.delete(editor)
+    if (!open.get(id)?.size) open.delete(id)
+    void save(id)
+  }
+}
+
+function markDirty(id: string) {
+  const since = dirty.get(id) ?? Date.now()
+  dirty.set(id, since)
+  if (state === 'saved') setState('saving')
+  clearTimeout(timers.get(id))
+  timers.set(id, setTimeout(() => save(id), Math.max(0, Math.min(PAUSE, since + LONGEST_WAIT - Date.now()))))
+}
+
+function save(id: string): Promise<boolean> {
+  clearTimeout(timers.get(id))
+  if (!dirty.has(id)) return Promise.resolve(true)
+  const doc = editorFor(id)?.getJSON() ?? held.get(id)
+  if (!doc) { dirty.delete(id); return Promise.resolve(true) }
+  dirty.delete(id)
+  const attempt = store.saveContent(id, doc).then(
+    ({ words }) => {
+      if (!dirty.has(id)) held.delete(id)
+      onWords(id, words)
+      if (!dirty.size) setState('saved')
+      return true
+    },
+    (error) => {
+      console.error('Save failed', error)
+      if (!dirty.has(id)) dirty.set(id, Date.now())
+      if (!editorFor(id) && !held.has(id)) held.set(id, doc)
+      setState('failed')
+      clearTimeout(timers.get(id))
+      timers.set(id, setTimeout(() => save(id), 2000))
+      return false
+    },
+  )
+  inFlight.add(attempt)
+  void attempt.finally(() => inFlight.delete(attempt))
+  return attempt
+}
+
+/** Save everything now. True means it is all on disk. */
+export async function saveAll(): Promise<boolean> {
+  await Promise.all([...inFlight, ...[...dirty.keys()].map(save)])
+  return dirty.size === 0
+}

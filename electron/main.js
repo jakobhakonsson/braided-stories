@@ -1,0 +1,290 @@
+// The main process: owns the window, the menu, the novel's file and the backups.
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, nativeTheme, session } = require('electron')
+const fs = require('node:fs')
+const path = require('node:path')
+const { Store } = require('./store')
+const { makeBackup, swapIn } = require('./backup')
+
+// Tests point this somewhere else so they never touch a real novel.
+if (process.env.BRAID_DATA) app.setPath('userData', process.env.BRAID_DATA)
+
+const DATA = app.getPath('userData')
+const DATABASE = path.join(DATA, 'novel.db')
+const SETTINGS = path.join(DATA, 'settings.json')
+const BACKUP_EVERY = 15 * 60_000
+
+let win = null
+let store = null
+let closing = false
+let saveIsFailing = false
+
+// -- settings --------------------------------------------------------------
+const settings = {
+  theme: 'system',
+  sidebar: true,
+  view: null,
+  bounds: null,
+  backupDir: process.env.BRAID_DATA ? path.join(DATA, 'Backups') : path.join(app.getPath('documents'), 'Braid backups'),
+}
+try { Object.assign(settings, JSON.parse(fs.readFileSync(SETTINGS, 'utf8'))) } catch { /* first run, or unreadable: use the defaults */ }
+function setSetting(key, value) {
+  settings[key] = value
+  fs.mkdirSync(DATA, { recursive: true })
+  fs.writeFileSync(SETTINGS + '.tmp', JSON.stringify(settings, null, 2))
+  fs.renameSync(SETTINGS + '.tmp', SETTINGS)
+}
+
+// -- backups ---------------------------------------------------------------
+let backupWarned = false
+function backup(options) {
+  try {
+    const made = makeBackup(store, settings.backupDir, options)
+    backupWarned = false
+    return made
+  } catch (error) {
+    console.error('Backup failed:', error)
+    if (!backupWarned && win) {
+      backupWarned = true
+      dialog.showMessageBox(win, {
+        type: 'warning', message: 'Braid could not make a backup.',
+        detail: `Your writing is still being saved, but the backup folder could not be used:\n${settings.backupDir}\n\n${error.message}\n\nYou can pick another folder in the ⋯ menu.`,
+      })
+    }
+    return null
+  }
+}
+
+async function chooseBackupFolder() {
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Folder for backups', properties: ['openDirectory', 'createDirectory'], defaultPath: settings.backupDir })
+  if (canceled) return
+  setSetting('backupDir', filePaths[0])
+  backup({ force: true })
+}
+
+async function pickBackup(parent) {
+  const options = { title: 'Choose a backup', defaultPath: settings.backupDir, properties: ['openFile'], filters: [{ name: 'Braid backup', extensions: ['braid'] }] }
+  const { canceled, filePaths } = await (parent ? dialog.showOpenDialog(parent, options) : dialog.showOpenDialog(options))
+  return canceled ? null : filePaths[0]
+}
+
+async function restoreBackup() {
+  const file = await pickBackup(win)
+  if (!file) return
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question', buttons: ['Restore', 'Cancel'], defaultId: 1, cancelId: 1,
+    message: `Replace the whole novel with “${path.basename(file, '.braid')}”?`,
+    detail: 'The novel as it is now is backed up first, so you can go back.',
+  })
+  if (response !== 0) return
+  if (!(await askWindowToSave())) return void dialog.showErrorBox('Nothing was replaced', 'Your latest changes could not be saved first.')
+  if (!backup({ force: true })) return void dialog.showErrorBox('Nothing was replaced', 'The current novel could not be backed up first.')
+  store.close()
+  try {
+    swapIn(file, DATABASE)
+  } catch (error) {
+    dialog.showErrorBox('That backup could not be used', `Nothing was replaced.\n\n${error.message}`)
+  }
+  store = new Store(DATABASE)
+  win.reload()
+}
+
+// -- opening the novel -----------------------------------------------------
+async function openStore() {
+  fs.mkdirSync(DATA, { recursive: true })
+  for (;;) {
+    try {
+      store = new Store(DATABASE)
+      return true
+    } catch (error) {
+      // Never start over with an empty novel here: that would look like everything was lost.
+      const { response } = await dialog.showMessageBox({
+        type: 'error', buttons: ['Restore a backup…', 'Show the files', 'Quit'], defaultId: 0, cancelId: 2,
+        message: 'Braid could not open your novel.', detail: `${error.message}\n\nNothing has been changed. The file is:\n${DATABASE}`,
+      })
+      if (response === 1) shell.showItemInFolder(DATABASE)
+      if (response !== 0) return false
+      const file = await pickBackup(null)
+      if (!file) continue
+      try { swapIn(file, DATABASE) } catch (e) { dialog.showErrorBox('That backup could not be used', e.message) }
+    }
+  }
+}
+
+// -- talking to the window -------------------------------------------------
+const ALLOWED = new Set([
+  'overview', 'content', 'createChapter', 'updateChapter', 'saveContent', 'deleteChapter', 'restoreChapter',
+  'snapshot', 'versions', 'versionContent', 'createCharacter', 'renameCharacter', 'deleteCharacter',
+  'placeChapter', 'unplaceChapter', 'createOrder', 'renameOrder', 'deleteOrder',
+])
+ipcMain.handle('store', (_event, method, args) => {
+  if (!ALLOWED.has(method)) throw new Error('Unknown request: ' + method)
+  return store[method](...args)
+})
+ipcMain.handle('settings', () => settings)
+ipcMain.handle('set-setting', (_event, key, value) => {
+  if (['sidebar', 'view'].includes(key)) setSetting(key, value)
+})
+ipcMain.on('toggle-full-screen', () => win.setFullScreen(!win.isFullScreen()))
+ipcMain.on('save-failed', (_event, failed) => { saveIsFailing = failed })
+ipcMain.on('open-menu', () => Menu.getApplicationMenu().popup({ window: win }))
+
+const command = (name, value) => win?.webContents.send('command', name, value)
+
+let tokens = 0
+function askWindowToSave() {
+  return new Promise((resolve) => {
+    const token = ++tokens
+    const finish = (ok) => {
+      clearTimeout(timer)
+      ipcMain.off('saved-now', onAnswer)
+      resolve(ok)
+    }
+    const onAnswer = (_event, answered, ok) => { if (answered === token) finish(ok) }
+    const timer = setTimeout(() => finish(false), 5000)
+    ipcMain.on('saved-now', onAnswer)
+    win.webContents.send('save-now', token)
+  })
+}
+
+// -- menu ------------------------------------------------------------------
+function setTheme(theme) {
+  setSetting('theme', theme)
+  nativeTheme.themeSource = theme
+}
+
+function buildMenu() {
+  const names = new Intl.DisplayNames(['en'], { type: 'language' })
+  const label = (code) => { try { return names.of(code) } catch { return code } }
+  const languages = session.defaultSession.availableSpellCheckerLanguages
+    .map((code) => ({ code, label: label(code) })).sort((a, b) => a.label.localeCompare(b.label))
+  const active = session.defaultSession.getSpellCheckerLanguages()
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {
+      label: 'File',
+      submenu: [
+        { label: 'New chapter', accelerator: 'CmdOrCtrl+N', click: () => command('new-chapter') },
+        { type: 'separator' },
+        {
+          label: 'Back up now',
+          click: async () => {
+            await askWindowToSave()
+            const made = backup({ force: true })
+            if (made) command('toast', 'Backup made')
+          },
+        },
+        { label: 'Open backup folder', click: () => { fs.mkdirSync(settings.backupDir, { recursive: true }); shell.openPath(settings.backupDir) } },
+        { label: 'Change backup folder…', click: chooseBackupFolder },
+        { label: 'Restore from a backup…', click: restoreBackup },
+        { type: 'separator' },
+        { label: 'Quit', accelerator: 'CmdOrCtrl+Q', click: () => win.close() },
+      ],
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { label: 'Undo', accelerator: 'CmdOrCtrl+Z', registerAccelerator: false, click: () => command('undo') },
+        { label: 'Redo', accelerator: 'CmdOrCtrl+Y', registerAccelerator: false, click: () => command('redo') },
+        { type: 'separator' },
+        { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle', label: 'Paste without formatting' },
+        { type: 'separator' },
+        { label: 'Find in chapter', accelerator: 'CmdOrCtrl+F', click: () => command('find') },
+        { label: 'Older versions of this chapter', accelerator: 'CmdOrCtrl+H', click: () => command('versions') },
+        { label: 'Deleted chapters', click: () => command('bin') },
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        { label: 'Sidebar', accelerator: 'CmdOrCtrl+\\', click: () => command('toggle-sidebar') },
+        { label: 'Full screen', accelerator: 'F11', click: () => win.setFullScreen(!win.isFullScreen()) },
+        { type: 'separator' },
+        { role: 'zoomIn', label: 'Larger', accelerator: 'CmdOrCtrl+=' }, { role: 'zoomOut', label: 'Smaller' }, { role: 'resetZoom', label: 'Normal size' },
+        { type: 'separator' },
+        ...[['system', 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']].map(([value, text]) => ({
+          label: text, type: 'radio', checked: settings.theme === value, click: () => setTheme(value),
+        })),
+      ],
+    },
+    {
+      label: 'Spelling',
+      submenu: languages.map(({ code, label: text }) => ({
+        label: text, type: 'checkbox', checked: active.includes(code),
+        click: (item) => {
+          const now = session.defaultSession.getSpellCheckerLanguages()
+          session.defaultSession.setSpellCheckerLanguages(item.checked ? [...now, code] : now.filter((c) => c !== code))
+        },
+      })),
+    },
+  ]))
+}
+
+function contextMenu(_event, params) {
+  if (!params.isEditable && !params.selectionText) return
+  const items = []
+  if (params.misspelledWord) {
+    for (const word of params.dictionarySuggestions.slice(0, 5)) items.push({ label: word, click: () => win.webContents.replaceMisspelling(word) })
+    if (!items.length) items.push({ label: 'No suggestions', enabled: false })
+    items.push({ label: 'Add to dictionary', click: () => session.defaultSession.addWordToSpellCheckerDictionary(params.misspelledWord) }, { type: 'separator' })
+  }
+  items.push({ role: 'cut', enabled: params.editFlags.canCut }, { role: 'copy', enabled: params.editFlags.canCopy }, { role: 'paste', enabled: params.editFlags.canPaste }, { role: 'pasteAndMatchStyle', label: 'Paste without formatting', enabled: params.editFlags.canPaste })
+  Menu.buildFromTemplate(items).popup({ window: win })
+}
+
+// -- window ----------------------------------------------------------------
+const titleBar = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#a9a9b2' : '#5c5c66', height: 40 })
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1200, height: 820, minWidth: 560, minHeight: 420, ...settings.bounds,
+    show: false, title: 'Braid',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#18181b' : '#ffffff',
+    titleBarStyle: 'hidden', titleBarOverlay: titleBar(),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true },
+  })
+  win.once('ready-to-show', () => win.show())
+  win.webContents.on('context-menu', contextMenu)
+  // The window shows our own page and nothing else.
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', (event) => event.preventDefault())
+  win.on('enter-full-screen', () => command('full-screen', true))
+  win.on('leave-full-screen', () => command('full-screen', false))
+
+  win.on('close', async (event) => {
+    if (closing) return
+    event.preventDefault()
+    closing = true
+    const saved = await askWindowToSave()
+    if (!saved) {
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'warning', buttons: ['Keep Braid open', 'Close anyway'], defaultId: 0, cancelId: 0,
+        message: 'Your latest changes could not be saved.', detail: 'If you close now, they are lost. Copy the text somewhere else first.',
+      })
+      if (response === 0) { closing = false; return }
+    }
+    if (!win.isFullScreen()) setSetting('bounds', win.getNormalBounds())
+    backup()
+    win.destroy()
+  })
+  win.on('closed', () => { win = null })
+  win.webContents.on('render-process-gone', () => { if (win && !closing) win.reload() })
+  win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
+}
+
+// -- start -----------------------------------------------------------------
+// Two copies of the app writing to one file would overwrite each other's work.
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } })
+  app.whenReady().then(async () => {
+    nativeTheme.themeSource = settings.theme
+    if (!(await openStore())) return app.quit()
+    buildMenu()
+    createWindow()
+    nativeTheme.on('updated', () => { if (process.platform !== 'darwin') win?.setTitleBarOverlay?.(titleBar()) })
+    backup()
+    setInterval(() => { if (!saveIsFailing) backup() }, BACKUP_EVERY)
+  })
+  app.on('window-all-closed', () => { try { store?.close() } finally { app.quit() } })
+}

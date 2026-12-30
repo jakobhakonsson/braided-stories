@@ -1,0 +1,144 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { Store, countWords } = require('../electron/store')
+const { makeBackup, listBackups, backupsToDelete, swapIn } = require('../electron/backup')
+
+const doc = (...lines) => ({ type: 'doc', content: lines.map((text) => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : undefined })) })
+function setup() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'braid-'))
+  const clock = { t: Date.UTC(2026, 0, 1) }
+  const file = path.join(dir, 'novel.db')
+  const store = new Store(file, { now: () => clock.t })
+  return { dir, file, store, clock, order: store.overview().orders[0].id }
+}
+
+test('a new novel starts with one empty chapter, and text survives reopening', () => {
+  const { store, file } = setup()
+  const [chapter] = store.overview().chapters
+  store.saveContent(chapter.id, doc('Snow fell on the wall.'))
+  store.close()
+  const again = new Store(file)
+  assert.equal(again.content(chapter.id).content[0].content[0].text, 'Snow fell on the wall.')
+  assert.equal(again.overview().chapters[0].words, 5)
+})
+
+test('older versions: every five minutes, and before any large deletion', () => {
+  const { store, clock } = setup()
+  const id = store.overview().chapters[0].id
+  const long = 'word '.repeat(100)
+  store.saveContent(id, doc(long))
+  assert.equal(store.versions(id).length, 0, 'an empty chapter is not worth a version')
+  clock.t += 1000
+  store.saveContent(id, doc(long + 'a')) // nothing kept yet, so keep one
+  clock.t += 1000
+  store.saveContent(id, doc(long + 'ab')) // too soon
+  assert.equal(store.versions(id).length, 1)
+  clock.t += 1000
+  store.saveContent(id, doc('')) // everything deleted
+  assert.equal(store.versions(id).length, 2)
+  assert.match(store.versionContent(store.versions(id)[0].id).content[0].content[0].text, /ab$/)
+})
+
+test('versions are thinned with age', () => {
+  const { store, clock } = setup()
+  const id = store.overview().chapters[0].id
+  for (let i = 0; i < 60; i++) { store.saveContent(id, doc('draft ' + i)); clock.t += 5 * 60_000 }
+  assert.ok(store.versions(id).length > 50)
+  clock.t += 2 * 86_400_000
+  store.saveContent(id, doc('x')); clock.t += 300_000; store.saveContent(id, doc('y'))
+  assert.ok(store.versions(id).length <= 9, String(store.versions(id).length))
+})
+
+test('one chapter, many views: placing never copies text', () => {
+  const { store, order } = setup()
+  const a = store.overview().chapters[0].id
+  const anna = store.createCharacter('Anna')
+  const b = store.createChapter({ characterId: anna, title: 'B' })
+  const c = store.createChapter({ orderId: order, afterId: a, title: 'C' })
+  assert.deepEqual(store.overview().orders[0].chapterIds, [a, c], 'B is unplaced')
+  store.placeChapter(order, b, c)
+  assert.deepEqual(store.overview().orders[0].chapterIds, [a, b, c])
+  const second = store.createOrder('Alternative', order)
+  store.placeChapter(second, c, a)
+  assert.deepEqual(store.overview().orders.map((o) => o.chapterIds), [[a, b, c], [c, a, b]])
+  store.unplaceChapter(second, a)
+  assert.deepEqual(store.overview().orders[1].chapterIds, [c, b])
+  assert.equal(store.overview().chapters.length, 3)
+})
+
+test('a deleted chapter comes back in the same place', () => {
+  const { store, order } = setup()
+  const a = store.overview().chapters[0].id
+  const b = store.createChapter({ orderId: order })
+  const c = store.createChapter({ orderId: order })
+  store.deleteChapter(b)
+  assert.deepEqual(store.overview().orders[0].chapterIds, [a, c])
+  store.placeChapter(order, c, a)
+  store.placeChapter(order, c, null)
+  store.restoreChapter(b)
+  assert.deepEqual(store.overview().orders[0].chapterIds, [a, b, c])
+})
+
+test('deleting a character keeps the chapters', () => {
+  const { store } = setup()
+  const anna = store.createCharacter('Anna')
+  const id = store.createChapter({ characterId: anna })
+  store.deleteCharacter(anna)
+  assert.equal(store.overview().chapters.find((c) => c.id === id).characterId, null)
+})
+
+test('garbage is refused and a failed write changes nothing', () => {
+  const { store } = setup()
+  const id = store.overview().chapters[0].id
+  store.saveContent(id, doc('safe'))
+  assert.throws(() => store.saveContent(id, null))
+  assert.throws(() => store.placeChapter('no-such-order', id))
+  assert.equal(store.overview().chapters[0].words, 1)
+  store.saveContent(id, doc('still works'))
+})
+
+test('backup only when something changed, and restoring brings the text back', () => {
+  const { dir, store, file } = setup()
+  const backups = path.join(dir, 'backups')
+  const id = store.overview().chapters[0].id
+  store.saveContent(id, doc('the good text & <more>'))
+  const backup = makeBackup(store, backups)
+  assert.ok(fs.existsSync(backup))
+  assert.equal(makeBackup(store, backups), null)
+  assert.match(fs.readFileSync(path.join(backups, 'Readable copy.html'), 'utf8'), /the good text &amp; &lt;more&gt;/)
+  store.saveContent(id, doc('ruined'))
+  store.close()
+  swapIn(backup, file)
+  assert.match(JSON.stringify(new Store(file).content(id)), /the good text/)
+  assert.equal(fs.readdirSync(dir).filter((f) => f.includes('.replaced-')).length, 1)
+})
+
+test('a damaged or foreign backup is refused and the current novel is untouched', () => {
+  const { dir, store, file } = setup()
+  store.saveContent(store.overview().chapters[0].id, doc('mine'))
+  store.close()
+  const bad = path.join(dir, 'bad.braid')
+  fs.writeFileSync(bad, 'not a database, but long enough to look like something'.repeat(50))
+  assert.throws(() => swapIn(bad, file))
+  assert.equal(new Store(file).overview().chapters[0].words, 1)
+})
+
+test('old backups are pruned but recent, daily and monthly ones stay', () => {
+  const names = []
+  for (let day = 0; day < 200; day++) for (const h of ['20', '12']) {
+    const d = new Date(Date.UTC(2026, 11, 30) - day * 86_400_000).toISOString().slice(0, 10)
+    names.push(`Braid ${d} ${h}.00.00.braid`)
+  }
+  const gone = new Set(backupsToDelete(names, new Date('2026-12-30T21:00:00')))
+  const kept = names.filter((n) => !gone.has(n))
+  assert.ok(names.slice(0, 20).every((n) => !gone.has(n)))
+  assert.ok(kept.length < 85, String(kept.length))
+  assert.ok(kept.some((n) => n.startsWith('Braid 2026-07')))
+})
+
+test('words are counted across languages', () => {
+  assert.equal(countWords('Don’t go – the well-known Åse sagde: “nej”.'), 7)
+})

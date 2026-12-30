@@ -1,0 +1,24 @@
+// The bridge between the window (a web page, which may not touch your files)
+// and the main process (which may). The page can call only what is listed here.
+const { contextBridge, ipcRenderer } = require('electron')
+
+contextBridge.exposeInMainWorld('braid', {
+  store: (method, ...args) => ipcRenderer.invoke('store', method, args),
+  settings: () => ipcRenderer.invoke('settings'),
+  setSetting: (key, value) => ipcRenderer.invoke('set-setting', key, value),
+  openMenu: () => ipcRenderer.send('open-menu'),
+  toggleFullScreen: () => ipcRenderer.send('toggle-full-screen'),
+  saveFailed: (failed) => ipcRenderer.send('save-failed', failed),
+  onCommand: (fn) => {
+    const listener = (_event, command, value) => fn(command, value)
+    ipcRenderer.on('command', listener)
+    return () => ipcRenderer.off('command', listener)
+  },
+  // The main process asks "is everything saved?" before closing, and waits for the answer.
+  onSaveNow: (fn) =>
+    ipcRenderer.on('save-now', async (_event, token) => {
+      let ok = false
+      try { ok = await fn() } catch (error) { console.error(error) }
+      ipcRenderer.send('saved-now', token, ok)
+    }),
+})

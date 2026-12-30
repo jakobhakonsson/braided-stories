@@ -1,0 +1,46 @@
+// Typed names for what the main process offers (see electron/preload.js).
+import type { JSONContent } from '@tiptap/core'
+
+export type Character = { id: string; name: string; colour: string }
+export type Chapter = { id: string; characterId: string | null; title: string; synopsis: string; words: number; updatedAt: number }
+export type Order = { id: string; name: string; chapterIds: string[] }
+export type Overview = { characters: Character[]; chapters: Chapter[]; bin: Chapter[]; orders: Order[] }
+export type Version = { id: string; words: number; at: number }
+
+type Store = {
+  overview(): Overview
+  content(id: string): JSONContent
+  createChapter(options: { characterId?: string | null; title?: string; content?: JSONContent; orderId?: string | null; afterId?: string | null }): string
+  updateChapter(id: string, fields: Partial<Pick<Chapter, 'title' | 'synopsis' | 'characterId'>>): void
+  saveContent(id: string, doc: JSONContent): { words: number }
+  deleteChapter(id: string): void
+  restoreChapter(id: string): void
+  snapshot(id: string): void
+  versions(id: string): Version[]
+  versionContent(id: string): JSONContent
+  createCharacter(name: string): string
+  renameCharacter(id: string, name: string): void
+  deleteCharacter(id: string): void
+  placeChapter(orderId: string, id: string, beforeId?: string | null): void
+  unplaceChapter(orderId: string, id: string, beforeId?: string | null): void
+  createOrder(name: string, copyFrom?: string | null): string
+  renameOrder(id: string, name: string): void
+  deleteOrder(id: string): void
+}
+
+type Bridge = {
+  store(method: string, ...args: unknown[]): Promise<any>
+  settings(): Promise<Record<string, any>>
+  setSetting(key: string, value: unknown): Promise<void>
+  openMenu(): void
+  toggleFullScreen(): void
+  saveFailed(failed: boolean): void
+  onCommand(fn: (command: string, value?: any) => void): () => void
+  onSaveNow(fn: () => Promise<boolean>): void
+}
+export const bridge = (window as any).braid as Bridge
+
+/** store.overview() etc. Each call travels to the main process, so each returns a promise. */
+export const store = new Proxy({} as any, {
+  get: (_t, method: string) => (...args: unknown[]) => bridge.store(method, ...args),
+}) as { [K in keyof Store]: (...args: Parameters<Store[K]>) => Promise<ReturnType<Store[K]>> }

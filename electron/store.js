@@ -1,0 +1,292 @@
+// The store: the only code that touches the database file.
+//
+// The key idea of the app lives in this file. A chapter's text is saved ONCE,
+// in the `chapters` table. A book order is only a list of chapter ids. "Anna's
+// document" and "the book" are therefore not files that must be kept in sync:
+// they are two ways of asking for the same rows.
+const { DatabaseSync } = require('node:sqlite')
+const { randomUUID } = require('node:crypto')
+
+const APPLICATION_ID = 0x42524144 // "BRAD": marks a file as one of ours
+const SCHEMA_VERSION = 1
+
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+const SNAPSHOT_EVERY = 5 * MINUTE // while writing, keep an older version this often
+const BIG_DELETION = 100 // characters removed in one save: always keep the text before it
+
+const COLOURS = ['#3b6fd4', '#c2513f', '#2f8a63', '#8a56c2', '#b7791f', '#1f8a9c', '#c24a86', '#6b7a2a', '#5b6678', '#a0522d']
+
+const MIGRATIONS = [
+  `
+  CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE characters (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, colour TEXT NOT NULL, rank INTEGER NOT NULL
+  );
+  CREATE TABLE chapters (
+    id TEXT PRIMARY KEY,
+    character_id TEXT REFERENCES characters(id) ON DELETE SET NULL,
+    title TEXT NOT NULL DEFAULT '',
+    synopsis TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL,            -- the text, as Tiptap JSON
+    words INTEGER NOT NULL DEFAULT 0,
+    rank INTEGER NOT NULL,            -- order among chapters not placed in a book
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER                -- set = in the bin; the text is kept
+  );
+  CREATE TABLE orders (id TEXT PRIMARY KEY, name TEXT NOT NULL, rank INTEGER NOT NULL);
+  CREATE TABLE order_items (
+    order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    chapter_id TEXT NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (order_id, chapter_id)
+  );
+  CREATE TABLE versions (
+    id TEXT PRIMARY KEY,
+    chapter_id TEXT NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+    content TEXT NOT NULL, words INTEGER NOT NULL, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX versions_by_chapter ON versions(chapter_id, created_at);
+  `,
+]
+
+const emptyDoc = () => ({ type: 'doc', content: [{ type: 'paragraph', attrs: { id: randomUUID() } }] })
+
+/** Plain text of a document, one line per paragraph. */
+function plainText(node) {
+  if (node.type === 'text') return node.text
+  if (node.type === 'hardBreak') return '\n'
+  if (!node.content) return ''
+  const block = node.type === 'doc' || node.type === 'blockquote'
+  return node.content.map(plainText).join(block ? '\n' : '')
+}
+const countWords = (text) => (text.match(/[\p{L}\p{N}]+(?:['’\-.,][\p{L}\p{N}]+)*/gu) || []).length
+
+class Store {
+  constructor(file, { now = Date.now } = {}) {
+    this.file = file
+    this.now = now
+    this.db = new DatabaseSync(file)
+    try {
+      // FULL: when a save returns, the bytes are on the disk, even if the power goes.
+      this.db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;')
+      this.migrate()
+    } catch (error) {
+      this.db.close()
+      throw error
+    }
+  }
+
+  // -- plumbing ------------------------------------------------------------
+  one(sql, ...args) { return this.db.prepare(sql).get(...args) }
+  all(sql, ...args) { return this.db.prepare(sql).all(...args) }
+  run(sql, ...args) { return this.db.prepare(sql).run(...args) }
+
+  /** Everything inside happens completely or not at all. */
+  write(fn) {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const result = fn()
+      this.run(`INSERT INTO meta VALUES ('revision', 1) ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + 1`)
+      this.db.exec('COMMIT')
+      return result
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+  }
+
+  migrate() {
+    const version = this.one('PRAGMA user_version').user_version
+    const appId = this.one('PRAGMA application_id').application_id
+    const tables = this.one('SELECT count(*) AS n FROM sqlite_schema').n
+    if (tables > 0 && appId !== APPLICATION_ID) throw new Error('This file was not made by Braid.')
+    if (version > SCHEMA_VERSION) throw new Error('This file was made by a newer version of Braid.')
+    const check = this.one('PRAGMA quick_check')
+    if (check.quick_check !== 'ok') throw new Error('The file is damaged: ' + check.quick_check)
+    if (version === SCHEMA_VERSION) return
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      for (let v = version; v < SCHEMA_VERSION; v++) this.db.exec(MIGRATIONS[v])
+      this.db.exec(`PRAGMA application_id = ${APPLICATION_ID}; PRAGMA user_version = ${SCHEMA_VERSION}`)
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+    if (version === 0) {
+      const orderId = randomUUID()
+      this.write(() => this.run('INSERT INTO orders VALUES (?, ?, 0)', orderId, 'Order 1'))
+      this.createChapter({ orderId })
+    }
+  }
+
+  revision() { return Number(this.one(`SELECT value FROM meta WHERE key = 'revision'`)?.value ?? 0) }
+  close() { this.db.close() }
+
+  // -- reading -------------------------------------------------------------
+  /** Everything except the chapter texts, which are loaded one by one. */
+  overview() {
+    const chapter = `SELECT id, character_id AS characterId, title, synopsis, words, updated_at AS updatedAt FROM chapters`
+    return {
+      characters: this.all('SELECT id, name, colour FROM characters ORDER BY rank'),
+      chapters: this.all(`${chapter} WHERE deleted_at IS NULL ORDER BY rank`),
+      bin: this.all(`${chapter} WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC`),
+      orders: this.all('SELECT id, name FROM orders ORDER BY rank').map((order) => ({
+        ...order,
+        chapterIds: this.all(
+          `SELECT chapter_id FROM order_items JOIN chapters ON chapters.id = chapter_id
+           WHERE order_id = ? AND deleted_at IS NULL ORDER BY position`, order.id).map((r) => r.chapter_id),
+      })),
+    }
+  }
+
+  content(id) {
+    const row = this.one('SELECT content FROM chapters WHERE id = ?', id)
+    if (!row) throw new Error('That chapter no longer exists.')
+    return JSON.parse(row.content)
+  }
+
+  // -- chapters ------------------------------------------------------------
+  /** With an orderId the chapter is placed in that book: after `afterId`, or last. */
+  createChapter({ characterId = null, title = '', content = emptyDoc(), orderId = null, afterId = null } = {}) {
+    const id = randomUUID()
+    const now = this.now()
+    this.write(() => {
+      const rank = this.one('SELECT coalesce(max(rank), 0) + 1 AS r FROM chapters').r
+      this.run(
+        `INSERT INTO chapters (id, character_id, title, content, words, rank, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, characterId, title, JSON.stringify(content), countWords(plainText(content)), rank, now, now)
+      if (orderId) {
+        const ids = this.orderIds(orderId)
+        const at = ids.indexOf(afterId)
+        ids.splice(at < 0 ? ids.length : at + 1, 0, id)
+        this.writeOrder(orderId, ids)
+      }
+    })
+    return id
+  }
+
+  updateChapter(id, fields) {
+    const columns = { title: 'title', synopsis: 'synopsis', characterId: 'character_id' }
+    this.write(() => {
+      for (const [key, column] of Object.entries(columns)) {
+        if (key in fields) this.run(`UPDATE chapters SET ${column} = ?, updated_at = ? WHERE id = ?`, fields[key], this.now(), id)
+      }
+    })
+  }
+
+  saveContent(id, doc) {
+    const row = this.one('SELECT content, words FROM chapters WHERE id = ?', id)
+    if (!row) throw new Error('That chapter no longer exists.')
+    if (doc?.type !== 'doc') throw new Error('Refused to save something that is not a chapter.')
+    const content = JSON.stringify(doc)
+    if (content === row.content) return { words: row.words }
+    const text = plainText(doc)
+    const words = countWords(text)
+    this.write(() => {
+      const last = this.one('SELECT max(created_at) AS at FROM versions WHERE chapter_id = ?', id).at ?? 0
+      const removed = plainText(JSON.parse(row.content)).length - text.length
+      if (this.now() - last >= SNAPSHOT_EVERY || removed >= BIG_DELETION) this.keepVersion(id)
+      this.run('UPDATE chapters SET content = ?, words = ?, updated_at = ? WHERE id = ?', content, words, this.now(), id)
+    })
+    return { words }
+  }
+
+  deleteChapter(id) { this.write(() => this.run('UPDATE chapters SET deleted_at = ? WHERE id = ?', this.now(), id)) }
+  restoreChapter(id) { this.write(() => this.run('UPDATE chapters SET deleted_at = NULL WHERE id = ?', id)) }
+
+  // -- older versions ------------------------------------------------------
+  /** Copy the text as it is on disk right now into the version list. */
+  keepVersion(id) {
+    const now = this.now()
+    const row = this.one('SELECT content, words FROM chapters WHERE id = ?', id)
+    const last = this.one('SELECT content FROM versions WHERE chapter_id = ? ORDER BY created_at DESC, rowid DESC', id)
+    if (row.content === last?.content || plainText(JSON.parse(row.content)).trim() === '') return
+    this.run('INSERT INTO versions VALUES (?, ?, ?, ?, ?)', randomUUID(), id, row.content, row.words, now)
+    this.thinVersions(id, now)
+  }
+  snapshot(id) { this.write(() => this.keepVersion(id)) }
+
+  /** Keep everything from the last day, then one an hour for a week, then one a day. */
+  thinVersions(id, now) {
+    const seen = new Set()
+    for (const v of this.all('SELECT id, created_at AS at FROM versions WHERE chapter_id = ? ORDER BY created_at DESC, rowid DESC', id)) {
+      const age = now - v.at
+      if (age < DAY) continue
+      const slot = age < 7 * DAY ? 'h' + Math.floor(v.at / HOUR) : 'd' + Math.floor(v.at / DAY)
+      if (seen.has(slot)) this.run('DELETE FROM versions WHERE id = ?', v.id)
+      seen.add(slot)
+    }
+  }
+
+  versions(id) {
+    return this.all('SELECT id, words, created_at AS at FROM versions WHERE chapter_id = ? ORDER BY created_at DESC, rowid DESC', id)
+  }
+  versionContent(id) { return JSON.parse(this.one('SELECT content FROM versions WHERE id = ?', id).content) }
+
+  // -- characters ----------------------------------------------------------
+  createCharacter(name) {
+    const id = randomUUID()
+    this.write(() => {
+      const rank = this.one('SELECT coalesce(max(rank), -1) + 1 AS r FROM characters').r
+      this.run('INSERT INTO characters VALUES (?, ?, ?, ?)', id, name, COLOURS[rank % COLOURS.length], rank)
+    })
+    return id
+  }
+  renameCharacter(id, name) { this.write(() => this.run('UPDATE characters SET name = ? WHERE id = ?', name, id)) }
+  /** Their chapters stay; they just no longer belong to anyone. */
+  deleteCharacter(id) { this.write(() => this.run('DELETE FROM characters WHERE id = ?', id)) }
+
+  // -- book orders ---------------------------------------------------------
+  /** Includes chapters in the bin, so a restored chapter returns to its old place. */
+  orderIds(orderId) {
+    return this.all('SELECT chapter_id FROM order_items WHERE order_id = ? ORDER BY position', orderId).map((r) => r.chapter_id)
+  }
+  writeOrder(orderId, ids) {
+    this.run('DELETE FROM order_items WHERE order_id = ?', orderId)
+    ids.forEach((id, position) => this.run('INSERT INTO order_items VALUES (?, ?, ?)', orderId, id, position))
+  }
+
+  /** Put a chapter before `beforeId` in a book (null = last). Moves it if it is already there. */
+  placeChapter(orderId, id, beforeId = null) {
+    if (id === beforeId) return
+    this.write(() => {
+      const ids = this.orderIds(orderId).filter((other) => other !== id)
+      const at = ids.indexOf(beforeId)
+      ids.splice(at < 0 ? ids.length : at, 0, id)
+      this.writeOrder(orderId, ids)
+    })
+  }
+  /** Take a chapter out of a book. Its text is untouched. `beforeId` sorts it among the unplaced ones. */
+  unplaceChapter(orderId, id, beforeId) {
+    this.write(() => {
+      this.run('DELETE FROM order_items WHERE order_id = ? AND chapter_id = ?', orderId, id)
+      if (beforeId === undefined || beforeId === id) return
+      const ids = this.all('SELECT id FROM chapters ORDER BY rank').map((r) => r.id).filter((other) => other !== id)
+      const at = ids.indexOf(beforeId)
+      ids.splice(at < 0 ? ids.length : at, 0, id)
+      ids.forEach((chapter, rank) => this.run('UPDATE chapters SET rank = ? WHERE id = ?', rank + 1, chapter))
+    })
+  }
+
+  createOrder(name, copyFrom = null) {
+    const id = randomUUID()
+    this.write(() => {
+      const rank = this.one('SELECT coalesce(max(rank), -1) + 1 AS r FROM orders').r
+      this.run('INSERT INTO orders VALUES (?, ?, ?)', id, name, rank)
+      if (copyFrom) this.writeOrder(id, this.orderIds(copyFrom))
+    })
+    return id
+  }
+  renameOrder(id, name) { this.write(() => this.run('UPDATE orders SET name = ? WHERE id = ?', name, id)) }
+  deleteOrder(id) {
+    if (this.one('SELECT count(*) AS n FROM orders').n === 1) throw new Error('A book needs at least one order.')
+    this.write(() => this.run('DELETE FROM orders WHERE id = ?', id))
+  }
+}
+
+module.exports = { Store, plainText, countWords, emptyDoc }
