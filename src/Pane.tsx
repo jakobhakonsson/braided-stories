@@ -5,6 +5,7 @@ import type { Chapter } from './api'
 import { Badge } from './Badge'
 import { Board } from './Board'
 import { ChapterEditor, roughHeight } from './ChapterEditor'
+import { CharactersTab, Profile } from './Characters'
 import { useApp } from './context'
 import { dragSource, useDropList } from './drag'
 import { editorFor } from './hub'
@@ -24,15 +25,17 @@ type Props = {
   onEditorGone: (editor: Editor) => void
   /** The chapter picked on the corkboard, and how to open one from there. */
   current: string | null
+  openCharacter: (id: string, aside: boolean) => void
   openChapter: (id: string, aside: boolean) => void
   ref: Ref<PaneHandle>
 }
 
-export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEditor, onEditorGone, current, openChapter, ref }: Props) {
+export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEditor, onEditorGone, current, openChapter, openCharacter, ref }: Props) {
   const { overview, order, place, unplace, createChapter } = useApp()
   const scroller = useRef<HTMLDivElement>(null)
   const chapters = chaptersIn(view, overview, order)
   const isDocument = view.kind === 'book' || view.kind === 'character'
+  const character = view.kind === 'character' ? overview.characters.find((c) => c.id === view.id) : undefined
   const viewKey = JSON.stringify(view)
   const stopChasing = useRef(() => {})
 
@@ -112,6 +115,8 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
       {split && <header className="pane-head"><b>{viewName(view, overview, order)}</b><IconButton icon="close" label="Close this side" onClick={onClose} /></header>}
       <div className="scroll" ref={scroller} onScroll={() => report.current()}>
         {view.kind === 'book' && <Gap before={chapters[0]?.id ?? null} after={null} first />}
+        {view.kind === 'characters' && <CharactersTab open={openCharacter} />}
+        {character && <Profile key={character.id} character={character} />}
         {view.kind === 'board' && <Board current={current} onCurrent={onCurrent} open={openChapter} />}
         {view.kind !== 'board' && chapters.map((c, i) => (
           <div key={c.id} data-section={c.id} className={isDocument ? 'section' : ''}>
@@ -123,7 +128,7 @@ export function Pane({ view, split, focused, onFocus, onClose, onCurrent, onEdit
             {view.kind === 'book' && <Gap before={chapters[i + 1]?.id ?? null} after={c.id} />}
           </div>
         ))}
-        {!chapters.length && view.kind !== 'board' && (
+        {!chapters.length && isDocument && (
           <div className="nothing">
             <p>{view.kind === 'character' ? 'No chapters for this character yet.' : 'No chapters in this book order yet.'}</p>
             <button type="button" className="primary" onClick={() => createChapter(view.kind === 'character' ? { characterId: view.id, placed: false } : { placed: true })}>New chapter</button>

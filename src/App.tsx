@@ -130,7 +130,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     createChapter: ({ characterId, placed, afterId }) => void act(async () => {
       const id = await store.createChapter({ characterId, orderId: placed ? order.id : null, afterId })
       setOverview(await store.overview())
-      if (focused.view.kind === 'chapter') show(focused.key, { kind: 'chapter', id })
+      if (['chapter', 'characters'].includes(focused.view.kind)) show(focused.key, { kind: 'chapter', id })
       else scrollSoon(focused.key, id, true)
     }),
     deleteChapter: (id) => void act(async () => {
@@ -177,11 +177,12 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     split,
     comment,
     'resolved-comments': () => { setShowResolved(!showResolved); toast(showResolved ? 'Resolved comments are hidden' : 'Showing resolved comments') },
-    find: () => { if (focused.view.kind !== 'board') setFinding(true) },
+    find: () => { if (!['board', 'characters'].includes(focused.view.kind)) setFinding(true) },
+    characters: () => show(focused.key, { kind: 'characters' }),
     board: () => show(focused.key, { kind: 'board' }),
     versions: () => { if (chapter) setDialog('versions') },
     bin: () => setDialog('bin'),
-    export: () => { setExportView(focused.view); setDialog('export') },
+    export: () => { setExportView(focused.view.kind === 'characters' ? { kind: 'book' } : focused.view); setDialog('export') },
     import: (files: ImportFile[]) => setImporting(files),
     undo: () => active.current?.commands.undo(),
     redo: () => active.current?.commands.redo(),
@@ -218,14 +219,14 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
                 onFocus={() => setFocusedKey(p.key)} onClose={() => closePane(p.key)}
                 onCurrent={(id) => { if (p.current !== id) change(p.key, { current: id }) }} onEditor={(next) => { active.current = next; setEditor(next) }}
                 onEditorGone={(old) => { if (active.current === old) active.current = null; setEditor((now) => (now === old ? null : now)) }}
-                current={p.current} openChapter={(id, aside) => open({ kind: 'chapter', id }, aside)} />
+                current={p.current} openCharacter={(id, aside) => open({ kind: 'character', id }, aside)} openChapter={(id, aside) => open({ kind: 'chapter', id }, aside)} />
             ))}
           </div>
           <footer className="status">
             {saving === 'failed'
               ? <strong role="alert">Not saved. Braid keeps trying; don’t close it yet.</strong>
               : <>{chapter && <span>{words(chapter.words)}</span>}
-                  {focused.view.kind !== 'chapter' && <span>{number(sum(inView))} in this {focused.view.kind !== 'character' ? 'book' : 'document'}</span>}
+                  {!['chapter', 'characters'].includes(focused.view.kind) && <span>{number(sum(inView))} in this {focused.view.kind !== 'character' ? 'book' : 'document'}</span>}
                   <span>{number(sum(overview.chapters))} in total</span><span className="saved">{saving === 'saved' ? 'Saved' : 'Saving…'}</span></>}
             <span className="zoom">
               <IconButton icon="minus" label="Smaller page (Ctrl+-)" onClick={() => setZoom(stepZoom(zoom, -1))} />

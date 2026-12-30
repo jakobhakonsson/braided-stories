@@ -57,9 +57,12 @@ export function Sidebar({ view, current, hidden, open, goTo, chooseOrder, newCha
 
   return (
     <nav className="sidebar" aria-label="Chapters" inert={hidden}>
-      <div className="heading">
+      <div className="heading tabs">
         <button type="button" className="main" aria-current={view.kind === 'book'} onClick={(e) => open({ kind: 'book' }, e.ctrlKey)}>Book</button>
         <button type="button" className="main" aria-current={view.kind === 'board'} onClick={(e) => open({ kind: 'board' }, e.ctrlKey)}>Corkboard</button>
+        <button type="button" className="main" aria-current={view.kind === 'characters' || view.kind === 'character'} onClick={(e) => open({ kind: 'characters' }, e.ctrlKey)}>Characters</button>
+      </div>
+      <div className="heading">
         <OrderMenu choose={chooseOrder} />
       </div>
       <div className="chapters" ref={list}>

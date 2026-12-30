@@ -146,10 +146,31 @@ test('words are counted across languages', () => {
 test('a novel from the version before comments opens, and a copy is kept', () => {
   const { store, file } = setup()
   store.saveContent(store.overview().chapters[0].id, doc('older novel'))
-  store.db.exec('DROP TABLE comments; PRAGMA user_version = 1')
+  store.db.exec('DROP TABLE comments; ALTER TABLE characters DROP COLUMN description; ALTER TABLE characters DROP COLUMN picture; ALTER TABLE characters DROP COLUMN picture_at; PRAGMA user_version = 1')
   store.close()
   const now = new Store(file)
   assert.equal(now.overview().chapters[0].words, 2)
   assert.deepEqual(now.overview().comments, [])
   assert.ok(fs.existsSync(file + '.version-1'))
+})
+
+test('a character has a description and a picture, and both are in backups', async () => {
+  const { store, file } = setup()
+  const id = store.createCharacter('Anna')
+  const picture = 'data:image/jpeg;base64,AAAA'
+  store.updateCharacter(id, { description: 'A smith' })
+  store.updateCharacter(id, { picture })
+  const [anna] = store.overview().characters
+  assert.equal(anna.description, 'A smith')
+  assert.ok(anna.pictureAt)
+  assert.equal(anna.picture, undefined) // not sent along with every small change
+  assert.throws(() => store.updateCharacter(id, { picture: 'https://example.com/a.jpg' }))
+  store.db.exec(`VACUUM INTO '${file}.copy'`)
+  const copy = new Store(file + '.copy')
+  assert.equal(copy.picture(id), picture)
+  copy.close()
+  store.updateCharacter(id, { picture: null })
+  assert.equal(store.picture(id), null)
+  assert.equal(store.overview().characters[0].pictureAt, null)
+  store.close()
 })

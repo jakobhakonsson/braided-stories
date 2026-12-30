@@ -9,7 +9,7 @@ const { DatabaseSync } = require('node:sqlite')
 const { randomUUID } = require('node:crypto')
 
 const APPLICATION_ID = 0x42524144 // "BRAD": marks a file as one of ours
-const SCHEMA_VERSION = 2
+const SCHEMA_VERSION = 3
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -61,6 +61,12 @@ const MIGRATIONS = [
     created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
     resolved_at INTEGER, deleted_at INTEGER
   );
+  `,
+  // 3: character profiles. The picture is a small JPEG written as text.
+  `
+  ALTER TABLE characters ADD COLUMN description TEXT NOT NULL DEFAULT '';
+  ALTER TABLE characters ADD COLUMN picture TEXT;
+  ALTER TABLE characters ADD COLUMN picture_at INTEGER;
   `,
 ]
 
@@ -152,7 +158,7 @@ class Store {
     const chapter = `SELECT id, character_id AS characterId, title, synopsis, words, updated_at AS updatedAt FROM chapters`
     return {
       format: this.format(),
-      characters: this.all('SELECT id, name, colour FROM characters ORDER BY rank'),
+      characters: this.all('SELECT id, name, colour, description, picture_at AS pictureAt FROM characters ORDER BY rank'),
       chapters: this.all(`${chapter} WHERE deleted_at IS NULL ORDER BY rank`),
       bin: this.all(`${chapter} WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC`),
       comments: this.all('SELECT id, chapter_id AS chapterId, author, body, created_at AS createdAt, resolved_at AS resolvedAt FROM comments WHERE deleted_at IS NULL ORDER BY created_at'),
@@ -295,11 +301,20 @@ class Store {
     const id = randomUUID()
     this.write(() => {
       const rank = this.one('SELECT coalesce(max(rank), -1) + 1 AS r FROM characters').r
-      this.run('INSERT INTO characters VALUES (?, ?, ?, ?)', id, name, COLOURS[rank % COLOURS.length], rank)
+      this.run('INSERT INTO characters (id, name, colour, rank) VALUES (?, ?, ?, ?)', id, name, COLOURS[rank % COLOURS.length], rank)
     })
     return id
   }
-  renameCharacter(id, name) { this.write(() => this.run('UPDATE characters SET name = ? WHERE id = ?', name, id)) }
+  renameCharacter(id, name) { this.updateCharacter(id, { name }) }
+  updateCharacter(id, { name, description, picture }) {
+    if (picture && !/^data:image\/jpeg;base64,[\w+/=]+$/.test(picture)) throw new Error('That is not a picture.')
+    this.write(() => {
+      if (name !== undefined) this.run('UPDATE characters SET name = ? WHERE id = ?', name, id)
+      if (description !== undefined) this.run('UPDATE characters SET description = ? WHERE id = ?', description, id)
+      if (picture !== undefined) this.run('UPDATE characters SET picture = ?, picture_at = ? WHERE id = ?', picture, picture ? this.now() : null, id)
+    })
+  }
+  picture(id) { return this.one('SELECT picture FROM characters WHERE id = ?', id)?.picture ?? null }
   /** Their chapters stay; they just no longer belong to anyone. */
   deleteCharacter(id) { this.write(() => this.run('DELETE FROM characters WHERE id = ?', id)) }
 

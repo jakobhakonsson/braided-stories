@@ -1,7 +1,7 @@
 // Typed names for what the main process offers (see electron/preload.js).
 import type { JSONContent } from '@tiptap/core'
 
-export type Character = { id: string; name: string; colour: string }
+export type Character = { id: string; name: string; colour: string; description: string; pictureAt: number | null }
 export type Chapter = { id: string; characterId: string | null; title: string; synopsis: string; words: number; updatedAt: number }
 export type Order = { id: string; name: string; chapterIds: string[] }
 /** How the whole book's text looks. */
@@ -27,6 +27,8 @@ type Store = {
   deleteComment(id: string, deleted: boolean): void
   setFormat(format: Format): void
   createCharacter(name: string): string
+  updateCharacter(id: string, fields: { name?: string; description?: string; picture?: string | null }): void
+  picture(id: string): string | null
   renameCharacter(id: string, name: string): void
   deleteCharacter(id: string): void
   placeChapter(orderId: string, id: string, beforeId?: string | null): void

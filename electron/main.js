@@ -163,7 +163,7 @@ async function openStore() {
 // -- talking to the window -------------------------------------------------
 const ALLOWED = new Set([
   'overview', 'content', 'createChapter', 'importChapters', 'updateChapter', 'saveContent', 'deleteChapter', 'restoreChapter',
-  'snapshot', 'versions', 'versionContent', 'setFormat', 'saveComment', 'resolveComment', 'deleteComment', 'createCharacter', 'renameCharacter', 'deleteCharacter',
+  'snapshot', 'versions', 'versionContent', 'setFormat', 'saveComment', 'resolveComment', 'deleteComment', 'createCharacter', 'renameCharacter', 'updateCharacter', 'picture', 'deleteCharacter',
   'placeChapter', 'unplaceChapter', 'createOrder', 'renameOrder', 'deleteOrder',
 ])
 ipcMain.handle('store', (_event, method, args) => {
@@ -255,6 +255,7 @@ function buildMenu() {
       submenu: [
         { label: 'Sidebar', accelerator: 'F9', click: () => command('toggle-sidebar') },
         { label: 'Corkboard', accelerator: 'CmdOrCtrl+Shift+B', click: () => command('board') },
+        { label: 'Characters', accelerator: 'CmdOrCtrl+Shift+H', click: () => command('characters') },
         { label: 'Side by side', accelerator: 'F8', click: () => command('split') },
         { label: 'Full screen', accelerator: 'F11', click: () => win.setFullScreen(!win.isFullScreen()) },
         { type: 'separator' },
