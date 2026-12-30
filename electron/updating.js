@@ -51,7 +51,7 @@ function setUpUpdates({ tell, prepare, leave, back, note, data }) {
       const installer = autoUpdater.installerPath
       note(`update to ${version}: downloaded`)
       say({ version, percent: 100 })
-      await prepare()
+      if (!(await prepare())) throw new Error('Your latest changes could not be saved, so Braid stayed open.')
       // Braid closes only when the installer really runs. Otherwise it would be gone, and nothing would open.
       // Until then you can go on writing: Windows may be checking the file for a minute or longer.
       const options = ['--updated', '/S', '--force-run']
@@ -83,6 +83,7 @@ function setUpUpdates({ tell, prepare, leave, back, note, data }) {
       return
     } catch (error) {
       note(`update to ${version}: ${error.message}`)
+      back()
       say({ version })
       dialog.showMessageBox({ type: 'warning', message: 'Braid was not updated.', detail: `Nothing was changed, and you can go on writing.\n\n${String(error.message).split('\n')[0]}` })
     } finally { busy = false }

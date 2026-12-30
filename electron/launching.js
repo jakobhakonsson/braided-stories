@@ -26,7 +26,7 @@ async function launch(file, args, { alive = 1500, wait = false, patience = 5 * 6
   for (let n = 1; ; n++) {
     const began = Date.now()
     const timer = setTimeout(() => tell('held'), n > 1 ? 0 : slow)
-    const result = await start({ file, args, alive, wait, attempt: n }, (what) => { clearTimeout(timer); tell(what) }, patience)
+    const result = await start({ file, args, alive, wait, attempt: n }, (what) => { clearTimeout(timer); if (what === 'spawned') note(`attempt ${n}: started`); tell(what) }, patience)
     clearTimeout(timer)
     note(`attempt ${n}, ${Math.round((Date.now() - began) / 1000)} s: ${result.ok ? 'the installer runs' : `did not start: ${result.code} ${result.message}`}`)
     if (result.ok || n >= tries || !['EACCES', 'EPERM', 'EBUSY', 'UNKNOWN'].includes(result.code)) return result

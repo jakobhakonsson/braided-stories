@@ -8,6 +8,7 @@ import { CommentHighlights } from './comments'
 import { CharacterPicker } from './CharacterPicker'
 import { chapterLines, textOf } from './splitting'
 import { useApp } from './context'
+import { withChapter } from './views'
 
 /** A guess at how tall a text will be, for chapters that are not loaded yet. */
 export const roughHeight = (words: number) => `calc(var(--z) * ${Math.round(words * 1.5)}px)`
@@ -82,7 +83,7 @@ export function ChapterEditor({ chapter, onActive, onGone, autoFocus, tools, onS
 }
 
 export function TitleField({ chapter, onEnter, ref }: { chapter: Chapter; onEnter: () => void; ref?: React.Ref<HTMLTextAreaElement> }) {
-  const { act } = useApp()
+  const { keep } = useApp()
   const [value, setValue] = useState(chapter.title)
   const [editing, setEditing] = useState(false)
   // While you type, this field is the truth. Otherwise it follows the chapter.
@@ -94,7 +95,7 @@ export function TitleField({ chapter, onEnter, ref }: { chapter: Chapter; onEnte
       onChange={(e) => {
         const next = e.target.value.replace(/\n/g, ' ')
         setValue(next)
-        void act(() => store.updateChapter(chapter.id, { title: next }))
+        keep(`title ${chapter.id}`, () => store.updateChapter(chapter.id, { title: next }), withChapter(chapter.id, { title: next }))
       }}
       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter() } }} />
   )

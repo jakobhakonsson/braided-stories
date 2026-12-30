@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/react'
 import { store, type Comment } from './api'
 import { commentIds } from './comments'
 import { useApp } from './context'
+import { dropField, saveField } from './hub'
 import { Icon, IconButton } from './ui'
 
 const GAP = 8
@@ -77,7 +78,7 @@ function AddButton({ editor, add }: { editor: Editor; add: () => void }) {
 }
 
 function Card({ id, chapterId, comment, editor }: { id: string; chapterId: string; comment?: Comment; editor: Editor }) {
-  const { act, toast, commenting } = useApp()
+  const { act, refresh, toast, commenting } = useApp()
   const { active, setActive, setDraft } = commenting
   const [editing, setEditing] = useState(!comment)
   const [text, setText] = useState(comment?.body ?? '')
@@ -88,9 +89,9 @@ function Card({ id, chapterId, comment, editor }: { id: string; chapterId: strin
   const save = () => {
     const body = text.trim()
     if (!body) return cancel()
-    void act(() => store.saveComment({ id, chapterId, body })).then(done)
+    saveField(`comment ${id}`, () => store.saveComment({ id, chapterId, body }), () => { void refresh(); done() }) // until it is stored, the field stays open with your words in it
   }
-  const cancel = () => { setText(comment?.body ?? ''); done(); if (!comment) setActive(null); editor.commands.focus() }
+  const cancel = () => { dropField(`comment ${id}`); setText(comment?.body ?? ''); done(); if (!comment) setActive(null); editor.commands.focus() }
   const remove = () => void act(async () => {
     await store.deleteComment(id, true)
     toast('Comment deleted', () => void act(() => store.deleteComment(id, false)))

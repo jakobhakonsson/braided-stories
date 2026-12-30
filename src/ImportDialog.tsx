@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { store } from './api'
 import { useApp } from './context'
-import { bestSplit, splitDocument, toElements, type ImportFile, type Split } from './importing'
+import { bestSplit, missingWords, splitDocument, toElements, type ImportFile, type Split } from './importing'
 import { noteFrom } from './splitting'
 import { Modal, words } from './ui'
 import type { View } from './views'
@@ -21,6 +21,7 @@ export function ImportDialog({ files, onClose, show }: { files: ImportFile[]; on
   const [choices, setChoices] = useState(() => parsed.map((p) => ({ character: guess(p.file.name), split: p.best ?? ('none' as Split), skip: new Set<number>() })))
   const [placed, setPlaced] = useState(false)
   const drafts = useMemo(() => parsed.map((p, i) => (p.box ? splitDocument(p.box, choices[i].split, p.file.name) : [])), [parsed, choices.map((c) => c.split).join()])
+  const missing = useMemo(() => parsed.map((p, i) => (p.box ? missingWords(p.file, drafts[i]) : null)), [drafts])
   const change = (i: number, fields: Partial<(typeof choices)[number]>) => setChoices((all) => all.map((c, k) => (k === i ? { ...c, ...fields } : c)))
   const chosen = drafts.map((list, i) => list.filter((_d, k) => !choices[i].skip.has(k)))
   const count = chosen.flat().length
@@ -52,6 +53,8 @@ export function ImportDialog({ files, onClose, show }: { files: ImportFile[]; on
                 <li key={k}><label><input type="checkbox" checked={!choices[i].skip.has(k)} onChange={() => { const skip = new Set(choices[i].skip); if (!skip.delete(k)) skip.add(k); change(i, { skip }) }} />
                   <span><b>{d.title || 'Untitled'}</b><small>{d.start}</small></span><small>{words(d.words)}</small></label></li>
               ))}</ul>
+              {!!p.file.left && <p className="hint">Comments in OpenOffice files do not come along. This file has {p.file.left}.</p>}
+              {missing[i] !== null && <p className="problem" role="alert">Some text of this file is not in the list above{missing[i] && <>, for example “{missing[i]}…”</>}. Please compare it with the original, and keep that file.</p>}
               {!drafts[i].length && <p className="hint">No text found in this file.</p>}
             </>}
           </section>

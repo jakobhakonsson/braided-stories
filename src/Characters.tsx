@@ -108,7 +108,8 @@ export function CharactersTab({ open, openChapter }: { open: (id: string, aside:
 
 /** Picture, name and a few words, above the character's chapters and in the Characters tab. Never exported. */
 export function Profile({ character, children }: { character: Character; children?: React.ReactNode }) {
-  const { act } = useApp()
+  const { act, keep } = useApp()
+  const type = (field: 'name' | 'description', value: string) => keep(`${field} ${character.id}`, () => store.updateCharacter(character.id, { [field]: value }), (o) => ({ ...o, characters: o.characters.map((c) => (c.id === character.id ? { ...c, [field]: value } : c)) }))
   const file = useRef<HTMLInputElement>(null)
   const [name, setName] = useState(character.name)
   const [description, setDescription] = useState(character.description)
@@ -130,9 +131,9 @@ export function Profile({ character, children }: { character: Character; childre
       </div>
       <div className="about">
         <input className="name" value={name} aria-label="Character name" spellCheck={false}
-          onChange={(e) => { setName(e.target.value); const next = e.target.value.trim(); if (next) void act(() => store.updateCharacter(character.id, { name: next })) }} />
+          onChange={(e) => { setName(e.target.value); const next = e.target.value.trim(); if (next) type('name', next) }} />
         <textarea className="description" value={description} aria-label="Description" placeholder="Who are they? A short description, only for you."
-          onChange={(e) => { setDescription(e.target.value); const next = e.target.value; void act(() => store.updateCharacter(character.id, { description: next })) }} />
+          onChange={(e) => { setDescription(e.target.value); type('description', e.target.value) }} />
       </div>
       {children}
     </section>

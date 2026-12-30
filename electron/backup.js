@@ -3,8 +3,9 @@
 // ever breaks, the novel is still reachable.
 const fs = require('node:fs')
 const path = require('node:path')
+const { DatabaseSync } = require('node:sqlite')
 const { Store } = require('./store')
-const { moveFile } = require('./move')
+const { moveFile, moveSurely } = require('./move')
 
 const NAME = /^Braid (\d{4}-\d{2}-\d{2}) (\d{2})\.(\d{2})\.(\d{2})\.braid$/
 const pad = (n) => String(n).padStart(2, '0')
@@ -23,7 +24,10 @@ function toHtml(node) {
   const inner = (node.content || []).map(toHtml).join('')
   const align = ['center', 'right', 'justify'].includes(node.attrs?.textAlign) ? ` style="text-align:${node.attrs.textAlign}"` : ''
   if (node.type === 'paragraph') return `<p${align}>${inner || '&#160;'}</p>\n`
-  if (node.type === 'heading') return `<h${node.attrs.level + 1}${align}>${inner}</h${node.attrs.level + 1}>\n`
+  if (node.type === 'heading') {
+    const tag = `h${([1, 2, 3].includes(node.attrs?.level) ? node.attrs.level : 1) + 1}` // a backup can come from someone else
+    return `<${tag}${align}>${inner}</${tag}>\n`
+  }
   if (node.type === 'bulletList') return `<ul>${inner}</ul>\n`
   if (node.type === 'orderedList') return `<ol${node.attrs?.start > 1 ? ` start="${Math.floor(node.attrs.start)}"` : ''}>${inner}</ol>\n`
   if (node.type === 'listItem') return `<li>${inner}</li>`
@@ -41,7 +45,7 @@ function readableCopy(store) {
     `<h1>${escape([c.title || 'Untitled', name.get(c.characterId)].filter(Boolean).join(' · '))}</h1>\n${toHtml(store.content(c.id))}`
   const placed = orders[0].chapterIds
   const rest = chapters.filter((c) => !placed.includes(c.id))
-  return `<!doctype html><meta charset="utf-8"><title>Braid: readable copy</title>
+  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>Braid: readable copy</title>
 <style>body{font:18px/1.6 Georgia,serif;max-width:38em;margin:3em auto;padding:0 1em}h1{margin-top:3em}.break{text-align:center}</style>
 ${placed.map((id) => section(byId.get(id))).join('')}${rest.map(section).join('')}`
 }
@@ -66,6 +70,15 @@ function backupsToDelete(names, now = new Date()) {
   })
 }
 
+/** An old file that cannot be removed now is no reason to go without a new backup. */
+const tryRemove = (file) => { try { fs.rmSync(file, { force: true }) } catch (error) { console.error('Left behind:', error.message) } }
+/** Whether this is a complete Braid file. Only reads it. */
+function whole(file) {
+  if (!fs.existsSync(file)) return false
+  let db
+  try { db = new DatabaseSync(file, { readOnly: true }); return db.prepare('PRAGMA quick_check').get().quick_check === 'ok' && !!db.prepare('SELECT count(*) AS n FROM chapters').get() } catch { return false } finally { db?.close() }
+}
+
 /** Returns the path of the new backup, or null when nothing changed since the last one. */
 function makeBackup(store, dir, { force = false } = {}) {
   fs.mkdirSync(dir, { recursive: true })
@@ -78,8 +91,12 @@ function makeBackup(store, dir, { force = false } = {}) {
   if (fs.existsSync(target)) return target // already one from this very second
   // Write under a temporary name first: a half-written file never looks like a backup.
   const temporary = target + '.tmp'
-  for (const name of fs.readdirSync(dir)) if (/^Braid .*\.braid\.tmp$/.test(name)) fs.rmSync(path.join(dir, name), { force: true }) // from one that was cut off
+  for (const name of fs.readdirSync(dir)) if (/^Braid .*\.braid\.tmp$/.test(name)) { // from one that was cut off, perhaps while it was copied to its final name
+    const isWhole = whole(path.join(dir, name.slice(0, -4)))
+    for (const file of [name, ...(isWhole ? [] : [name.slice(0, -4)])]) tryRemove(path.join(dir, file))
+  }
   store.db.prepare('VACUUM INTO ?').run(temporary)
+  if (!whole(temporary)) throw new Error('The backup was damaged while it was written.')
   moveFile(temporary, target)
   const readable = path.join(dir, 'Readable copy.html')
   try {
@@ -91,23 +108,43 @@ function makeBackup(store, dir, { force = false } = {}) {
     fs.rmSync(readable + '.tmp', { force: true })
   }
   fs.writeFileSync(marker, state)
-  for (const name of backupsToDelete(listBackups(dir))) fs.rmSync(path.join(dir, name))
+  for (const name of backupsToDelete(listBackups(dir))) tryRemove(path.join(dir, name))
   return target
 }
 
-/** Swap in a backup. The file being replaced is renamed, never deleted. The store must be closed. */
-function swapIn(backupFile, databaseFile) {
+/**
+ * Swap in a backup. The file being replaced is renamed, never deleted. The store must be closed.
+ * Either the backup is in place afterwards, or the novel from before is, and this throws.
+ */
+function swapIn(backupFile, databaseFile, patience) {
   const incoming = databaseFile + '.incoming'
-  for (const end of ['', '-wal', '-shm']) fs.rmSync(incoming + end, { force: true })
+  for (const end of ENDS) fs.rmSync(incoming + end, { force: true })
   fs.copyFileSync(backupFile, incoming)
-  new Store(incoming).close() // throws if it is damaged, foreign or too new
+  const check = new Store(incoming) // throws if it is damaged, foreign, empty or too new
+  try { if (check.all(`SELECT 1 FROM sqlite_schema WHERE type IN ('trigger', 'view')`).length) throw new Error('This file was not made by Braid.') } finally { check.close() }
   for (const end of ['-wal', '-shm']) fs.rmSync(incoming + end, { force: true })
-  const aside = `${databaseFile}.replaced-${stamp(new Date())}`
-  for (const end of ['', '-wal', '-shm']) {
-    if (fs.existsSync(databaseFile + end)) fs.renameSync(databaseFile + end, aside + end)
+  const aside = databaseFile + REPLACED + stamp(new Date())
+  try {
+    for (const end of ENDS) if (fs.existsSync(databaseFile + end)) moveSurely(databaseFile + end, aside + end, patience)
+    moveSurely(incoming, databaseFile, patience)
+  } catch (error) {
+    try { putBack(aside, databaseFile, patience) } catch { error.message += `\n\nYour novel is safe in this file:\n${aside}` }
+    throw error
   }
-  fs.renameSync(incoming, databaseFile)
   fs.rmSync(path.join(path.dirname(databaseFile), 'last-backup.json'), { force: true }) // so the next backup is not skipped
 }
+const ENDS = ['-wal', '-shm', ''] // the novel itself last, because once that is there it counts
+const REPLACED = '.replaced-'
+function putBack(aside, databaseFile, patience) {
+  if (!fs.existsSync(aside)) return // it never left
+  for (const end of ENDS) if (fs.existsSync(aside + end)) moveSurely(aside + end, databaseFile + end, patience)
+}
+/** If Braid was stopped in the middle of swapIn, the novel is still there under its other name. */
+function finishSwap(databaseFile) {
+  if (fs.existsSync(databaseFile)) return
+  const dir = path.dirname(databaseFile), name = path.basename(databaseFile) + REPLACED
+  const last = fs.readdirSync(dir).filter((n) => n.startsWith(name) && !/-(wal|shm)$/.test(n)).sort().at(-1)
+  if (last) putBack(path.join(dir, last), databaseFile)
+}
 
-module.exports = { escape, stamp, makeBackup, listBackups, backupsToDelete, readableCopy, swapIn, toHtml }
+module.exports = { escape, stamp, makeBackup, listBackups, backupsToDelete, readableCopy, swapIn, finishSwap, toHtml }

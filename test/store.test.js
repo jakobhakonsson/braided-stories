@@ -11,7 +11,7 @@ function setup() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'braid-'))
   const clock = { t: Date.UTC(2026, 0, 1) }
   const file = path.join(dir, 'novel.db')
-  const store = new Store(file, { now: () => clock.t })
+  const store = new Store(file, { now: () => clock.t, create: true })
   return { dir, file, store, clock, order: store.overview().orders[0].id }
 }
 
@@ -114,6 +114,32 @@ test('backup only when something changed, and restoring brings the text back', (
   swapIn(backup, file)
   assert.match(JSON.stringify(new Store(file).content(id)), /the good text/)
   assert.equal(fs.readdirSync(dir).filter((f) => f.includes('.replaced-')).length, 1)
+})
+
+// Every way Windows can get between: nothing may ever open as an empty book
+for (const [what, refuse] of [['the backup cannot take its place', (from) => from.endsWith('.incoming')], ['the novel cannot step aside', (_from, to) => String(to).includes('.replaced-')]]) test(`restoring when ${what}: the novel from before is still there`, (t) => {
+  const { dir, store, file } = setup()
+  const id = store.overview().chapters[0].id
+  store.saveContent(id, doc('the backed-up text')); const backup = makeBackup(store, path.join(dir, 'backups'))
+  store.saveContent(id, doc('the text of today')); store.close()
+  for (const name of ['renameSync', 'copyFileSync']) { const real = fs[name]; t.mock.method(fs, name, (from, to) => { if (refuse(String(from), to)) throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); return real(from, to) }) }
+  assert.throws(() => swapIn(backup, file, 100), /EPERM/); t.mock.restoreAll()
+  assert.match(JSON.stringify(new Store(file).content(id)), /the text of today/)
+})
+test('restoring where renaming is never allowed works with copies', (t) => {
+  const { dir, store, file } = setup()
+  const id = store.overview().chapters[0].id
+  store.saveContent(id, doc('the backed-up text')); const backup = makeBackup(store, path.join(dir, 'backups'))
+  store.saveContent(id, doc('the text of today')); store.close()
+  t.mock.method(fs, 'renameSync', () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }) })
+  swapIn(backup, file, 100); t.mock.restoreAll()
+  assert.match(JSON.stringify(new Store(file).content(id)), /the backed-up text/)
+  assert.match(JSON.stringify(new Store(path.join(dir, fs.readdirSync(dir).find((f) => /replaced-[^w]*$/.test(f)))).content(id)), /the text of today/)
+})
+test('a missing or empty file is an error, never a new novel', () => {
+  const { dir } = setup()
+  assert.throws(() => new Store(path.join(dir, 'gone.db')), /missing/); assert.ok(!fs.existsSync(path.join(dir, 'gone.db')))
+  fs.writeFileSync(path.join(dir, 'empty.db'), ''); assert.throws(() => new Store(path.join(dir, 'empty.db')), /empty/)
 })
 
 test('a damaged or foreign backup is refused and the current novel is untouched', () => {
@@ -229,7 +255,7 @@ test('split and join: comments, lines and every book follow, and both can be und
 })
 
 test('no red or green, different while there are free colours, and older novels get the new ones', () => {
-  const store = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'braid-')), 'novel.db'))
+  const store = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'braid-')), 'novel.db'), { create: true })
   const colours = () => store.overview().characters.map((c) => c.colour)
   const ids = Array.from({ length: 8 }, (_x, i) => store.createCharacter('C' + i)), all = colours()
   assert.equal(new Set(all).size, 8)
@@ -244,7 +270,7 @@ test('no red or green, different while there are free colours, and older novels 
 })
 
 test('several chapters move together, keep their order, and one undo puts all of them back', () => {
-  const store = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'braid-')), 'novel.db'))
+  const store = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'braid-')), 'novel.db'), { create: true })
   const order = store.overview().orders[0].id
   const [a] = store.overview().chapters.map((c) => c.id)
   const [b, c, d, e] = ['b', 'c', 'd', 'e'].map((title) => store.createChapter({ title, orderId: 'bc'.includes(title) ? order : null }))
@@ -255,4 +281,23 @@ test('several chapters move together, keep their order, and one undo puts all of
   assert.equal(store.arrange(order, [b, d, e], true, null), null) // already there
   const extra = store.createChapter({ title: 'later', orderId: order })
   store.undoArrange(order, was); assert.deepEqual(now(), [[...start[0], extra], [...start[1], extra]])
+})
+
+test('a chapter replaced by as much other text: the text before it is kept', () => {
+  const store = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'braid-')), 'novel.db'), { create: true })
+  const id = store.createChapter({}).id ?? store.overview().chapters[0].id
+  store.saveContent(id, doc('a'.repeat(300))); store.saveContent(id, doc('b'.repeat(300)))
+  assert.ok(store.all('SELECT content FROM versions WHERE chapter_id = ?', id).some((v) => v.content.includes('aaaa')))
+  store.close()
+})
+test('files left from a cut-off backup do not stop the next one, and a broken one is not offered', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'braid-')), backups = path.join(dir, 'backups'); fs.mkdirSync(backups)
+  fs.writeFileSync(path.join(backups, 'Braid 2026-01-01 1000.braid.tmp'), 'half'); fs.writeFileSync(path.join(backups, 'Braid 2026-01-01 1000.braid'), 'ha')
+  const store = new Store(path.join(dir, 'novel.db'), { create: true })
+  const good = makeBackup(store, backups); assert.ok(good)
+  assert.deepEqual(fs.readdirSync(backups).filter((n) => /braid/.test(n) && n !== path.basename(good)), [])
+  fs.writeFileSync(path.join(backups, 'Braid 2026-01-02 1000.braid.tmp'), 'held')
+  const real = fs.rmSync; t.mock.method(fs, 'rmSync', (f, o) => { if (String(f).endsWith('1000.braid.tmp')) throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); return real(f, o) }); t.mock.method(console, 'error', () => {})
+  store.saveContent(store.createChapter({}).id ?? store.overview().chapters[0].id, doc('more'))
+  assert.ok(makeBackup(store, backups)); store.close()
 })

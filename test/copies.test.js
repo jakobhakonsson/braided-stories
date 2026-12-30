@@ -11,7 +11,7 @@ const doc = (...lines) => ({ type: 'doc', content: lines.map((text) => ({ type: 
 function setup() {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'braid-'))
   let t = Date.UTC(2026, 0, 1)
-  const store = new Store(path.join(base, 'novel.db'), { now: () => (t += 1000) })
+  const store = new Store(path.join(base, 'novel.db'), { now: () => (t += 1000), create: true })
   const dir = path.join(base, 'Word files')
   const anna = store.createCharacter('Anna'), bran = store.createCharacter('Bran')
   const order = store.overview().orders[0].id

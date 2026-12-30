@@ -27,6 +27,6 @@ test('a file that is held and then refused is tried again', async () => {
   const heard = [], notes = []
   const start = async ({ attempt }, tell) => { if (attempt < 3) { await new Promise((r) => setTimeout(r, 60)); return { code: 'EACCES', message: 'held' } } tell('spawned'); return { ok: true } }
   assert.deepEqual(await real('setup', [], { start, pause: 5, slow: 20, tell: (w) => heard.push(w), note: (t) => notes.push(t) }), { ok: true })
-  assert.equal(heard[0], 'held'); assert.equal(heard.at(-1), 'spawned'); assert.equal(notes.length, 3)
+  assert.equal(heard[0], 'held'); assert.equal(heard.at(-1), 'spawned'); assert.equal(notes.filter((n) => /did not start|runs/.test(n)).length, 3)
   assert.equal((await real('setup', [], { start: async () => ({ code: 'EACCES' }), pause: 1 })).code, 'EACCES')
 })

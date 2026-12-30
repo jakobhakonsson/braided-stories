@@ -3,7 +3,7 @@ import type { Editor, JSONContent } from '@tiptap/react'
 import { bridge, store, type Overview, type Rearranged } from './api'
 import { drawComments, markForComment } from './comments'
 import { AppContext, type App as AppApi } from './context'
-import { editorFor, load, lock, openEditors, saveAll, saveNow, saveState, setWordsListener, show as showText } from './hub'
+import { editorFor, load, lock, openEditors, saveAll, saveField, saveNow, saveState, setEditListener, setWordsListener, submitComments, show as showText } from './hub'
 import { BinDialog, VersionsDialog } from './Dialogs'
 import { ExportDialog } from './ExportDialog'
 import { FindBar } from './FindBar'
@@ -80,8 +80,16 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
 
   const act = useCallback(async (work: () => Promise<unknown>) => {
     try { await work() } catch (error: any) { failures.current++; toast('That did not work: ' + String(error?.message ?? error).replace(/^.*Error: /, '')) }
-    setOverview(await store.overview())
+    await refresh()
   }, [toast])
+  // What you type in a title or description shows at once, and stays while the disk refuses it.
+  const waiting = useRef(new Map<string, (o: Overview) => Overview>())
+  const refresh = useCallback(async () => { const stored = await store.overview(); setOverview([...waiting.current.values()].reduce((o, change) => change(o), stored)) }, [])
+  const keep: AppApi['keep'] = useCallback((key, work, change) => {
+    waiting.current.set(key, change)
+    setOverview(change)
+    saveField(key, work, () => { if (waiting.current.get(key) === change) waiting.current.delete(key); void refresh() })
+  }, [])
   // Splitting and joining change two texts at once, which no editor can undo by itself. So right
   // after it Ctrl+Z does what the button in the message does, until you type something.
   const undoKeys = useRef<(() => void)[]>([]) // the last one first out, so several cuts can be taken back
@@ -96,7 +104,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       if (!undoKeys.current.length || e.repeat || !e.ctrlKey || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z' || (e.target as Element).matches('input, textarea')) return
       e.preventDefault(); e.stopPropagation(); undoKeys.current.at(-1)!()
     }
-    window.addEventListener('beforeinput', typed, true); window.addEventListener('keydown', press, true)
+    setEditListener(typed); window.addEventListener('beforeinput', typed, true); window.addEventListener('keydown', press, true)
     return () => { window.removeEventListener('beforeinput', typed, true); window.removeEventListener('keydown', press, true) }
   }, [])
 
@@ -221,7 +229,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     splitHere,
     suggestSplit: (id) => void load(id).then((doc) => (chapterLines(doc).some((p) => p > 0) ? setSplitting({ id, doc }) : toast('No lines like “Chapter 1” in this chapter'))),
     commenting: { active: activeComment, setActive: setActiveComment, draft, setDraft, showResolved, add: comment },
-    overview, order, byId, places, act, toast, chooseOrder,
+    overview, order, byId, places, act, keep, refresh, toast, chooseOrder,
     chartBy, setChartBy: (by) => { setChartBy(by); void bridge.setSetting('chartBy', by) },
     place: (ids, before) => move(ids, before, true),
     unplace: (ids, before = null) => move(ids, before, false),
@@ -265,7 +273,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   // -- listening -----------------------------------------------------------
   useEffect(() => {
     setWordsListener((id, count) => setOverview((o) => ({ ...o, chapters: o.chapters.map((c) => (c.id === id ? { ...c, words: count } : c)) })))
-    bridge.onSaveNow(saveAll)
+    bridge.onSaveNow(() => { submitComments(); return saveNow() })
     const leaving = () => void saveAll()
     window.addEventListener('blur', leaving)
     return () => window.removeEventListener('blur', leaving)
@@ -277,8 +285,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
 
   const save = async () => {
     const before = failures.current
-    // A comment you are still writing is the one thing Braid does not save by itself.
-    for (const form of document.querySelectorAll<HTMLFormElement>('.comment form')) if (form.querySelector('textarea')!.value.trim()) form.requestSubmit()
+    submitComments()
     const ok = await saveNow()
     await bridge.settings() // answered after everything sent before it, such as titles and descriptions
     if (failures.current === before) setSavedNote({ ok, at: Date.now() })

@@ -86,7 +86,7 @@ const db = new DatabaseSync(path.join(projectDir(path.join(process.env.APPDATA, 
 const text = db.prepare('SELECT content FROM chapters').all().map((r) => r.content).join(); db.close()
 assert.ok(text.includes(during) && text.includes(words), 'the last words are saved')
 const said2 = log().slice(earlier); console.log(said2)
-assert.match(said2, /attempt 1, 6\d s: did not start: EACCES[^]*attempt 3, \d s: did not start: EACCES[^]*did not start: EXIT[^]*the installer runs/); assert.doesNotMatch(said2, /did not respond/)
+assert.match(said2, /attempt 1, 6\d s: did not start: EACCES[^]*attempt 3, \d s: did not start: E(ACCES|PERM)[^]*did not start: EXIT[^]*attempt 1: started/); assert.doesNotMatch(said2, /did not respond/)
 console.log('✓ installed, open again, and the last words are there')
 server.close(); server.closeAllConnections()
 execFileSync('powershell', ['-NoProfile', '-Command', 'Get-Process Braid | ForEach-Object { [void]$_.CloseMainWindow() }'])

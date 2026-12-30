@@ -25,6 +25,9 @@ export type App = {
   places: Map<string, Place>
   /** Do something to the store, then reload the lists. Failures are shown, never swallowed. */
   act: (work: () => Promise<unknown>) => Promise<void>
+  /** For what you type outside the text: `change` shows it at once, `work` stores it, and is repeated until that worked. */
+  keep: (key: string, work: () => Promise<unknown>, change: (overview: Overview) => Overview) => void
+  refresh: () => Promise<void>
   chooseOrder: (id: string) => void
   /** What the rows of the chart in the Characters tab stand for. */
   chartBy: 'character' | 'book'

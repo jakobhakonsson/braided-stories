@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { createHash, randomUUID } = require('node:crypto')
 const { Store } = require('./store')
-const { stamp } = require('./backup')
+const { stamp, finishSwap } = require('./backup')
 const { fileName } = require('./copies')
 const { moveFile } = require('./move')
 
@@ -32,30 +32,40 @@ class Projects {
     moveFile(file + '.tmp', file)
   }
   settings(id) { try { return JSON.parse(fs.readFileSync(path.join(this.dir(id), 'settings.json'), 'utf8')) } catch { return {} } }
-  /** Most recently opened first. A folder with a novel in it always shows, whatever happened to its project.json. */
+  /** A folder with a novel in it, or one that should have a novel in it: hiding that would look as if the book never existed. */
+  isProject(id) {
+    const has = (name) => fs.existsSync(path.join(this.dir(id), name))
+    if (has(UNFINISHED)) return false
+    if (has('project.json')) try { finishSwap(this.database(id)) } catch (error) { console.error('The novel could not be put back:', error.message) }
+    return has('novel.db') || has('project.json')
+  }
+  /** Most recently opened first. */
   list() {
     if (!fs.existsSync(this.root)) return []
-    return fs.readdirSync(this.root).filter((id) => /^[\w-]+$/.test(id) && fs.existsSync(this.database(id)) && !fs.existsSync(path.join(this.dir(id), UNFINISHED))).map((id) => {
+    return fs.readdirSync(this.root).filter((id) => /^[\w-]+$/.test(id) && this.isProject(id)).map((id) => {
       let about = {}
       try { about = this.read(id) } catch { /* shown under its folder's name */ }
       return { id, name: about.name || 'Unnamed project', folder: about.folder || id, saveDir: about.saveDir, openedAt: about.openedAt ?? 0, words: about.words ?? null, chapters: about.chapters ?? null }
     }).sort((a, b) => b.openedAt - a.openedAt || a.name.localeCompare(b.name))
   }
   /** The name of this project's folder among the backups and Word files. */
-  freeFolder(name, except) {
+  freeFolder(name, except, used = () => false) {
     const taken = new Set(this.list().filter((p) => p.id !== except).map((p) => p.folder.toLowerCase()))
-    for (let n = 1; ; n++) { const folder = fileName(name) + (n > 1 ? ` ${n}` : ''); if (!taken.has(folder.toLowerCase())) return folder }
+    for (let n = 1; ; n++) { const folder = fileName(name) + (n > 1 ? ` ${n}` : ''); if (!taken.has(folder.toLowerCase()) && !used(folder)) return folder }
   }
   /** `saveDir`: where its backups and Word files go, or nothing for the places used before. */
-  create(name, saveDir) {
+  create(name, saveDir, used = () => false) {
     const clean = String(name).trim().slice(0, 120)
     if (!clean) throw new Error('A project needs a name.')
     const id = randomUUID()
-    const folder = this.freeFolder(clean)
+    const folder = this.freeFolder(clean, null, (folder) => used(folder, saveDir))
+    const unfinished = path.join(this.dir(id), UNFINISHED)
     fs.mkdirSync(this.dir(id), { recursive: true })
+    fs.writeFileSync(unfinished, '')
     this.write(id, { name: clean, folder, saveDir, openedAt: Date.now() })
-    const store = new Store(this.database(id))
+    const store = new Store(this.database(id), { create: true })
     try { this.count(id, store) } finally { store.close() }
+    fs.rmSync(unfinished) // from here on it is a project
     return id
   }
   /** For the start page. */

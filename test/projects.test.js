@@ -10,7 +10,7 @@ const { Projects, fingerprint } = require('../electron/projects')
 const doc = (...lines) => ({ type: 'doc', content: lines.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) })
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'braid-'))
 function older(data, text = 'Snow fell.') {
-  const store = new Store(path.join(data, 'novel.db'))
+  const store = new Store(path.join(data, 'novel.db'), { create: true })
   const anna = store.createCharacter('Anna'), bran = store.createCharacter('Bran')
   const order = store.overview().orders[0].id
   const a = store.createChapter({ characterId: anna, title: 'Road', content: doc(text), orderId: order })
@@ -112,7 +112,7 @@ test('when the old file cannot step aside, Braid opens anyway, and it is not tak
 test('text written in an older version later becomes a project beside the first, an empty one does not', () => {
   const data = folder(), projects = new Projects(data)
   older(data); projects.adopt({ backup: () => true })
-  new Store(path.join(data, 'novel.db')).close()
+  new Store(path.join(data, 'novel.db'), { create: true }).close()
   assert.equal(projects.adopt({ backup: () => true }), null)
   assert.equal(projects.list().length, 1)
   older(data, 'Written later.'); projects.adopt({ backup: () => true })
@@ -138,4 +138,21 @@ test('a project with a damaged description still shows', () => {
   const a = projects.create('Winter')
   fs.writeFileSync(path.join(projects.dir(a), 'project.json'), '{')
   assert.equal(projects.list()[0].name, 'Unnamed project')
+})
+test('stopped in the middle of restoring a backup: the project shows, with the novel from before', () => {
+  const projects = new Projects(folder()), id = projects.create('Winter'), file = projects.database(id)
+  const store = new Store(file); store.createCharacter('Anna'); store.close()
+  const print = printOf(file)
+  fs.copyFileSync(file, file + '.replaced-2026-01-01 10.00.00'); const older = new Store(file + '.replaced-2026-01-01 10.00.00'); older.createCharacter('Old'); older.close()
+  fs.renameSync(file, file + '.replaced-2026-02-01 10.00.00')
+  assert.equal(projects.list()[0].name, 'Winter'); assert.equal(printOf(file), print)
+  for (const name of fs.readdirSync(projects.dir(id))) if (name.startsWith('novel.db')) fs.rmSync(path.join(projects.dir(id), name))
+  assert.equal(projects.list()[0].name, 'Winter', 'also without any novel: then opening it says what is wrong')
+  assert.throws(() => new Store(file), /missing/)
+})
+
+test('a new project does not take the folder of one that was deleted', () => {
+  const projects = new Projects(folder()), left = new Set(['Winter'])
+  const id = projects.create('Winter', null, (name) => left.has(name))
+  assert.equal(projects.read(id).folder, 'Winter 2'); assert.equal(projects.read(id).name, 'Winter')
 })

@@ -13,6 +13,8 @@ const TITLED = /^(?:chapter|kapitel)\s+\d+\s+\p{Lu}[^.!?…]*$/iu // "Chapter 4 
 const startsHigh = /^\S+\s+\d+\s+\p{Lu}/u
 export function isChapterLine(text: string) {
   const line = text.trim()
+  // "Part one. He left." is a sentence of the story, not the name of a chapter.
+  if (/^\S+\s+\S+?\.\s+\S.*[.!?…]["'”’»]?$/.test(line)) return false
   return line.length < 80 && (ALONE.test(line) || (TITLED.test(line) && startsHigh.test(line)))
 }
 

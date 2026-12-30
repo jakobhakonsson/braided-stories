@@ -15,7 +15,7 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 const SNAPSHOT_EVERY = 5 * MINUTE // while writing, keep an older version this often
-const BIG_DELETION = 100 // characters removed in one save: always keep the text before it
+const BIG_CHANGE = 100 // characters removed or replaced in one save: always keep the text before it
 
 // One for each character. No red or green: those read as "wrong" and "right". They also differ
 // in how light they are, so most can be told apart by someone who does not see all colours.
@@ -96,17 +96,27 @@ function plainText(node) {
   const block = !['text', 'hardBreak'].includes(node.content[0]?.type) // holds paragraphs, not words
   return node.content.map(plainText).join(block ? '\n' : '')
 }
+/** How much of the old text is gone, counted from the first difference to the last. */
+function lost(old, now) {
+  let start = 0, end = 0
+  const most = Math.min(old.length, now.length)
+  while (start < most && old[start] === now[start]) start++
+  while (end < most - start && old[old.length - 1 - end] === now[now.length - 1 - end]) end++
+  return old.length - start - end
+}
 const countWords = (text) => (text.match(/[\p{L}\p{N}]+(?:['’\-.,][\p{L}\p{N}]+)*/gu) || []).length
 
 class Store {
-  constructor(file, { now = Date.now } = {}) {
+  /** Only `create` may start a new novel. Otherwise a missing or empty file is an error: an empty book would look as if everything was lost. */
+  constructor(file, { now = Date.now, create = false } = {}) {
+    if (!create && !fs.existsSync(file)) throw new Error('The file of this novel is missing.')
     this.file = file
     this.now = now
     this.db = new DatabaseSync(file)
     try {
       // FULL: when a save returns, the bytes are on the disk, even if the power goes.
       this.db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;')
-      this.migrate()
+      this.migrate(create)
     } catch (error) {
       this.db.close()
       throw error
@@ -133,10 +143,11 @@ class Store {
     }
   }
 
-  migrate() {
+  migrate(create) {
     const version = this.one('PRAGMA user_version').user_version
     const appId = this.one('PRAGMA application_id').application_id
     const tables = this.one('SELECT count(*) AS n FROM sqlite_schema').n
+    if (!tables && !create) throw new Error('The file of this novel is empty.')
     if (tables > 0 && appId !== APPLICATION_ID) throw new Error('This file was not made by Braid.')
     if (version > SCHEMA_VERSION) throw new Error('This file was made by a newer version of Braid.')
     const check = this.one('PRAGMA quick_check')
@@ -189,7 +200,13 @@ class Store {
 
   format() {
     const row = this.one(`SELECT value FROM meta WHERE key = 'format'`)
-    return { ...DEFAULT_FORMAT, ...(row ? JSON.parse(row.value) : {}) }
+    const { font, size, spacing } = { ...DEFAULT_FORMAT, ...(row ? JSON.parse(row.value) : {}) }
+    // These end up in a style sheet, and the file may be a backup from someone else.
+    return {
+      font: /^[\p{L}\p{N} ._-]{1,60}$/u.test(font) ? font : DEFAULT_FORMAT.font,
+      size: typeof size === 'number' && size >= 6 && size <= 72 ? size : DEFAULT_FORMAT.size,
+      spacing: typeof spacing === 'number' && spacing >= 0.8 && spacing <= 3 ? spacing : DEFAULT_FORMAT.spacing,
+    }
   }
   setFormat({ font, size, spacing }) {
     if (!(size >= 6 && size <= 72) || !(spacing >= 0.8 && spacing <= 3)) throw new Error('That size does not work.')
@@ -264,8 +281,8 @@ class Store {
     const words = countWords(text)
     this.write(() => {
       const last = this.one('SELECT max(created_at) AS at FROM versions WHERE chapter_id = ?', id).at ?? 0
-      const removed = plainText(JSON.parse(row.content)).length - text.length
-      if (this.now() - last >= SNAPSHOT_EVERY || removed >= BIG_DELETION) this.keepVersion(id)
+      const removed = lost(plainText(JSON.parse(row.content)), text)
+      if (this.now() - last >= SNAPSHOT_EVERY || removed >= BIG_CHANGE) this.keepVersion(id)
       this.run('UPDATE chapters SET content = ?, words = ?, updated_at = ? WHERE id = ?', content, words, this.now(), id)
     })
     return { words }

@@ -6,17 +6,18 @@ import { commentIds } from './comments'
 import { schema } from './editing'
 import { isChapterLine as fits } from './splitting'
 
-export type ImportFile = { name: string; notes?: boolean } & (
+/** `plain`: all words of the file, found in a second, simpler way, to check that nothing was left out. */
+export type ImportFile = { name: string; notes?: boolean; /** comments that stay behind */ left?: number; plain?: string } & (
   | { kind: 'html'; html: string; comments?: string } | { kind: 'odt'; content: string; styles: string } | { kind: 'text'; text: string } | { kind: 'error'; error: string })
 export type Split = 'headings' | 'chapterLines' | 'pageBreaks' | 'none'
-export type Draft = { title: string; content: JSONContent; words: number; start: string; comments: ImportedComment[] }
+export type Draft = { title: string; content: JSONContent; words: number; start: string; comments: ImportedComment[]; /** the title and all of the text, to compare with the file */ all: string }
 export type ImportedComment = { id: string; author: string; body: string; at?: number }
 
 const PAGE = 'page' // class of the <hr> that marks a page break
 
 export function toElements(file: ImportFile): HTMLElement {
   const box = document.implementation.createHTMLDocument('').body
-  if (file.kind === 'html') { box.innerHTML = file.html; readComments(file.comments ?? '', box) }
+  if (file.kind === 'html') { box.innerHTML = file.html; cutAtPages(box); readComments(file.comments ?? '', box) }
   if (file.kind === 'odt') readOdt(file.content, file.styles, box)
   if (file.kind === 'text') readText(file.text, box)
   for (const p of box.querySelectorAll('p')) {
@@ -25,6 +26,42 @@ export function toElements(file: ImportFile): HTMLElement {
     if (/^\s*(?:\*\s*){3,}$|^\s*#\s*$/.test(p.textContent!)) p.replaceWith(box.ownerDocument.createElement('hr'))
   }
   return box
+}
+
+/**
+ * Word allows a page break in the middle of a paragraph. Here a page break stands between
+ * paragraphs, so the paragraph becomes two, both with their bold and italics.
+ */
+function cutAtPages(box: HTMLElement) {
+  for (const mark of box.querySelectorAll('br.page')) {
+    let top: Element = mark
+    while (top.parentElement !== box) top = top.parentElement!
+    const page = box.ownerDocument.createElement('hr')
+    page.className = PAGE
+    if (top === mark) { mark.replaceWith(page); continue }
+    if (!/^(P|H\d|[OU]L)$/.test(top.nodeName)) { mark.remove(); continue } // in a table: the words matter, the page does not
+    const rest = box.ownerDocument.createRange()
+    rest.setStartAfter(mark); rest.setEndAfter(top.lastChild!)
+    const second = top.cloneNode(false) as Element
+    second.append(rest.extractContents())
+    mark.remove()
+    top.after(page, second)
+    for (const part of [top, second]) if (!part.textContent) part.remove()
+  }
+}
+
+/** Words of the file that are in none of the chapters. That should never happen, so the import says so. */
+export function missingWords(file: ImportFile, drafts: Draft[]): string | null {
+  const source = file.kind === 'text' ? file.text : file.plain
+  if (!source) return null
+  const letters = (text: string) => text.match(/[\p{L}\p{N}]/gu) ?? []
+  const count = new Map<string, number>()
+  for (const l of letters(source)) count.set(l, (count.get(l) ?? 0) + 1)
+  for (const l of letters(drafts.map((d) => d.all).join('\n'))) count.set(l, (count.get(l) ?? 0) - 1)
+  if (![...count.values()].some((n) => n > 0)) return null
+  const found = new Set(drafts.flatMap((d) => d.all.match(/[\p{L}\p{N}]+/gu) ?? []))
+  const words = source.match(/[\p{L}\p{N}]+/gu) ?? [], at = words.findIndex((w) => !found.has(w))
+  return at < 0 ? '' : words.slice(at, at + 6).join(' ')
 }
 
 // -- Word comments ----------------------------------------------------------------
@@ -115,10 +152,11 @@ function readOdt(content: string, stylesXml: string, box: HTMLElement) {
     return style && depth < 20 ? { ...lookOf(family, style.parent, depth + 1), ...style.look } : {}
   }
 
+  const notes: Element[] = [], boxes: Element[] = [] // met inside a paragraph, and written after it
   const inline = (node: Element, into: Node, look: Look) => {
     for (const child of node.childNodes) {
       if (child.nodeType === 3) {
-        let piece: Node = doc.createTextNode(child.nodeValue!)
+        let piece: Node = doc.createTextNode(child.nodeValue!.replace(/[ \t\r\n]+/g, ' '))
         for (const [on, tag] of [[look.strike, 's'], [look.underline, 'u'], [look.italic, 'em'], [look.bold, 'strong']] as const) {
           if (on) { const wrap = doc.createElement(tag); wrap.append(piece); piece = wrap }
         }
@@ -126,10 +164,14 @@ function readOdt(content: string, stylesXml: string, box: HTMLElement) {
       } else if (child.nodeType === 1) {
         const e = child as Element
         if (e.nodeName === 'text:span') inline(e, into, { ...look, ...lookOf('text', e.getAttribute('text:style-name')) })
-        else if (e.nodeName === 'text:s') into.appendChild(doc.createTextNode(' '))
+        else if (e.nodeName === 'text:s') into.appendChild(doc.createTextNode(' '.repeat(Math.min(100, Number(e.getAttribute('text:c')) || 1))))
         else if (e.nodeName === 'text:tab') into.appendChild(doc.createTextNode(' '))
         else if (e.nodeName === 'text:line-break') into.appendChild(doc.createElement('br'))
-        else if (!/^(text:note|office:annotation|draw:)/.test(e.nodeName)) inline(e, into, look)
+        else if (e.nodeName === 'text:note') { // the mark stays here, the note itself goes to the end, as with Word files
+          const body = e.getElementsByTagName('text:note-body')[0]
+          if (body) { notes.push(body); into.appendChild(doc.createTextNode(`[${notes.length}]`)) }
+        } else if (e.nodeName === 'draw:text-box') boxes.push(e)
+        else if (!/^(office:annotation|svg:)/.test(e.nodeName)) inline(e, into, look)
       }
     }
   }
@@ -147,6 +189,7 @@ function readOdt(content: string, stylesXml: string, box: HTMLElement) {
         inline(e, out, level ? {} : look)
         if (['center', 'right', 'justify'].includes(look.align ?? '')) out.style.textAlign = look.align!
         box.append(out)
+        for (const inside of boxes.splice(0)) blocks(inside, box)
       } else if (e.nodeName === 'text:list') {
         const name = e.getAttribute('text:style-name')
         const isOrdered = name ? numbered.has(name) : ordered // inner lists follow the outer one
@@ -157,12 +200,17 @@ function readOdt(content: string, stylesXml: string, box: HTMLElement) {
         for (const item of e.children) { const li = doc.createElement('li'); blocks(item, li, isOrdered); if (li.childNodes.length) list.append(li) }
         // Some documents wrap headings in lists just to number them. Those are not lists.
         if (list.querySelector('h1,h2,h3')) box.append(...[...list.children].flatMap((li) => [...li.children])); else if (!continues) box.append(list)
-      } else if (e.nodeName !== 'text:tracked-changes' && e.nodeName !== 'text:sequence-decls') blocks(e, box)
+      } else if (!/^(text:tracked-changes|text:sequence-decls|office:annotation)$/.test(e.nodeName)) blocks(e, box)
     }
   }
   const body = xml.getElementsByTagName('office:text')[0]
   if (!body) throw new Error('This is not a text document.')
   blocks(body, box)
+  if (notes.length) {
+    const list = doc.createElement('ol')
+    for (const note of notes) { const li = doc.createElement('li'); blocks(note, li); list.append(li) } // a note cannot hold a note
+    box.append(list)
+  }
 }
 
 // -- cutting it into chapters ----------------------------------------------------
@@ -196,14 +244,32 @@ export function splitDocument(box: HTMLElement, how: Split, fallbackTitle: strin
     // Titles are plain. A comment on one moves to the chapter's first paragraph.
     const first = [...holder.children].find((e) => e.textContent!.trim() && !/^[OU]L$/.test(e.nodeName))
     if (titleComments.length && first) { const all = box.ownerDocument.createDocumentFragment(); all.append(...first.childNodes); first.append(wrap(all.childNodes.length === 1 ? all.firstChild! : all, titleComments)) }
-    const doc = EditorParser.fromSchema(schema).parse(holder)
+    tidySpaces(holder)
+    const doc = EditorParser.fromSchema(schema).parse(holder, { preserveWhitespace: true })
     const text = doc.textBetween(0, doc.content.size, ' ').trim()
     const content = doc.toJSON() as JSONContent
     giveIds(content)
-    return { title, content, words: text.match(/[\p{L}\p{N}]+(?:['’\-.,][\p{L}\p{N}]+)*/gu)?.length ?? 0, start: text.slice(0, 90), comments: commentIds(doc).flatMap((id) => commentsOf.get(box)?.get(id) ?? []) }
-  }).filter((d, i) => d.words || (d.title && i > 0))
+    return { title, content, all: `${title}\n${text}`, words: text.match(/[\p{L}\p{N}]+(?:['’\-.,][\p{L}\p{N}]+)*/gu)?.length ?? 0, start: text.slice(0, 90), comments: commentIds(doc).flatMap((id) => commentsOf.get(box)?.get(id) ?? []) }
+  }).filter((d, i) => d.start || d.content.content?.some((n) => n.type === 'horizontalRule') || (d.title && i > 0))
   if (drafts.length === 1 && !drafts[0].title) drafts[0].title = fallbackTitle
   return drafts
+}
+
+/** Spaces inside a line stay as they were typed. Those at its start go, because the page indents by itself, and a tab becomes a space. */
+function tidySpaces(holder: HTMLElement) {
+  for (const line of holder.querySelectorAll('p, h1, h2, h3, h4, h5, h6')) {
+    const walker = holder.ownerDocument.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+    let start = true
+    while (walker.nextNode()) {
+      const text = walker.currentNode as Text
+      text.data = text.data.replace(/[\t\n\r]+/g, ' ')
+      if (start) { text.data = text.data.replace(/^ +/, ''); start = !text.data }
+    }
+    const last = holder.ownerDocument.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+    let end: Text | null = null
+    while (last.nextNode()) if ((last.currentNode as Text).data) end = last.currentNode as Text
+    if (end) end.data = end.data.replace(/ +$/, '')
+  }
 }
 
 function giveIds(node: JSONContent) {

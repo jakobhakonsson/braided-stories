@@ -168,7 +168,7 @@ export function Chart({ heading, openId, tail, openChapter }: { heading: (id: st
 }
 
 function NoteEditor({ link, title, left, top, close }: { link: Link; title: string; left: number; top: number; close: () => void }) {
-  const { act, toast } = useApp()
+  const { act, keep, toast } = useApp()
   const [note, setNote] = useState(link.note)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -189,7 +189,7 @@ function NoteEditor({ link, title, left, top, close }: { link: Link; title: stri
     <div className="note-editor" ref={box} role="dialog" aria-label={`Note on the line between ${title}`} style={{ left, top }}>
       <small>{title}</small>
       <textarea value={note} rows={2} placeholder="What connects them?" aria-label="Note"
-        onChange={(e) => { setNote(e.target.value); const next = e.target.value; void act(() => store.setLinkNote(link.id, next)) }}
+        onChange={(e) => { setNote(e.target.value); const next = e.target.value; keep(`note ${link.id}`, () => store.setLinkNote(link.id, next), (o) => ({ ...o, links: o.links.map((l) => (l.id === link.id ? { ...l, note: next } : l)) })) }}
         onKeyDown={(e) => { if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); e.stopPropagation(); close() } }} />
       <div><button type="button" className="remove" onClick={remove}><Icon name="bin" />Delete line</button><button type="button" className="primary" onClick={close}>Done</button></div>
     </div>

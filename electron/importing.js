@@ -23,10 +23,19 @@ async function markComments(bytes) {
   const comments = zip.file('word/comments.xml')
   if (!comments) return { buffer: bytes, comments: '' }
   const xml = await zip.file('word/document.xml').async('string')
-  zip.file('word/document.xml', xml.replace(/<w:commentRange(Start|End)\b[^>]*?w:id="(\d+)"[^>]*?(?:\/>|>\s*<\/w:commentRange\1>)/g,
-    (_all, side, id) => `<w:r><w:t>${side === 'Start' ? '\uE000' : '\uE002'}${id}\uE001</w:t></w:r>`))
+  zip.file('word/document.xml', xml.replace(/<w:commentRange(Start|End)\b([^<>]*)>(?:\s*<\/w:commentRange\1>)?/g, // [^<>] keeps this fast on any file
+    (all, side, inside) => { const id = /\bw:id="(\d+)"/.exec(inside)?.[1]; return id === undefined ? all : `<w:r><w:t>${side === 'Start' ? '\uE000' : '\uE002'}${id}\uE001</w:t></w:r>` }))
   return { buffer: await zip.generateAsync({ type: 'nodebuffer' }), comments: await comments.async('string') }
 }
+
+const plainXml = (xml) => xml.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(x?)([0-9a-f]+);/gi, (_all, hex, n) => String.fromCodePoint(parseInt(n, hex ? 16 : 10))).replace(/&amp;/g, '&')
+/** All words of a Word file, read in the simplest way there is. The import compares its chapters with this. */
+async function plainWord(bytes) {
+  const zip = await JSZip.loadAsync(bytes)
+  const xml = (await zip.file('word/document.xml')?.async('string')) ?? ''
+  return plainXml(xml.replace(/<mc:Choice\b.*?<\/mc:Choice>/gs, '').replace(/<\/w:p>|<w:(?:br|tab|cr)\b[^>]*>/g, '\n').replace(/<w:(delText|instrText)\b[^>]*>.*?<\/w:\1>/gs, '').replace(/<(?!\/?w:t[ >])[^>]*>/g, '')) // what is left between tags is text
+}
+const plainOdt = (xml) => plainXml((/<office:text\b.*<\/office:text>/s.exec(xml)?.[0] ?? '').replace(/<(text:tracked-changes|office:annotation|text:note-citation|svg:title|svg:desc|text:sequence-decls)\b[^>]*>.*?<\/\1>/gs, '').replace(/<\/text:[ph]>|<text:(?:s|tab|line-break)\b[^>]*>/g, ' '))
 
 async function readForImport(file) {
   const ext = path.extname(file).slice(1).toLowerCase()
@@ -39,16 +48,17 @@ async function readForImport(file) {
         ignoreEmptyParagraphs: false,
         // Word keeps alignment outside the styles mammoth looks at, so lend it a style name.
         transformDocument: mammoth.transforms.paragraph((p) => (['center', 'right', 'both'].includes(p.alignment) && !/heading|title/i.test(p.styleName ?? '') && !p.numbering ? { ...p, styleId: null, styleName: `Braid ${p.alignment}` } : p)),
-        styleMap: ["br[type='page'] => hr.page", "p[style-name='Braid center'] => p.center:fresh", "p[style-name='Braid right'] => p.right:fresh", "p[style-name='Braid both'] => p.justify:fresh", 'u => u', "p[style-name='Title'] => h1:fresh"],
+        styleMap: ["br[type='page'] => br.page", "p[style-name='Braid center'] => p.center:fresh", "p[style-name='Braid right'] => p.right:fresh", "p[style-name='Braid both'] => p.justify:fresh", 'u => u', "p[style-name='Title'] => h1:fresh"],
         convertImage: mammoth.images.imgElement(async () => ({ src: '' })),
       })
       const notes = /<li id="(foot|end)note-/.test(value)
-      return { name, kind: 'html', html: value, notes, comments }
+      return { name, kind: 'html', html: value, notes, comments, plain: await plainWord(bytes) }
     }
     if (ext === 'odt') {
       const zip = await JSZip.loadAsync(bytes)
       const part = async (entry) => (zip.file(entry) ? zip.file(entry).async('string') : '')
-      return { name, kind: 'odt', content: await part('content.xml'), styles: await part('styles.xml') }
+      const content = await part('content.xml')
+      return { name, kind: 'odt', content, styles: await part('styles.xml'), plain: plainOdt(content), notes: /<text:note[ >]/.test(content), left: (content.match(/<office:annotation[ >]/g) ?? []).length }
     }
     if (ext === 'txt' || ext === 'md') return { name, kind: 'text', text: decode(bytes) }
     if (ext === 'doc') throw new Error('This is the old Word format. Open it in Word and save it as .docx first.')

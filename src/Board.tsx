@@ -12,7 +12,7 @@ import { useApp } from './context'
 import { dragSource, useDropList } from './drag'
 import { useSelectable } from './selection'
 import { Icon, IconButton, words } from './ui'
-import { unplaced } from './views'
+import { unplaced, withChapter } from './views'
 
 export function Board({ current, onCurrent, open }: { current: string | null; onCurrent: (id: string) => void; open: (id: string, aside: boolean) => void }) {
   const { overview, order, byId, place, unplace, createChapter, filter, setFilter, selection } = useApp()
@@ -64,7 +64,7 @@ export function Board({ current, onCurrent, open }: { current: string | null; on
 }
 
 function Card({ chapter, list, n, mark, current, onCurrent, open }: { chapter: Chapter; list: string[]; n: number | null; mark: string; current: boolean; onCurrent: (id: string) => void; open: (id: string, aside: boolean) => void }) {
-  const { overview, act, places, selection } = useApp()
+  const { overview, act, keep, places, selection } = useApp()
   const selectable = useSelectable()
   const { label } = places.get(chapter.id)!
   const synopsis = useRef<HTMLTextAreaElement>(null)
@@ -86,7 +86,7 @@ function Card({ chapter, list, n, mark, current, onCurrent, open }: { chapter: C
         <RowMenu id={chapter.id} placed={n !== null} />
       </header>
       <textarea ref={synopsis} className="synopsis" rows={1} value={text} placeholder="What happens here?" aria-label={`Summary of ${label}`}
-        onChange={(e) => { setText(e.target.value); const synopsis = e.target.value; void act(() => store.updateChapter(chapter.id, { synopsis })) }} />
+        onChange={(e) => { setText(e.target.value); const synopsis = e.target.value; keep(`summary ${chapter.id}`, () => store.updateChapter(chapter.id, { synopsis }), withChapter(chapter.id, { synopsis })) }} />
     </li>
   )
 }

@@ -136,7 +136,7 @@ const titlePage = (book) => (book.title || book.author ? `<section class="titlep
 function toPrintHtml(book, fontDir) {
   const { font, size, spacing } = book.format
   const fonts = require('node:fs').readdirSync(fontDir).filter((f) => /^literata-latin(-ext)?-wght-.*\.woff2$/.test(f)).map((f) => `@font-face { font-family: Literata; font-weight: 200 900; font-style: ${f.includes('italic') ? 'italic' : 'normal'}; ${f.includes('latin-ext') ? 'unicode-range: U+100-2BA, U+1E00-1EFF;' : 'unicode-range: U+20-FF, U+131, U+152-153, U+2000-206F, U+20AC, U+2122;'} src: url("${pathToFileURL(path.join(fontDir, f))}"); }`).join('\n')
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${escape(book.title || 'Book')}</title><style>${fonts}
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src file:"><title>${escape(book.title || 'Book')}</title><style>${fonts}
 body { font: ${size}pt/${spacing * 1.15} "${font}", ${/Calibri|Arial/.test(font) ? 'sans-serif' : /Courier/.test(font) ? 'monospace' : 'Georgia, serif'}; margin: 0; overflow-wrap: break-word; } p { orphans: 2; widows: 2; } h1, h2, h3, h4 { break-after: avoid; }
 ${BOOK_CSS}
 section + section { break-before: page; }</style></head><body>${titlePage(book)}${book.chapters.map((c) => `<section>${chapterHtml(c)}</section>`).join('')}</body></html>`

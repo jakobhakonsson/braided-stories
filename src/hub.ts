@@ -35,6 +35,9 @@ export const saveState = {
 }
 
 let onWords: (id: string, words: number) => void = () => {}
+let onEdit = () => {}
+/** Hears of every change you make to a text, also by pasting. Not of changes that are only shown here, such as in the second pane. */
+export const setEditListener = (fn: typeof onEdit) => { onEdit = fn }
 export const setWordsListener = (fn: typeof onWords) => { onWords = fn }
 
 export const openEditors = () => [...open.values()].flatMap((set) => [...set])
@@ -57,6 +60,7 @@ export function register(id: string, editor: Editor) {
     if (isMirrored(transaction)) return
     const steps = [transaction, ...appendedTransactions].flatMap((tr) => tr.steps)
     if (!steps.length) return
+    if (transaction.docChanged) onEdit()
     for (const other of open.get(id) ?? []) {
       if (other === editor) continue
       const tr = other.state.tr
@@ -87,7 +91,7 @@ export function show(id: string, doc: JSONContent) {
   clearTimeout(timers.get(id))
   dirty.delete(id)
   held.delete(id)
-  if (!dirty.size && state === 'saving') setState('saved')
+  if (state === 'saving') settled()
   for (const editor of open.get(id) ?? []) editor.chain().setMeta(MIRRORED, true).setMeta('addToHistory', false).setContent(doc).run()
 }
 /** No typing in these chapters while they are being rearranged. Returns the function that ends it. */
@@ -115,7 +119,7 @@ function save(id: string): Promise<boolean> {
     ({ words }) => {
       if (!dirty.has(id)) held.delete(id)
       onWords(id, words)
-      if (!dirty.size) setState('saved')
+      settled()
       return true
     },
     (error) => {
@@ -133,10 +137,46 @@ function save(id: string): Promise<boolean> {
   return attempt
 }
 
+const settled = () => { if (!dirty.size && !fields.size) setState('saved') }
+
+// Titles, descriptions, summaries, notes and comments are saved at every letter, or when you say
+// so. What the disk refuses waits here and is tried again, just like the text of a chapter.
+type Field = { work: () => Promise<unknown>; saved?: () => void }
+const fields = new Map<string, Field>()
+const trying = new Map<string, Field>()
+export function saveField(key: string, work: Field['work'], saved?: Field['saved']) {
+  fields.set(key, { work, saved })
+  void tryField(key)
+}
+/** For a comment you decide not to keep after all. */
+export function dropField(key: string) { if (fields.delete(key)) settled() }
+function tryField(key: string): Promise<boolean> {
+  const field = fields.get(key)
+  if (!field || trying.get(key) === field) return Promise.resolve(true) // nothing to do, or on its way
+  trying.set(key, field)
+  clearTimeout(timers.get(key))
+  const attempt = field.work().then(
+    () => { if (fields.get(key) === field) { fields.delete(key); settled() } field.saved?.(); return true },
+    (error) => {
+      console.error('Save failed', error)
+      if (fields.get(key) !== field) return true // something newer has taken over
+      setState('failed')
+      timers.set(key, setTimeout(() => void tryField(key), 2000))
+      return false
+    },
+  ).finally(() => { if (trying.get(key) === field) trying.delete(key); inFlight.delete(attempt) })
+  inFlight.add(attempt)
+  return attempt
+}
+
+/** A comment you are still writing is the one thing Braid does not save by itself. This is for Ctrl+S and for closing. */
+export function submitComments() {
+  for (const form of document.querySelectorAll<HTMLFormElement>('.comment form')) if (form.querySelector('textarea')!.value.trim()) form.requestSubmit()
+}
 /** Save everything now. True means it is all on disk. */
 export async function saveAll(): Promise<boolean> {
-  await Promise.all([...inFlight, ...[...dirty.keys()].map(save)])
-  return dirty.size === 0
+  await Promise.all([...inFlight, ...[...dirty.keys()].map(save), ...[...fields.keys()].map(tryField)])
+  return !dirty.size && !fields.size
 }
 /** The same for Ctrl+S, while you may be typing on: words typed during the save are not a failure, they just go along. */
 export async function saveNow(): Promise<boolean> {

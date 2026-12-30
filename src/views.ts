@@ -4,6 +4,9 @@ import { noteFrom } from './splitting'
 
 export type View = { kind: 'book' } | { kind: 'board' } | { kind: 'characters' } | { kind: 'character'; id: string } | { kind: 'chapter'; id: string }
 
+/** The same lists with one chapter changed: what you typed shows before it is stored. */
+export const withChapter = (id: string, fields: Partial<Chapter>) => (o: Overview): Overview => ({ ...o, chapters: o.chapters.map((c) => (c.id === id ? { ...c, ...fields } : c)) })
+
 export const unplaced = (o: Overview, order: Order) => o.chapters.filter((c) => !order.chapterIds.includes(c.id))
 
 /** A character's chapters follow the book's order; the ones not in the book come last. */

@@ -6,7 +6,7 @@ const doc = (...content) => ({ type: 'doc', content })
 
 test('lines that start a chapter', () => {
   for (const line of ['Chapter 1', 'chapter 12', 'CHAPTER IV', ' Chapter Four ', 'Chapter twenty-one', 'Chapter 4.', 'Chapter 4:', 'Chapter 4: The inn', 'Chapter 4 – The inn', 'Chapter 4 The Inn', 'Kapitel 3', 'Part Two', 'Del 2', 'Prologue', 'Epilog']) assert.ok(isChapterLine(line), line)
-  for (const line of ['Part of him wanted to leave.', 'Chapter one of her life was over.', 'Chapter 4 was the hardest to write.', 'Part two of the plan was simple.', 'Chapter', 'Chapters 1', 'In chapter 4', 'Prologues are hard.', 'Part one-sided', 'I', '4', '', 'Chapter 4: ' + 'x'.repeat(80)]) assert.ok(!isChapterLine(line), line)
+  for (const line of ['Part of him wanted to leave.', 'Chapter one of her life was over.', 'Chapter 4 was the hardest to write.', 'Part two of the plan was simple.', 'Chapter', 'Chapters 1', 'In chapter 4', 'Prologues are hard.', 'Part one-sided', 'I', '4', '', 'Part one. He left.', 'Chapter 4. Then it rained!', 'Chapter 4: ' + 'x'.repeat(80)]) assert.ok(!isChapterLine(line), line)
 })
 test('a cut keeps every word, and the line becomes the title', () => {
   const text = doc(p('Before'), p(''), p('Chapter 1'), p(''), p('One'), p('Chapter 2'), p('Two'))
