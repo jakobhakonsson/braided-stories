@@ -256,10 +256,12 @@ main::before { content: ''; position: absolute; inset: 0 0 auto; height: calc(va
 /* Too narrow for two columns, as in side by side: one above the other. */
 @container pane (max-width: 560px) { .board { display: block; height: auto; } .column { overflow: visible; padding: 0 12px 30px; } .column + .column { border-left: 0; } }
 
-.project-name { position: absolute; left: 160px; right: 160px; line-height: calc(var(--top) - 1px); text-align: center; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drag > div { position: absolute; left: 160px; right: 160px; line-height: calc(var(--top) - 1px); text-align: center; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .spelling-button { height: 28px; padding: 0 7px; border-radius: 6px; font-size: 13px; }
 .spelling-button:hover { background: var(--hover); }
 .spelling-button span { text-decoration: underline wavy #d9534f 1px; text-underline-offset: 2px; }
+
+.project-name { color: var(--ink); }
 
 /* -- start page -- */
 .start { height: 100%; overflow: auto; }

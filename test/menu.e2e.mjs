@@ -1,5 +1,6 @@
 // The menus in the top bar, and the bar under it.
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { newFolder, quit, start, wait } from './harness.mjs'
 import { novel } from './fixture.mjs'
 const data = newFolder(); const { ids } = novel(data)
@@ -10,6 +11,8 @@ const top = (label) => page.click(`.menubar button:text-is("${label}")`)
 const entry = (label) => page.click(`.entry:has-text("${label}")`)
 await page.waitForSelector('.section .tiptap')
 assert.deepEqual(await page.$$eval('.menubar > div > button', (b) => b.map((x) => x.textContent)), ['File', 'Edit', 'View'])
+const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+assert.equal(await page.textContent('.drag'), `My novel – Braid ${version}`)
 await top('File'); await page.waitForSelector('.menu'); await shot('11-menu')
 await page.hover('.menubar button:text-is("View")'); await page.waitForSelector('.menu[aria-label=View]')
 await entry('Outline'); await page.waitForSelector('.board'); assert.equal(await page.locator('.menu').count(), 0)
@@ -38,6 +41,7 @@ assert.equal(await danish.getAttribute('aria-checked'), 'true')
 assert.ok((await app.evaluate(({ session }) => session.defaultSession.getSpellCheckerLanguages())).includes('da')); await shot('11-spelling'); await page.keyboard.press('Escape')
 step('spelling languages')
 await page.click('[aria-label^="All projects"]'); await page.waitForSelector('.start'); await top('File'); await page.waitForSelector('.menu')
+assert.equal(await page.textContent('.drag'), `Braid ${version}`)
 assert.equal(await page.isDisabled('.entry:has-text("Import")'), true); await shot('11-start'); await page.keyboard.press('Escape')
 step('on the start page too')
 assert.deepEqual(run.problems, []); await quit(run); console.log('Menu passed')

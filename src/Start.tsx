@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { bridge, type Project } from './api'
 import { NameForm } from './CharacterPicker'
-import { MenuBar } from './MenuBar'
+import { MenuBar, TopStrip } from './MenuBar'
 import { Icon, IconButton, number } from './ui'
 import { UpdateButton } from './UpdateButton'
 
@@ -11,7 +11,7 @@ const when = (at: number) => {
   return !at ? '' : days <= 0 ? 'Opened today' : days === 1 ? 'Opened yesterday' : `Opened ${new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`
 }
 
-export function Start({ initial, open }: { initial: Project[]; open: (id: string) => Promise<void> }) {
+export function Start({ initial, version, open }: { initial: Project[]; version: string; open: (id: string) => Promise<void> }) {
   const [projects, setProjects] = useState(initial)
   const [name, setName] = useState('')
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -28,7 +28,7 @@ export function Start({ initial, open }: { initial: Project[]; open: (id: string
   }
   return (
     <div className="start">
-      <div className="drag" />
+      <TopStrip version={version} />
       <MenuBar />
       <main>
         <h1>Braid</h1>

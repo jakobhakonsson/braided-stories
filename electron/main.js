@@ -68,7 +68,7 @@ function backup(options) {
       backupWarned = true
       dialog.showMessageBox(win, {
         type: 'warning', message: 'Braid could not make a backup.',
-        detail: `Your writing is still being saved, but the backup folder could not be used:\n${settings.backupDir}\n\n${error.message}\n\nYou can pick another folder in the ⋯ menu.`,
+        detail: `Your writing is still being saved, but the backup folder could not be used:\n${settings.backupDir}\n\n${error.message}\n\nYou can pick another folder in the File menu.`,
       })
     }
     return null
@@ -300,7 +300,7 @@ ipcMain.handle('store', (_event, method, args) => {
   if (!store) throw new Error('No project is open.')
   return store[method](...args)
 })
-ipcMain.handle('settings', () => ({ ...settings, ...project?.settings, project: project && { id: project.id, name: project.name } }))
+ipcMain.handle('settings', () => ({ ...settings, ...project?.settings, version: app.getVersion(), project: project && { id: project.id, name: project.name } }))
 ipcMain.handle('set-setting', (_event, key, value) => {
   if (OF_PROJECT.includes(key)) setProjectSetting(key, value)
   else if (['sidebar', 'zoom', 'page'].includes(key)) setSetting(key, value)

@@ -6,6 +6,11 @@ import { Icon } from './ui'
 
 const usable = (e: MenuEntry) => e.type !== 'separator' && e.enabled
 
+/** The strip that moves the window. It has to come first in the page: see .drag in styles.css. */
+export const TopStrip = ({ project, version }: { project?: string; version: string }) => (
+  <div className="drag"><div>{project && <><span className="project-name">{project}</span> – </>}<span className="version">Braid {version}</span></div></div>
+)
+
 export function MenuBar() {
   const [menus, setMenus] = useState<TopMenu[]>([])
   const [open, setOpen] = useState<number | null>(null)

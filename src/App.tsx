@@ -9,7 +9,7 @@ import { ExportDialog } from './ExportDialog'
 import { FindBar } from './FindBar'
 import { ImportDialog } from './ImportDialog'
 import type { ImportFile } from './importing'
-import { MenuBar } from './MenuBar'
+import { MenuBar, TopStrip } from './MenuBar'
 import { Pane, type PaneHandle } from './Pane'
 import { Sidebar } from './Sidebar'
 import { clampZoom, pageStyle, stepZoom, ZOOMS } from './format'
@@ -272,7 +272,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       <div className={`app ${sidebar && !fullScreen ? 'with-sidebar' : ''} ${fullScreen ? 'full' : ''} page-${pageIsDark ? 'dark' : 'light'}`} style={pageStyle(overview.format, zoom)}
         onWheel={(e) => { if (e.ctrlKey) setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)) }}
         onKeyDown={(e) => { if (e.key === 'Escape' && fullScreen && !finding) bridge.toggleFullScreen() }}>
-        <div className="drag"><span className="project-name">{settings.project.name}</span></div>
+        <TopStrip project={settings.project.name} version={settings.version} />
         <MenuBar />
         <div className="bar">
           <IconButton icon="back" label="All projects (Ctrl+Shift+P)" onClick={() => bridge.showProjects()} />
