@@ -66,8 +66,10 @@ assert.equal(await page.locator('.start li').nth(1).locator('.path').count(), 2,
 if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/9-folder.png' })
 await first.hover(); await first.locator('[aria-label^=Rename]').click(); await page.keyboard.type('Spring'); await page.keyboard.press('Enter')
 await page.waitForFunction(() => document.querySelector('.path').title.endsWith('Spring')); assert.deepEqual(fs.readdirSync(cloud), ['Spring'])
-await page.click('.project'); await page.waitForSelector('.app'); await page.click('.tiptap'); await page.keyboard.type('In the new place. '); await page.click('[aria-label^="All projects"]'); await page.waitForSelector('.start'); await wait(2500)
-assert.ok(fs.readdirSync(path.join(cloud, 'Spring', 'Backups')).filter((f) => f.endsWith('.braid')).length > older.length + 1)
+await page.click('.project'); await page.waitForSelector('.app'); await page.click('.tiptap'); await page.keyboard.type('In the new place. '); await page.click('[aria-label^="All projects"]'); await page.waitForSelector('.start')
+const backups = () => fs.readdirSync(path.join(cloud, 'Spring', 'Backups')).filter((f) => f.endsWith('.braid')).length
+for (let i = 0; i < 100 && backups() <= older.length + 1; i++) await wait(100)
+assert.ok(backups() > older.length + 1); await wait(2500) // the Word files follow
 fs.rmSync(path.join(cloud, 'Spring'), { recursive: true }); fs.writeFileSync(path.join(cloud, 'Spring'), '') // now it cannot be written any more
 await app.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 0 }) })
 await page.click('.project'); await page.waitForSelector('.app'); await page.click('.tiptap'); await page.keyboard.type('More. '); await page.click('[aria-label^="All projects"]'); await page.waitForSelector('.places .problem', { timeout: 15000 })

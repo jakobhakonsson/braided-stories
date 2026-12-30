@@ -87,8 +87,10 @@ function makeBackup(store, dir, { force = false } = {}) {
   const existing = listBackups(dir)
   if (!force && existing.length && fs.existsSync(marker) && fs.readFileSync(marker, 'utf8') === state) return null
 
-  const target = path.join(dir, `Braid ${stamp(new Date())}.braid`)
-  if (fs.existsSync(target)) return target // already one from this very second
+  // Two in the same second must not share a name: the first may not have your last words in it.
+  let at = Date.now()
+  while (fs.existsSync(path.join(dir, `Braid ${stamp(new Date(at))}.braid`))) at += 1000
+  const target = path.join(dir, `Braid ${stamp(new Date(at))}.braid`)
   // Write under a temporary name first: a half-written file never looks like a backup.
   const temporary = target + '.tmp'
   for (const name of fs.readdirSync(dir)) if (/^Braid .*\.braid\.tmp$/.test(name)) { // from one that was cut off, perhaps while it was copied to its final name

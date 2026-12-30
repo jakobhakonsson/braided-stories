@@ -1,3 +1,4 @@
+// The database: chapters, orders, versions, splitting, and backups of it.
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -300,4 +301,10 @@ test('files left from a cut-off backup do not stop the next one, and a broken on
   const real = fs.rmSync; t.mock.method(fs, 'rmSync', (f, o) => { if (String(f).endsWith('1000.braid.tmp')) throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); return real(f, o) }); t.mock.method(console, 'error', () => {})
   store.saveContent(store.createChapter({}).id ?? store.overview().chapters[0].id, doc('more'))
   assert.ok(makeBackup(store, backups)); store.close()
+})
+
+test('two backups in the same second are two backups, and the second has the last words', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'braid-')), store = new Store(path.join(dir, 'novel.db'), { create: true }), id = store.overview().chapters[0].id
+  store.saveContent(id, doc('one')); const a = makeBackup(store, path.join(dir, 'b')); store.saveContent(id, doc('two')); const b = makeBackup(store, path.join(dir, 'b'))
+  assert.notEqual(a, b); const last = new Store(b); assert.match(JSON.stringify(last.content(id)), /two/); last.close(); store.close()
 })
