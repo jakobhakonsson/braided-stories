@@ -5,6 +5,7 @@ const path = require('node:path')
 const { Store } = require('./store')
 const { makeBackup, swapIn } = require('./backup')
 const { readForImport, EXTENSIONS } = require('./importing')
+const { updateCopies } = require('./copies')
 const { setUpUpdates } = require('./updating')
 const { collect, toDocx, toEpub, toPrintHtml } = require('./exporting')
 
@@ -30,6 +31,7 @@ const settings = {
   order: null,
   bounds: null,
   backupDir: process.env.BRAID_DATA ? path.join(DATA, 'Backups') : path.join(app.getPath('documents'), 'Braid backups'),
+  wordDir: process.env.BRAID_DATA ? path.join(DATA, 'Word files') : path.join(app.getPath('documents'), 'Braid Word files'),
 }
 try { Object.assign(settings, JSON.parse(fs.readFileSync(SETTINGS, 'utf8'))) } catch { /* first run, or unreadable: use the defaults */ }
 function setSetting(key, value) {
@@ -64,6 +66,42 @@ async function chooseBackupFolder() {
   if (canceled) return
   setSetting('backupDir', filePaths[0])
   backup({ force: true })
+}
+
+// -- a Word file for every character -------------------------------------------
+let copying = null
+let copyAgain = null
+let copyProblem = '' // what the window was last told, so it is told once
+/** Answers with null when all files are up to date, or else with what is wrong. */
+async function copyToWord() {
+  await copying // one at a time
+  copying = (async () => {
+    clearTimeout(copyAgain)
+    try {
+      const { blocked } = await updateCopies(store, { dir: settings.wordDir, list: path.join(DATA, 'word-files.json'), orderId: settings.order })
+      if (!blocked.length) return null
+      return `${blocked.join(' and ')} ${blocked.length > 1 ? 'are' : 'is'} open in another program, so Braid could not update ${blocked.length > 1 ? 'them' : 'it'}.`
+    } catch (error) {
+      console.error('Word files failed:', error)
+      return `The Word files could not be updated: ${error.message}`
+    }
+  })()
+  const problem = await copying
+  if (problem) {
+    copyAgain = setTimeout(copyToWord, 60_000)
+    if (problem !== copyProblem && !closing) command('toast', `${problem} It tries again every minute.`)
+  }
+  copyProblem = problem ?? ''
+  return problem
+}
+/** For closing: finish the files, but do not hold anyone up for long. */
+const finishCopies = () => Promise.race([copyToWord(), new Promise((r) => setTimeout(r, 20_000, null))])
+
+async function chooseWordFolder() {
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Folder for the Word files', properties: ['openDirectory', 'createDirectory'], defaultPath: settings.wordDir })
+  if (canceled) return
+  setSetting('wordDir', filePaths[0])
+  if (!(await copyToWord())) command('toast', 'The Word files are in the new folder. The old ones are still in the old folder.')
 }
 
 async function pickBackup(parent) {
@@ -232,6 +270,8 @@ function buildMenu() {
           },
         },
         { label: 'Open backup folder', click: () => { fs.mkdirSync(settings.backupDir, { recursive: true }); shell.openPath(settings.backupDir) } },
+        { label: 'Open the folder with Word files', click: async () => { await askWindowToSave(); await copyToWord(); fs.mkdirSync(settings.wordDir, { recursive: true }); shell.openPath(settings.wordDir) } },
+        { label: 'Change the folder for Word files…', click: chooseWordFolder },
         { label: 'Change backup folder…', click: chooseBackupFolder },
         { label: 'Restore from a backup…', click: restoreBackup },
         { type: 'separator' },
@@ -366,6 +406,9 @@ function createWindow() {
     }
     if (!win.isFullScreen()) setSetting('bounds', win.getNormalBounds())
     backup()
+    win.hide() // everything is saved; the Word files can take a second
+    const problem = await finishCopies()
+    if (problem) await dialog.showMessageBox({ type: 'info', message: problem, detail: 'Your text is safe in Braid. The Word file is updated the next time you open Braid.' })
     win.destroy()
   })
   win.on('closed', () => { win = null })
@@ -400,6 +443,7 @@ if (!app.requestSingleInstanceLock()) {
         if (!(await askWindowToSave())) { win.setEnabled(true); return false }
         if (!win.isFullScreen()) setSetting('bounds', win.getNormalBounds())
         backup({ force: true })
+        await finishCopies()
         closing = true
         return true
       },
@@ -408,7 +452,8 @@ if (!app.requestSingleInstanceLock()) {
     createWindow()
     nativeTheme.on('updated', () => { if (process.platform !== 'darwin') win?.setTitleBarOverlay?.(titleBar()) })
     backup()
-    setInterval(() => { if (!saveIsFailing) backup() }, BACKUP_EVERY)
+    setTimeout(copyToWord, 4000)
+    setInterval(() => { if (!saveIsFailing) { backup(); void copyToWord() } }, BACKUP_EVERY)
   }).catch(cannotStart)
   app.on('window-all-closed', () => { try { store?.close() } finally { app.quit() } })
 }

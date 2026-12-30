@@ -30,4 +30,43 @@ await open(f('out.docx'))
 assert.equal(await page.locator('.import-file li').count(), 2)
 await page.keyboard.press('Escape')
 assert.deepEqual(run.problems, [])
-await quit(run); console.log('Files passed')
+
+// A Word file per character, written by the menu and again on closing
+const words = f('Word files')
+await app.evaluate(({ shell }) => { shell.openPath = async (p) => { globalThis.opened = p; return '' } })
+await menu('Open the folder with Word files')
+for (let i = 0; i < 50 && !(await app.evaluate(() => globalThis.opened)); i++) await new Promise((r) => setTimeout(r, 100))
+assert.deepEqual(fs.readdirSync(words).sort(), ['About these files.txt', 'Åse.docx'])
+const size = fs.readFileSync(path.join(words, 'Åse.docx'))
+await page.click('.section .tiptap'); await page.keyboard.type('Written just before closing. ')
+await quit(run)
+assert.notDeepEqual(fs.readFileSync(path.join(words, 'Åse.docx')), size)
+console.log('✓ a Word file per character, up to date after closing')
+
+// It holds everything: import it into an empty novel and the chapters are back
+const other = await start(newFolder())
+await other.app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }) }, path.join(words, 'Åse.docx'))
+await other.app.evaluate(({ Menu }) => { for (const m of Menu.getApplicationMenu().items) for (const i of m.submenu.items) if (i.label === 'Import…') i.click() })
+await other.page.waitForSelector('.import-file li'); assert.equal(await other.page.locator('.import-file li').count(), 4)
+assert.equal(await other.page.inputValue('.import-file input[list]'), 'Åse')
+assert.match(await other.page.textContent('.import-file ul'), /Written just before closing/)
+await quit(other); console.log('✓ and it can be imported again')
+
+// A file held open by another program, the way Word does it on Windows
+if (process.platform === 'win32') {
+  const { spawn } = await import('node:child_process')
+  const file = path.join(words, 'Åse.docx')
+  const again = await start(data)
+  await again.app.evaluate(({ dialog }) => { globalThis.told = []; dialog.showMessageBox = async (o) => { globalThis.told.push(o.message); return { response: 0 } } })
+  const holder = spawn('powershell', ['-NoProfile', '-Command', `$f = [IO.File]::Open($env:HELD, 'Open', 'ReadWrite', 'Read'); 'held'; Start-Sleep 60`], { env: { ...process.env, HELD: file } })
+  await new Promise((r) => holder.stdout.once('data', r))
+  await again.page.click('.section .tiptap'); await again.page.keyboard.type('While Word had it open. ')
+  await again.app.evaluate(({ shell }) => { shell.openPath = async () => { globalThis.opened = true; return '' } })
+  await again.app.evaluate(({ Menu }) => { for (const m of Menu.getApplicationMenu().items) for (const i of m.submenu.items) if (i.label === 'Open the folder with Word files') i.click() })
+  await again.page.waitForSelector('text=open in another program', { timeout: 15000 })
+  const gone = new Promise((r) => holder.once('exit', r)); holder.kill(); await gone
+  await quit(again)
+  assert.deepEqual(fs.readdirSync(words).sort(), ['About these files.txt', 'Åse.docx'])
+  console.log('✓ a file that is open is reported, and updated once it is closed')
+}
+console.log('Files passed')

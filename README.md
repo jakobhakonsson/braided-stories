@@ -22,6 +22,7 @@ An Electron app is two programs. The **main process** may touch your files. The
 |---|---|
 | `electron/store.js` | The database. A chapter's text is stored once; a book order is only a list of chapter ids. |
 | `electron/backup.js` | Backups, the readable copy, restoring |
+| `electron/copies.js` | Keeps a Word file for every character up to date |
 | `electron/main.js` | Window, menu, closing safely |
 | `electron/updating.js` | Finds, downloads and installs a new version, when you ask |
 | `electron/preload.js` | The list of requests the window may make |
@@ -48,6 +49,8 @@ anyone who has an older version.
 
 - The novel: `%APPDATA%\Braid\novel.db`
 - Backups: `Documents\Braid backups` (changeable in the ⋯ menu)
+- A Word file for every character: `Documents\Braid Word files` (changeable in the ⋯ menu), updated every 15
+  minutes and when Braid closes. These are copies; Braid does not read them back.
 - `Readable copy.html` in the backup folder opens in Word or a browser, without Braid
 
 There are two kinds of network traffic: the spelling dictionary, which Electron downloads
