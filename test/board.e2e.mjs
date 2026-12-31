@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { command, newFolder, query, quit, start, wait } from './harness.mjs'
-import { COLOURS } from '../electron/store.js'
+import { accent, GRID } from '../src/colours.ts'
 import { novel } from './fixture.mjs'
 const shots = process.env.SHOTS
 const shot = async (page, name) => { if (shots) { await wait(300); await page.screenshot({ path: path.join(shots, name + '.png') }) } }
@@ -73,17 +73,25 @@ step('one line for each chapter; a click or the keyboard unfolds one at a time, 
 }
 step('drag a card from anywhere on it; a click still edits, and typing still marks text')
 
-// Names are in the character's colour, and every colour can be read as text on a card (4.5:1), light and dark
+// Names are in the character's colour, and every colour of the grid can be read as text on a card, also a selected one (4.5:1), light and dark
 for (const mode of ['light', 'dark']) {
   await run.app.evaluate(({ nativeTheme }, m) => { nativeTheme.themeSource = m }, mode); await wait(200)
   const worst = await page.evaluate((colours) => {
     const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
     const light = (css) => { pen.fillStyle = css; pen.fillRect(0, 0, 1, 1); const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map((c) => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
-    const card = document.querySelector('.card'), chip = card.querySelector('.chip'), was = chip.style.getPropertyValue('--accent'), back = light(getComputedStyle(card).backgroundColor)
-    const all = colours.map((c) => { chip.style.setProperty('--accent', c); const l = light(getComputedStyle(chip).color); return [Math.round((Math.max(l, back) + 0.05) / (Math.min(l, back) + 0.05) * 10) / 10, c] })
-    chip.style.setProperty('--accent', was)
+    const contrast = (a, b) => Math.round((Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05) * 10) / 10
+    const card = document.querySelector('.card'), was = card.getAttribute('style'), chip = card.querySelector('.chip'), badge = card.querySelector('.badge'), all = []
+    card.dataset.selected = ''; const inner = badge.getAttribute('style')
+    for (const [name, style] of colours) {
+      for (const e of [card, badge]) for (const [k, v] of Object.entries(style)) e.style.setProperty(k, v)
+      const back = getComputedStyle(card).backgroundColor, own = getComputedStyle(badge)
+      if (own.backgroundColor === 'rgba(0, 0, 0, 0)') throw new Error('no circle in ' + name)
+      all.push([contrast(getComputedStyle(chip).color, back), name], [contrast(own.color, own.backgroundColor) + 1.5, name + ' letter'])
+      if (contrast(own.backgroundColor, back) < 1.3 && /rgba\(0, 0, 0, 0\)/.test(own.boxShadow)) all.push([0, name + ' cannot be seen'])
+    }
+    card.setAttribute('style', was); badge.setAttribute('style', inner); delete card.dataset.selected
     return all.sort((a, b) => a[0] - b[0])
-  }, COLOURS)
+  }, GRID.flat().map((c) => [c, accent(c)]))
   assert.ok(worst[0][0] >= 4.5, mode + ' ' + worst.join(' ')); console.log('  ', mode, worst[0].join(' '))
 }
 await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark' }); await shot(page, '4-board-dark'); await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'light' })

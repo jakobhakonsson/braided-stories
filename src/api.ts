@@ -56,8 +56,6 @@ export type Overview = {
   links: Link[]
   comments: Comment[]
   format: Format
-  /** The colours a character can have. */
-  colours: string[]
   characters: Character[]
   /** Deleted characters, for the names of their deleted chapters. */
   gone: { id: string; name: string }[]

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { COLOURS, Store, countWords } = require('../electron/store')
+const { COLOURS, difference, Store, countWords } = require('../electron/store')
 const { makeBackup, listBackups, backupsToDelete, swapIn } = require('../electron/backup')
 
 const doc = (...lines) => ({ type: 'doc', content: lines.map((text) => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : undefined })) })
@@ -230,7 +230,7 @@ test('a character has a description and a picture, and both are in backups', asy
   assert.throws(() => store.updateCharacter(id, { picture: 'https://example.com/a.jpg' }))
   store.updateCharacter(id, { colour: COLOURS[4] })
   assert.equal(store.overview().characters.find((c) => c.id === id).colour, COLOURS[4])
-  assert.throws(() => store.updateCharacter(id, { colour: '#ff0000' }))
+  assert.throws(() => store.updateCharacter(id, { colour: 'red; }' }))
   store.db.exec(`VACUUM INTO '${file}.copy'`)
   const copy = new Store(file + '.copy')
   assert.equal(copy.picture(id), picture)
@@ -297,16 +297,19 @@ test('split and join: comments, lines and every book follow, and both can be und
 test('no red or green, different while there are free colours, and older novels get the new ones', () => {
   const store = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'braid-')), 'novel.db'), { create: true })
   const colours = () => store.overview().characters.map((c) => c.colour)
-  const ids = Array.from({ length: 8 }, (_x, i) => store.createCharacter('C' + i)), all = colours()
-  assert.equal(new Set(all).size, 8)
+  const ids = Array.from({ length: COLOURS.length }, (_x, i) => store.createCharacter('C' + i)), all = colours()
+  assert.equal(new Set(all).size, COLOURS.length)
   store.deleteCharacter(ids[2]); store.createCharacter('New'); assert.deepEqual(colours().sort(), [...all].sort())
-  store.createCharacter('Ninth'); assert.equal(new Set(colours()).size, 8)
+  store.createCharacter('One more'); assert.equal(new Set(colours()).size, COLOURS.length)
   for (const id of store.overview().characters.map((c) => c.id).slice(5)) store.deleteCharacter(id)
   const old = ['#3b6fd4', '#c2513f', '#2f8a63', '#8a56c2', '#b7791f']
   store.overview().characters.forEach((c, i) => store.run('UPDATE characters SET colour = ? WHERE id = ?', old[i], c.id))
   store.renewColours()
-  assert.deepEqual(colours(), ['#3b6fd4', '#2a9dbd', '#a63a86', '#6540b0', '#b5820c'])
-  const now = colours(); store.renewColours(); assert.deepEqual(colours(), now)
+  const now = colours()
+  assert.deepEqual([now[0], now[3], now[4]], ['#3b6fd4', '#6540b0', '#b5820c']); for (const i of [1, 2]) assert.ok(COLOURS.includes(now[i]))
+  store.renewColours(); assert.deepEqual(colours(), now)
+  // What someone chose from the grid stays, also red
+  store.updateCharacter(store.overview().characters[0].id, { colour: '#ff0000' }); store.renewColours(); assert.equal(colours()[0], '#ff0000')
 })
 
 test('several chapters move together, keep their order, and one undo puts all of them back', () => {
@@ -346,4 +349,21 @@ test('two backups in the same second are two backups, and the second has the las
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'braid-')), store = new Store(path.join(dir, 'novel.db'), { create: true }), id = store.overview().chapters[0].id
   store.saveContent(id, doc('one')); const a = makeBackup(store, path.join(dir, 'b')); store.saveContent(id, doc('two')); const b = makeBackup(store, path.join(dir, 'b'))
   assert.notEqual(a, b); const last = new Store(b); assert.match(JSON.stringify(last.content(id)), /two/); last.close(); store.close()
+})
+
+test('colours: all different, in the grid, and everyone gets their own until they run out', async () => {
+  const { GRID } = await import('../src/colours.ts')
+  for (const c of COLOURS) assert.ok(GRID.flat().includes(c), c)
+  for (const [i, a] of COLOURS.entries()) {
+    for (const b of COLOURS.slice(0, i)) assert.ok(difference(a, b) > 0.06, `${a} ${b}`)
+    for (const orange of ['#d65a1f', '#b34813', '#f08a52']) assert.ok(difference(a, orange) > 0.09, `${a} is too close to Braid's orange`)
+  }
+  const { store } = setup()
+  const add = (n) => Array.from({ length: n }, (_x, i) => store.createCharacter(`C${i}`))
+  add(COLOURS.length)
+  const colours = () => store.overview().characters.map((c) => c.colour)
+  assert.equal(new Set(colours()).size, COLOURS.length)
+  assert.ok(difference(...colours().slice(0, 2)) > 0.25, 'the first two differ a lot')
+  store.createCharacter('One more')
+  assert.equal(colours().length, COLOURS.length + 1)
 })

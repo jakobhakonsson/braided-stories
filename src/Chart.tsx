@@ -2,6 +2,7 @@
 // drawn by hand between chapters that belong together. A line is stored as two chapter
 // ids, not as two places in the chart, so it follows its chapters wherever they move.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { accent } from './colours'
 import { store, type Chapter, type Link } from './api'
 import { useApp } from './context'
 import { CHART_ZOOMS } from './format'
@@ -312,7 +313,7 @@ export function Chart({
                 <div
                   key={c.id ?? ''}
                   className={`head ${c.id && c.id === openId ? 'open' : ''}`}
-                  style={{ width: widths[i], marginLeft: c.id ? 0 : gap, '--accent': c.colour } as any}
+                  style={{ width: widths[i], marginLeft: c.id ? 0 : gap, ...accent(c.colour) }}
                 >
                   {c.id ? (
                     heading(c.id)
@@ -338,7 +339,9 @@ export function Chart({
                     />
                   ))}
                 {spines.map((s) => (
-                  <path key={s.key} className="spine" stroke={s.colour} {...path(`M${s.x},${s.from} L${s.x},${s.to}`)} />
+                  <g key={s.key} style={accent(s.colour)}>
+                    <path className="spine" {...path(`M${s.x},${s.from} L${s.x},${s.to}`)} />
+                  </g>
                 ))}
                 {links.map(({ link, a, b, d }) => (
                   <g
@@ -391,7 +394,7 @@ export function Chart({
                     className={`dot ${order.chapterIds.includes(chapter.id) ? '' : 'hollow'} ${near.has(chapter.id) || draft?.from === chapter.id || draft?.over === chapter.id ? 'lit' : ''}`}
                     style={
                       {
-                        '--accent': c.colour,
+                        ...accent(c.colour),
                         left: spots.get(chapter.id)!.x - DOT / 2,
                         top: spots.get(chapter.id)!.y - DOT / 2,
                       } as any

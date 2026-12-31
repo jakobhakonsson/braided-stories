@@ -1,5 +1,6 @@
 // The Characters tab, and the profile at the top of a character's own document.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as Keys } from 'react'
+import { accent, colourName, GRID } from './colours'
 import { store, type Character } from './api'
 import { initials } from './Badge'
 import { Chart } from './Chart'
@@ -51,7 +52,7 @@ function Portrait({ character }: { character: Character }) {
   return picture ? (
     <img src={picture} alt="" draggable={false} />
   ) : (
-    <span className="no-picture" style={{ '--accent': character.colour } as any}>
+    <span className="no-picture" style={accent(character.colour)}>
       {initials(overview.characters).get(character.id)}
     </span>
   )
@@ -139,7 +140,8 @@ export function CharactersTab({
       className="characters"
       ref={root}
       onPointerDown={(e) => {
-        blank.current = !(e.target as Element).closest(NOT_BLANK)
+        // A click beside an open menu only closes the menu.
+        blank.current = !(e.target as Element).closest(NOT_BLANK) && !document.querySelector(':popover-open')
       }}
       onClick={(e) => {
         if (shown && blank.current && !(e.target as Element).closest(NOT_BLANK)) close()
@@ -197,12 +199,9 @@ function AddCharacter({ add }: { add: (name: string) => void }) {
   )
 }
 
-const COLOUR_NAMES = ['Blue', 'Ochre', 'Purple', 'Turquoise', 'Magenta', 'Brown', 'Lavender', 'Gray'] // in the order of the store's list
-
-/** One circle for each colour. Those that others have can be shared, and show whose they are. */
-function Colours({ character }: { character: Character }) {
-  const { overview, act, undoable } = useApp()
-  const labels = initials(overview.characters)
+/** The button with the character's colour, which opens the grid. */
+function ColourButton({ character }: { character: Character }) {
+  const { act, undoable } = useApp()
   const choose = (colour: string) => {
     const { id, name, colour: before } = character
     if (colour === before) return
@@ -212,24 +211,67 @@ function Colours({ character }: { character: Character }) {
     })
   }
   return (
-    <div className="colours" role="group" aria-label="Color">
-      {overview.colours.map((colour, i) => {
-        const others = overview.characters.filter((c) => c.colour === colour && c.id !== character.id)
-        const label = COLOUR_NAMES[i] + (others.length ? `, also ${others.map((c) => c.name).join(', ')}` : '')
-        return (
-          <button
-            key={colour}
-            type="button"
-            style={{ background: colour }}
-            title={label}
-            aria-label={label}
-            aria-pressed={colour === character.colour}
-            onClick={() => choose(colour)}
-          >
-            {others.length > 0 && labels.get(others[0].id) + (others.length > 1 ? '+' : '')}
-          </button>
-        )
-      })}
+    <Popover
+      className="colour-picker"
+      buttonClass="colour-button"
+      label="Change color"
+      button={
+        <>
+          <i className="badge" />
+          Color
+        </>
+      }
+    >
+      {(close) => (
+        <ColourGrid
+          character={character}
+          choose={(colour) => {
+            close()
+            choose(colour)
+          }}
+        />
+      )}
+    </Popover>
+  )
+}
+
+function ColourGrid({ character, choose }: { character: Character; choose: (colour: string) => void }) {
+  const { overview } = useApp()
+  const grid = useRef<HTMLDivElement>(null)
+  // Colours from before there was a grid, for as long as someone has them.
+  const more = [...new Set(overview.characters.map((c) => c.colour))].filter((c) => !GRID.flat().includes(c))
+  useEffect(() => grid.current?.querySelector<HTMLElement>('[aria-pressed=true]')?.focus({ preventScroll: true }), [])
+  const keys = (e: Keys) => {
+    const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -10, ArrowDown: 10 }[e.key]
+    if (!by) return
+    e.preventDefault()
+    const all = [...grid.current!.querySelectorAll('button')]
+    all[all.indexOf(e.target as HTMLButtonElement) + by]?.focus()
+  }
+  const circle = (colour: string) => {
+    const others = overview.characters.filter((c) => c.colour === colour && c.id !== character.id).map((c) => c.name)
+    const chosen = colour === character.colour
+    const label = colourName(colour) + (others.length ? ` (${others.join(', ')})` : '')
+    return (
+      <button
+        key={colour}
+        type="button"
+        style={accent(colour)}
+        title={label}
+        aria-label={label}
+        aria-pressed={chosen}
+        tabIndex={chosen ? 0 : -1}
+        onClick={() => choose(colour)}
+      >
+        {chosen ? <Icon name="check" /> : others.length > 0 && <i />}
+      </button>
+    )
+  }
+  return (
+    <div className="colours" role="group" aria-label="Color" ref={grid} onKeyDown={keys}>
+      {GRID.flat().map(circle)}
+      {more.length > 0 && <hr />}
+      {more.map(circle)}
     </div>
   )
 }
@@ -262,7 +304,7 @@ export function Profile({ character, children }: { character: Character; childre
       className="profile"
       tabIndex={-1}
       aria-label={`About ${character.name}`}
-      style={{ '--accent': character.colour } as any}
+      style={accent(character.colour)}
       onFocus={() => setTyping(true)}
       onBlur={() => setTyping(false)}
       onDragOver={(e) => {
@@ -327,7 +369,7 @@ export function Profile({ character, children }: { character: Character; childre
             type('description', e.target.value)
           }}
         />
-        {children && <Colours character={character} />}
+        {children && <ColourButton character={character} />}
       </div>
       <Popover className="row-menu" buttonClass="icon-button" label={`More for ${character.name}`} button={<Icon name="menu" />}>
         {(close) => <DeleteOption character={character} close={close} />}

@@ -1,4 +1,5 @@
 // The small coloured circle with a character's initials.
+import { accent } from './colours'
 import type { Character } from './api'
 import { useApp } from './context'
 
@@ -32,7 +33,7 @@ export function Badge({ id }: { id: string | null | undefined }) {
   const { overview } = useApp()
   const character = overview.characters.find((c) => c.id === id)
   return (
-    <i className="badge" style={{ background: character?.colour }} aria-hidden="true">
+    <i className="badge" style={accent(character?.colour)} data-nobody={character ? undefined : ''} aria-hidden="true">
       {character && initials(overview.characters).get(character.id)}
     </i>
   )

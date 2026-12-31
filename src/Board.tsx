@@ -2,6 +2,7 @@
 // on the left, from top to bottom, and what is not in it on the right.
 // The cards are the same rows as in the sidebar and the book, so moving one here moves it everywhere.
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { accent } from './colours'
 import { bridge, store, type Chapter } from './api'
 import { Badge } from './Badge'
 import { CharacterPicker } from './CharacterPicker'
@@ -235,7 +236,7 @@ function Card({
       aria-current={current}
       aria-expanded={unfolded}
       tabIndex={reachable ? 0 : -1}
-      style={{ '--accent': colour } as any}
+      style={accent(colour)}
       {...dragSource(chapter.id, selection.dragged)}
       {...selectable(chapter.id, list)}
       draggable={!typing}

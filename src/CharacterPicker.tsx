@@ -1,5 +1,6 @@
 // Choosing whose chapter this is, and adding or renaming characters while you are at it.
 import { useState } from 'react'
+import { accent } from './colours'
 import { store, type Character } from './api'
 import { Badge } from './Badge'
 import { useApp } from './context'
@@ -13,7 +14,7 @@ export function CharacterPicker({ value, onChange }: { value: string | null; onC
   return (
     <Popover
       buttonClass={`chip ${current ? '' : 'empty'}`}
-      style={{ '--accent': current?.colour } as any}
+      style={accent(current?.colour)}
       button={current?.name ?? 'Choose character'}
     >
       {(close) => (

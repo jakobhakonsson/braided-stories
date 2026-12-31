@@ -17,11 +17,40 @@ const DAY = 24 * HOUR
 const SNAPSHOT_EVERY = 5 * MINUTE // while writing, keep an older version this often
 const BIG_CHANGE = 100 // characters removed or replaced in one save: always keep the text before it
 
-// One for each character. No red or green: those read as "wrong" and "right". They also differ
-// in how light they are, so most can be told apart by someone who does not see all colours.
-const COLOURS = ['#3b6fd4', '#b5820c', '#6540b0', '#2a9dbd', '#a63a86', '#75551f', '#917ee6', '#667285']
-// Up to 0.14.0 there were others. These have a clear successor; the reds and greens get a free one.
-const SUCCESSOR = { '#8a56c2': '#6540b0', '#b7791f': '#b5820c', '#1f8a9c': '#2a9dbd', '#c24a86': '#a63a86', '#5b6678': '#667285' }
+// What new characters get. All are also in the grid people choose from (src/colours.ts), but there is
+// no red or green among them: those read as "wrong" and "right". And no orange: that is for the name Braid.
+const COLOURS = [
+  ...['#3c78d8', '#bf9000', '#a4c2f4', '#134f5c', '#a64d79', '#9900ff', '#7f6000', '#76a5af', '#674ea7'],
+  ...['#c27ba0', '#45818e', '#d5a6bd', '#1155cc', '#8e7cc3', '#6d9eeb', '#0b5394', '#666666', '#a2c4c9'],
+]
+
+/** How different two colours look, from 0 to about 1: their distance in OKLab, made to match what eyes see. */
+function difference(a, b) {
+  const lab = (hex) => {
+    const [r, g, b] = [1, 3, 5]
+      .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ]
+  }
+  const [x, y] = [lab(a), lab(b)]
+  return Math.hypot(...x.map((v, i) => v - y[i]))
+}
+// Up to 0.14.0 characters got other ones. These have a clear successor; the reds and greens get a free one.
+const SUCCESSOR = {
+  '#8a56c2': '#6540b0',
+  '#b7791f': '#b5820c',
+  '#1f8a9c': '#2a9dbd',
+  '#c24a86': '#a63a86',
+  '#5b6678': '#667285',
+}
+const BEFORE = [...Object.keys(SUCCESSOR), '#c2513f', '#2f8a63', '#6b7a2a', '#a0522d']
 
 // How the file is organised. When that changes, a step is added at the end and the ones before are
 // never touched, so a novel from any older Braid can be brought up to date, one step after the other.
@@ -202,7 +231,6 @@ class Store {
     const chapter = `SELECT id, character_id AS characterId, title, synopsis, words, updated_at AS updatedAt FROM chapters`
     return {
       format: this.format(),
-      colours: COLOURS,
       characters: this.all(
         'SELECT id, name, colour, description, picture_at AS pictureAt FROM characters WHERE deleted_at IS NULL ORDER BY rank',
       ),
@@ -596,15 +624,18 @@ class Store {
     })
     return id
   }
-  /** The first colour nobody has, or when all are taken, the one the fewest have. */
+  /** Of the colours the fewest have, mostly nobody, the one that differs most from all that are in use. */
   freeColour() {
     const used = this.all('SELECT colour FROM characters WHERE deleted_at IS NULL').map((c) => c.colour)
+    if (!used.length) return COLOURS[0]
     const times = (colour) => used.filter((u) => u === colour).length
-    return COLOURS.reduce((best, colour) => (times(colour) < times(best) ? colour : best))
+    const fewest = Math.min(...COLOURS.map(times))
+    const nearest = (colour) => Math.min(1, ...used.filter((u) => u !== colour).map((u) => difference(colour, u)))
+    return COLOURS.filter((c) => times(c) === fewest).reduce((best, c) => (nearest(c) > nearest(best) ? c : best))
   }
-  /** Characters from an older Braid get colours from today's list. Called when a project opens. */
+  /** Characters from Braid 0.14.0 or older lose those colours. Any other was chosen, and stays. Called when a project opens. */
   renewColours() {
-    const old = this.all('SELECT id, colour FROM characters ORDER BY rank').filter((c) => !COLOURS.includes(c.colour))
+    const old = this.all('SELECT id, colour FROM characters ORDER BY rank').filter((c) => BEFORE.includes(c.colour))
     if (!old.length) return
     this.write(() => {
       const give = (id, colour) => this.run('UPDATE characters SET colour = ? WHERE id = ?', colour, id)
@@ -616,7 +647,7 @@ class Store {
     this.updateCharacter(id, { name })
   }
   updateCharacter(id, { name, description, picture, colour }) {
-    if (colour !== undefined && !COLOURS.includes(colour)) throw new Error('That is not one of Braid’s colours.')
+    if (colour !== undefined && !/^#[0-9a-f]{6}$/.test(colour)) throw new Error('That is not a colour.')
     if (picture && !/^data:image\/jpeg;base64,[\w+/=]+$/.test(picture)) throw new Error('That is not a picture.')
     this.write(() => {
       if (name !== undefined) this.run('UPDATE characters SET name = ? WHERE id = ?', name, id)
@@ -716,4 +747,4 @@ class Store {
   }
 }
 
-module.exports = { COLOURS, Store, plainText, countWords, emptyDoc }
+module.exports = { COLOURS, difference, Store, plainText, countWords, emptyDoc }

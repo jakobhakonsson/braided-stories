@@ -2,6 +2,13 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.18.4
+
+- Characters: a grid of 80 colors, behind the "Color" button on a character's card. A dot marks colors
+  that others have, and pointing at one says who. The arrow keys work too.
+- Any color can be chosen. Names and letters in it get a shade you can read, light and dark.
+- New characters get a color that nobody has yet and that differs clearly from the others.
+
 ## 0.18.3
 
 - Left panel: when you drag a chapter, nothing changes size any more, so you can reach the end of the

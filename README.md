@@ -69,6 +69,7 @@ Every file opens with a few lines on what it is for. In this order, each one bui
 | `drag.ts`, `selection.ts`, `SelectionBar.tsx` | Dragging chapters, and selecting several |
 | `splitting.ts`, `Scissors.tsx`, `SplitDialog.tsx` | Cutting and joining chapters |
 | `importing.ts`, `ImportDialog.tsx` | Turning a file into chapters |
+| `colours.ts` | The colors a character can have, and how each stays readable |
 | `styles.css` | All colours, sizes and spacing. The variables are at the top. |
 
 The rest are small pieces, named after what they show. `test/` holds the tests: `*.test.js` check
