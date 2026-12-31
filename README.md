@@ -36,7 +36,9 @@ Every file opens with a few lines on what it is for. In this order, each one bui
 |---|---|
 | `main.js` | Starts everything; projects, backups and closing, in the right order |
 | `menu.js` | The menus, and the right-click menu |
-| `spelling.js` | Puts the English dictionaries in place, so Google is not asked for them |
+| `spelling.js` | The dictionaries: puts the English ones in place, downloads others when you tick them |
+| `speller.js` | The spell checker, in a process of its own |
+| `bdic.js` | Reads the dictionary files |
 | `preload.js` | The list of requests the window may make |
 | `store.js` | The database. A chapter's text is stored once; a book order is only a list of chapter ids. |
 | `projects.js` | One folder per project, and moving an older novel into one |

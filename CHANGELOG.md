@@ -7,6 +7,7 @@ Newest first. The part about a version is also the text on its download page.
 - Misspelled words are underlined in any look. The line used to disappear when you made existing text
   italic, bold or underlined.
 - A chapter you open shows its misspelled words at once. Before, only text you had just typed was checked.
+- Braid has its own spell checker now, so it works the same on every computer.
 
 ## 0.20.0
 

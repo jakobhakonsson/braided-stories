@@ -6,7 +6,7 @@
 //
 // Most entries only send a command to the window: a name like 'zoom-in', which src/App.tsx knows.
 const { app, Menu, ipcMain, session } = require('electron')
-const { isIncluded } = require('./spelling')
+const { isIncluded, suggest, useLanguages } = require('./spelling')
 
 /**
  * `command` sends a command to the window. `actions` are the entries that need files, which
@@ -41,17 +41,19 @@ function setUpMenus({ window, command, actions, hasProject, theme, commentsShown
     ]
     return groups.filter((g) => g.length).flatMap((g, i) => (i ? [{ type: 'separator' }, ...g] : g))
   }
-  // A dictionary that had to be downloaded first is there now
-  void app
-    .whenReady()
-    .then(() => session.defaultSession.on('spellcheck-dictionary-initialized', () => command('spelling-changed')))
+  /** At the start, when a language is ticked, and when its dictionary has been downloaded. */
+  const checkSpelling = () => useLanguages(checkSpelling).then(() => command('spelling-changed'))
+  void app.whenReady().then(() => {
+    session.defaultSession.on('spellcheck-dictionary-initialized', checkSpelling)
+    void checkSpelling()
+  })
   let languagesChanged = false
   function toggleLanguage(code) {
     const { defaultSession } = session
     const now = defaultSession.getSpellCheckerLanguages()
     defaultSession.setSpellCheckerLanguages(now.includes(code) ? now.filter((c) => c !== code) : [...now, code])
     languagesChanged = true
-    command('spelling-changed')
+    void checkSpelling()
   }
   function buildMenu() {
     languagesChanged = false
@@ -155,7 +157,6 @@ function setUpMenus({ window, command, actions, hasProject, theme, commentsShown
     Menu.setApplicationMenu(Menu.buildFromTemplate(template))
   }
 
-  /** The right-click menu. In a chapter it can also comment and split, exactly where you clicked. */
   /** In a chapter Braid checks the spelling itself (src/spelling.ts), so the window knows which word this is. */
   const wordAt = (at) =>
     new Promise((resolve) => {
@@ -171,16 +172,18 @@ function setUpMenus({ window, command, actions, hasProject, theme, commentsShown
       command('word-at', at)
     })
 
+  /** The right-click menu. In a chapter it can also comment and split, exactly where you clicked. */
   async function contextMenu(_event, params) {
     if (!params.isEditable && !params.selectionText) return
     const items = []
     const at = { x: params.x, y: params.y }
     const inChapter = params.isEditable && ['none', undefined].includes(params.formControlType) // not a title or a search field
     const own = inChapter ? await wordAt(at) : null
+    const suggestions = own ? await suggest(own) : params.dictionarySuggestions
     if (!window()) return
-    const wrong = own?.word ?? params.misspelledWord
+    const wrong = own ?? params.misspelledWord
     if (wrong) {
-      for (const word of (own?.suggestions ?? params.dictionarySuggestions).slice(0, 5))
+      for (const word of suggestions.slice(0, 5))
         items.push({
           label: word,
           click: () => (own ? command('correct', word) : window().webContents.replaceMisspelling(word)),

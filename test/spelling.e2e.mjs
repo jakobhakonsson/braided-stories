@@ -27,6 +27,8 @@ const rightClick = async (run, target) => {
   for (let i = 0; i < 30 && !(await run.app.evaluate(() => !!globalThis.clicked)); i++) await wait(100)
   return run.app.evaluate(() => globalThis.clicked?.map((i) => i.label))
 }
+/** Switches a language on or off, as a click in the Spelling menu does. */
+const tick = (run, name) => run.app.evaluate(({ Menu }, n) => Menu.getApplicationMenu().items.find((m) => m.label === 'Spelling').submenu.items.find((i) => i.label === n).click(), name)
 const choose = (run, n) => run.app.evaluate((_e, k) => globalThis.clicked[k].click(), n)
 const underlined = ({ page }) => page.$$eval('.misspelled', (w) => w.map((x) => x.textContent))
 const becomes = async (run, want) => { for (let i = 0; i < 40 && String(await underlined(run)) !== String(want); i++) await wait(100); assert.deepEqual(await underlined(run), want) }
@@ -56,15 +58,22 @@ assert.equal(await misspelled(run, 'wrongg'), 'wrongg')
 }
 step('misspelled words are underlined in any look, in text you open, and can be corrected or added')
 // British, too: ticked in the menu, and still nobody is asked
-await run.app.evaluate(({ session }) => session.defaultSession.setSpellCheckerLanguages(['en-GB']))
-await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('command', 'spelling-changed'))
+await tick(run, 'British English'); await tick(run, 'American English')
 assert.equal(await misspelled(run, 'color'), 'color', 'the British dictionary is in use')
 await quit(run)
 assert.ok(fs.statSync(log).size > 1000, 'the traffic was recorded'); assert.equal(asked(log), false, 'nothing was asked of Google')
 step('a first start checks English, American and British, without Google')
 
 log = path.join(data, 'second.json'); run = await start(data, `--log-net-log=${log}`)
-await run.app.evaluate(({ session }) => session.defaultSession.setSpellCheckerLanguages(['en-GB', 'da'])); await wait(1500)
+await tick(run, 'Danish'); await wait(1500)
+const file = path.join(data, 'Dictionaries', 'da-DK-3-0.bdic')
+if (process.env.BRAID_APP) { // where the download can be reached: it is really used
+  for (let i = 0; i < 100 && !fs.existsSync(file); i++) await wait(200)
+  assert.ok(fs.existsSync(file), 'the Danish dictionary is there')
+  await run.page.click('.tiptap'); await run.page.keyboard.press('Control+a'); await run.page.keyboard.type('Drengen sover, wrongg hus og colour ')
+  await becomes(run, ['wrongg'])
+  step('Danish and English are right in the same chapter')
+}
 await quit(run)
 assert.ok(asked(log), 'the record does show it when Google is asked')
 step('Danish is only downloaded once it is chosen')

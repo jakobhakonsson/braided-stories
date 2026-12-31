@@ -1,16 +1,15 @@
 // The bridge between the window (a web page, which may not touch your files)
 // and the main process (which may). The page can call only what is listed here.
-const { contextBridge, ipcRenderer, webFrame } = require('electron')
+const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('braid', {
   store: (method, ...args) => ipcRenderer.invoke('store', method, args),
-  /** Which of these words are not in the dictionaries. This and the next are answered here, without the main process. */
-  misspelled: (words) => words.filter((word) => webFrame.isWordMisspelled(word)),
+  /** Which of these words are misspelled. */
+  misspelled: (words) => ipcRenderer.invoke('misspelled', words),
   /** The words you added yourself, which `misspelled` does not know about. */
   addedWords: () => ipcRenderer.invoke('added-words'),
-  spellingSuggestions: (word) => webFrame.getWordSuggestions(word),
   /** The answer to the command 'word-at': the misspelled word that was right-clicked, or null. */
-  wordAt: (found) => ipcRenderer.send('word-at', found),
+  wordAt: (word) => ipcRenderer.send('word-at', word),
   projects: () => ipcRenderer.invoke('projects'),
   tryFiles: (id) => ipcRenderer.invoke('try-files', id),
   naming: () => ipcRenderer.invoke('naming'),

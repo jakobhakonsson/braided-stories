@@ -27,7 +27,7 @@ const { moveFile } = require('./move')
 const { foldersOf } = require('./folders')
 const { setUpUpdates } = require('./updating')
 const { setUpMenus } = require('./menu')
-const { placeDictionaries } = require('./spelling')
+const { placeDictionaries, misspelled } = require('./spelling')
 
 // Tests point this somewhere else so they never touch a real novel.
 if (process.env.BRAID_DATA) app.setPath('userData', process.env.BRAID_DATA)
@@ -636,6 +636,7 @@ answer('store', (_event, method, args) => {
   if (!store) throw new Error('No project is open.')
   return store[method](...args)
 })
+answer('misspelled', (_event, words) => misspelled(words))
 answer('added-words', () => session.defaultSession.listWordsInSpellCheckerDictionary())
 answer('settings', () => ({
   ...settings,

@@ -607,10 +607,10 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       const found = textAt(at)
       const word = found && wordAt(found.editor, found.pos)
       clickedWord.current = word ? { editor: found.editor, word } : null
-      bridge.wordAt(word ? { word: word.word, suggestions: word.suggestions } : null)
+      bridge.wordAt(word?.word ?? null)
     },
     correct: (by: string) => clickedWord.current && correct(clickedWord.current.editor, clickedWord.current.word, by),
-    'spelling-changed': () => spellingChanged(openEditors),
+    'spelling-changed': () => void spellingChanged(),
     'comment-here': (at) => {
       // on what is selected, or else on the word that was clicked
       const found = textAt(at)
@@ -673,7 +673,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   // Listening starts once, but the commands must see the state of now, not of then.
   const latest = useRef(commands)
   latest.current = commands
-  useEffect(() => spellingChanged(openEditors), [])
+  useEffect(() => void spellingChanged(), [])
   useEffect(() => bridge.onCommand((name, value) => latest.current[name]?.(value)), [])
 
   const inView = chaptersIn(focused.view, overview, order)

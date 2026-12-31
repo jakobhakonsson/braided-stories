@@ -10,7 +10,7 @@
   "scripts": {
     "start": "vite build && electron .",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test test/store.test.js test/splitting.test.js test/copies.test.js test/projects.test.js test/untrusted.test.js test/changelog.test.js test/proofreading.test.js test/searching.test.js",
+    "test": "node --test test/bdic.test.js test/store.test.js test/splitting.test.js test/copies.test.js test/projects.test.js test/untrusted.test.js test/changelog.test.js test/proofreading.test.js test/searching.test.js",
     "test:app": "vite build && node test/app.e2e.mjs && node test/arrange.e2e.mjs && node test/large.e2e.mjs && node test/inout.e2e.mjs && node test/board.e2e.mjs && node test/several.e2e.mjs && node test/format.e2e.mjs && node test/comments.e2e.mjs && node test/suggestions.e2e.mjs && node test/replace.e2e.mjs && node test/characters.e2e.mjs && node test/split.e2e.mjs && node test/spelling.e2e.mjs",
     "dist": "npm run build && electron-builder --win --x64 --publish never"
   },
@@ -73,6 +73,7 @@
   "dependencies": {
     "docx": "^9.22.0",
     "electron-updater": "^6.8.11",
+    "hunspell-wasm": "0.3.0",
     "jszip": "^3.10.2",
     "mammoth": "^1.13.1"
   }
