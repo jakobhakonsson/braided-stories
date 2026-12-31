@@ -5,7 +5,7 @@ Newest first. The part about a version is also the text on its download page.
 ## 0.19.0
 
 - Let others suggest changes: File, "Export for suggestions…" makes a Word file, with a message to send
-  along. It is meant for Word and for Google Docs.
+  along. It is meant for Word and for Google Docs, but not yet tested with a file from Google Docs itself.
 - File, "Open file with suggestions…" puts what comes back into your chapters, with names and comments.
   Your text only changes when you accept something, and Ctrl+Z takes that back.
 - Accept or reject one at a time, or everything in a chapter or the whole book.
