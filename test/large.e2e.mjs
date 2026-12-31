@@ -39,7 +39,9 @@ const last = await page.locator(`.row[data-row="${ids[59]}"]`).boundingBox()
 await page.mouse.move(last.x + 80, last.y + last.height - 3); await wait(60); await page.mouse.up()
 await page.waitForFunction((id) => [...document.querySelectorAll('ol .row')].at(-1).dataset.row === id, ids[1])
 { // The heading of the empty list takes a chapter
-  await page.locator(`.row[data-row="${ids[1]}"]`).scrollIntoViewIfNeeded(); const row = await page.locator(`.row[data-row="${ids[1]}"]`).boundingBox(), head = await page.locator('.shelf.empty h3').boundingBox()
+  // After the drop the list may still scroll to the chapter you are reading. Wait until it is at rest, with the row in sight.
+  await page.waitForFunction((id) => { const row = document.querySelector(`.row[data-row="${id}"]`), list = document.querySelector('.chapters'), r = row.getBoundingClientRect(), l = list.getBoundingClientRect(); const rest = window.lastTop === r.top && r.bottom <= l.bottom && r.top >= l.top; window.calm = rest ? (window.calm ?? 0) + 1 : 0; if (!rest) list.scrollTop = list.scrollHeight; window.lastTop = r.top; return window.calm > 3 }, ids[1], { polling: 60 })
+  const row = await page.locator(`.row[data-row="${ids[1]}"]`).boundingBox(), head = await page.locator('.shelf.empty h3').boundingBox()
   await page.mouse.move(row.x + 80, row.y + 10); await page.mouse.down(); await page.mouse.move(row.x + 80, row.y + 20, { steps: 3 }); await page.mouse.move(head.x + 80, head.y + 18, { steps: 4 }); await wait(150)
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/7-drag.png' })
   await page.mouse.up(); await page.waitForSelector(`.shelf [data-row="${ids[1]}"]`)
