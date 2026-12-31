@@ -2,6 +2,12 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.20.1
+
+- Misspelled words are underlined in any look. The line used to disappear when you made existing text
+  italic, bold or underlined.
+- A chapter you open shows its misspelled words at once. Before, only text you had just typed was checked.
+
 ## 0.20.0
 
 - Find and replace, with Ctrl+H, or the arrow in the Find box. Replace one at a time, or all of them.
@@ -10,9 +16,6 @@ Newest first. The part about a version is also the text on its download page.
 - Replacing all is undone with one Ctrl+Z, and every chapter keeps an older version from before.
 - Ctrl+F starts with the words you have selected, and Esc closes it from anywhere in the text.
 - Older versions of a chapter are now opened with Ctrl+Alt+H.
-- Misspelled words are underlined in any look. The line used to disappear when you made existing text
-  italic, bold or underlined.
-- A chapter you open shows its misspelled words at once. Before, only text you had just typed was checked.
 
 ## 0.19.0
 
