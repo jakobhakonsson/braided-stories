@@ -27,7 +27,7 @@ if (process.argv[2] === 'before') {
   fs.mkdirSync(data, { recursive: true })
   novel(data, { perCharacter: 14, paragraphs: 60, placed: 30 })
   { // 0.10.0 organised the file as number 4, and rightly refuses newer ones
-    const db = new DatabaseSync(path.join(data, 'novel.db')); db.exec('ALTER TABLE characters DROP COLUMN deleted_at; PRAGMA user_version = 4'); db.close()
+    const db = new DatabaseSync(path.join(data, 'novel.db')); db.exec('DROP TABLE suggestions; DROP TABLE proofs; ALTER TABLE characters DROP COLUMN deleted_at; PRAGMA user_version = 4'); db.close()
   }
   const run = await launch()
   await run.page.click('.section .tiptap'); await run.page.keyboard.type('Written in the older version. ')
@@ -49,7 +49,7 @@ if (process.argv[2] === 'before') {
   const words = JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).wordDir
   await quit(run)
   assert.equal(print(path.join(projectDir(data), 'novel.db')), was)
-  { const db = new DatabaseSync(path.join(projectDir(data), 'novel.db')); assert.equal(db.prepare('PRAGMA user_version').get().user_version, 5); db.close() }
+  { const db = new DatabaseSync(path.join(projectDir(data), 'novel.db')); assert.equal(db.prepare('PRAGMA user_version').get().user_version, 6); db.close() }
   console.log('✓ the project is the same, row by row')
   assert.equal(fs.readdirSync(path.join(data, 'projects')).length, 1, 'one project, and nothing left of the failed attempt')
   const kept = fs.readdirSync(data).filter((f) => /^before projects .*\.db$/.test(f))
