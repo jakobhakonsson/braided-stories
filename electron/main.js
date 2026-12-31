@@ -41,6 +41,18 @@ let win = null // the one window
 let store = null // the open project's database, or null on the start page
 let project = null // { id, name, folder, settings }
 let closing = false // from the moment you close Braid until it is gone
+/** Answers a question from the window, and leaves a note if that kept everything else waiting. */
+function answer(name, work) {
+  ipcMain.handle(name, (event, ...args) => {
+    const began = Date.now()
+    try {
+      return work(event, ...args)
+    } finally {
+      const s = Math.round((Date.now() - began) / 1000)
+      if (s >= 3) note(`${name === 'store' ? args[0] : name} took ${s} s`)
+    }
+  })
+}
 let updates = null // checks for and installs new versions, see updating.js
 let saveIsFailing = false // the window says so; no backups meanwhile, as they would miss your last words
 
@@ -81,7 +93,28 @@ function setProjectSetting(key, value) {
 }
 const foldersFor = (p) => foldersOf(p, settings)
 /** Whether there are files under this name already, for example of a project that was deleted. Those must not get mixed up. */
-const folderUsed = (folder, saveDir) => Object.values(foldersFor({ folder, saveDir })).some((dir) => fs.existsSync(dir))
+const folderUsed = async (folder, saveDir) =>
+  (await Promise.all(Object.values(foldersFor({ folder, saveDir })).map(exists))).some((there) => there)
+/**
+ * Whether something is there, or null when the folder does not answer. For everything outside Braid's
+ * own folder: a synced or guarded one can take minutes, and existsSync would freeze the window that long.
+ */
+function exists(file) {
+  const look = fs.promises.access(file).then(
+    () => true,
+    () => false,
+  )
+  return Promise.race([look, new Promise((r) => setTimeout(r, 5000, null))])
+}
+/** A name for a project's folder that no other project has, and no files from before. */
+async function freeFolder(name, except, saveDir, own) {
+  const taken = new Set()
+  for (;;) {
+    const folder = projects.freeFolder(name, except, (f) => taken.has(f))
+    if (folder.toLowerCase() === own?.toLowerCase() || !(await folderUsed(folder, saveDir))) return { folder, taken }
+    taken.add(folder)
+  }
+}
 const backupFolder = () => foldersFor(project).backups
 const wordFolder = () => foldersFor(project).words
 
@@ -180,6 +213,13 @@ const told = new Set() // said once for each project
 /** One line in error.log, for finding out afterwards what happened on a computer nobody here can see. */
 const note = (text) =>
   fs.appendFile(path.join(DATA, 'error.log'), `${new Date().toISOString()} ${app.getVersion()} ${text}\n`, () => {})
+const noteNow = (text) => {
+  try {
+    fs.appendFileSync(path.join(DATA, 'error.log'), `${new Date().toISOString()} ${app.getVersion()} ${text}\n`)
+  } catch {
+    /* only a note */
+  }
+}
 /**
  * Brings the Word files of a project up to date, also after it was closed. Answers with null,
  * or else with what is wrong. Nobody has to act on that: it is tried again every minute.
@@ -381,10 +421,14 @@ async function openProject(id) {
         return false
       }
       if (!chosen) continue
+      const local = path.join(projects.dir(id), 'chosen.braid')
       try {
-        swapIn(chosen, file)
+        await fs.promises.copyFile(chosen, local) // its folder may be slow
+        swapIn(local, file)
       } catch (e) {
-        dialog.showErrorBox('That backup could not be used', e.message)
+        await dialog.showMessageBox(win, { type: 'error', message: 'That backup could not be used', detail: e.message })
+      } finally {
+        fs.rmSync(local, { force: true })
       }
     }
   }
@@ -439,21 +483,21 @@ async function newProject() {
   await showProjects()
   if (store) naming = false // the last words could not be saved, so the project stays open
 }
-ipcMain.handle('naming', () => {
+answer('naming', () => {
   const now = naming
   naming = false
   return now
 })
 // Braid opens where you left off. After that, the arrow back leads to the start page.
 let started = false
-ipcMain.handle('open-recent', async () => {
+answer('open-recent', async () => {
   const [recent] = projects.list()
   if (started || store || !recent) return
   started = true
   await openProject(recent.id)
 })
 
-ipcMain.handle('projects', () =>
+answer('projects', () =>
   projects.list().map((p) => {
     let about = {}
     try {
@@ -474,30 +518,37 @@ ipcMain.handle('projects', () =>
     }
   }),
 )
-ipcMain.handle('choose-save-folder', (_event, id) => chooseSaveFolder(id))
-ipcMain.handle('try-files', (_event, id) => tryFiles(id))
-ipcMain.handle('open-project-folder', (_event, id, which) => {
+answer('choose-save-folder', (_event, id) => chooseSaveFolder(id))
+answer('try-files', (_event, id) => tryFiles(id))
+answer('open-project-folder', (_event, id, which) => {
   const found = projects.list().find((p) => p.id === id)
   if (found && ['home', 'backups', 'words'].includes(which)) return openFolder(foldersFor(found)[which])
 })
-ipcMain.handle('open-project', (_event, id) => openProject(id))
-ipcMain.handle('create-project', (_event, name) => projects.create(name, settings.saveDir, folderUsed))
+answer('open-project', (_event, id) => openProject(id))
+answer('create-project', async (_event, name) => {
+  const { taken } = await freeFolder(String(name).trim().slice(0, 120), null, settings.saveDir)
+  return projects.create(name, settings.saveDir, (folder) => taken.has(folder))
+})
 ipcMain.on('show-projects', showProjects)
-ipcMain.handle('rename-project', async (_event, id, name) => {
+answer('rename-project', async (_event, id, name) => {
   const clean = String(name).trim()
   const was = projects.list().find((p) => p.id === id)
   if (!clean || !was || store) return
   await helpersDone(5000) // the last backup may still be on its way
   projects.write(id, { name: clean, folder: was.folder })
   // The folders with backups and Word files follow, if nothing in them is in use.
-  const folder = projects.freeFolder(
-    clean,
-    id,
-    (name) => name.toLowerCase() !== was.folder.toLowerCase() && folderUsed(name, was.saveDir),
-  )
+  const { folder } = await freeFolder(clean, id, was.saveDir, was.folder)
+  if (folder === was.folder) return
   const [before, after] = [foldersFor(was), foldersFor({ ...was, folder })]
-  const moves = ['backups', 'words'].map((which) => [before[which], after[which]]).filter(([from]) => fs.existsSync(from))
-  if (folder === was.folder || moves.some(([from, to]) => fs.existsSync(to) && from.toLowerCase() !== to.toLowerCase())) return
+  const moves = []
+  for (const which of ['backups', 'words']) {
+    const [from, to] = [before[which], after[which]]
+    const there = await exists(from)
+    if (there === null) return // the folder does not answer, so it keeps its old name
+    if (!there) continue
+    if (from.toLowerCase() !== to.toLowerCase() && (await exists(to)) !== false) return
+    moves.push([from, to])
+  }
   const done = []
   try {
     for (const move of moves) {
@@ -520,7 +571,7 @@ ipcMain.handle('rename-project', async (_event, id, name) => {
       }
   }
 })
-ipcMain.handle('delete-project', async (_event, id) => {
+answer('delete-project', async (_event, id) => {
   const found = projects.list().find((p) => p.id === id)
   if (!found || store) return
   const { response } = await dialog.showMessageBox(win, {
@@ -573,18 +624,18 @@ const ALLOWED = new Set([
   'renameOrder',
   'deleteOrder',
 ])
-ipcMain.handle('store', (_event, method, args) => {
+answer('store', (_event, method, args) => {
   if (!ALLOWED.has(method)) throw new Error('Unknown request: ' + method)
   if (!store) throw new Error('No project is open.')
   return store[method](...args)
 })
-ipcMain.handle('settings', () => ({
+answer('settings', () => ({
   ...settings,
   ...project?.settings,
   version: app.getVersion(),
   project: project && { id: project.id, name: project.name },
 }))
-ipcMain.handle('set-setting', (_event, key, value) => {
+answer('set-setting', (_event, key, value) => {
   if (OF_PROJECT.includes(key)) setProjectSetting(key, value)
   else if (['sidebar', 'zoom', 'page', 'chartBy', 'chartZoom', 'comments', 'lists'].includes(key)) setSetting(key, value)
   if (key === 'comments') buildMenu()
@@ -601,7 +652,7 @@ async function importFiles(placed) {
   if (files) command('import', { files, placed })
 }
 ipcMain.on('import', (_event, placed) => void importFiles(!!placed))
-ipcMain.handle('export', async (_event, options) => {
+answer('export', async (_event, options) => {
   const file = await exportBook(win, store, options, settings.exportDir)
   if (file) setSetting('exportDir', path.dirname(file))
   return file && path.basename(file)
@@ -702,16 +753,21 @@ function cannotStart(error) {
   app.exit(1)
 }
 
-/** If the window froze after all, leave a note of when and for how long. */
+/** If the window froze after all, leave a note of when and for how long. A computer that slept did not freeze. */
 function watchForFreezes() {
-  let last = Date.now()
-  powerMonitor.on('resume', () => {
-    last = Date.now()
-  })
+  let last = Date.now(),
+    slept = 0
+  for (const event of ['suspend', 'resume']) powerMonitor.on(event, () => (slept = Date.now()))
   setInterval(() => {
-    const stuck = Date.now() - last - 1000
+    const before = last
     last = Date.now()
-    if (stuck > 3000 && stuck < 3_600_000) note(`did not respond for ${Math.round(stuck / 1000)} s`)
+    const stuck = last - before - 1000
+    if (stuck > 3000)
+      setTimeout(() => {
+        // Windows may only tell a moment later that it slept
+        const s = Math.round(stuck / 1000)
+        note(slept >= before - 5000 ? `the computer slept for about ${s} s` : `did not respond for ${s} s`)
+      }, 5000)
   }, 1000)
 }
 
@@ -828,6 +884,7 @@ if (!app.requestSingleInstanceLock()) {
   }
   app.on('quit', () => fs.rmSync(RUNNING, { force: true }))
   app.on('second-instance', showWindow)
+  if (fs.existsSync(path.join(DATA, 'updating.json'))) note('first start after an update')
   app.on('child-process-gone', (_event, { type, name, reason, exitCode }) => {
     if (reason !== 'clean-exit' && type !== 'Utility') note(`a ${name ?? type} process ended: ${reason} (${exitCode})`) // our own helpers report for themselves
   })
@@ -856,6 +913,7 @@ if (!app.requestSingleInstanceLock()) {
       updates = setUpUpdates({
         tell: (state) => command('update', state),
         note,
+        noteNow,
         data: DATA,
         prepare: async () => {
           if (store && !(await askWindowToSave())) return false

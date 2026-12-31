@@ -8,8 +8,8 @@ const { launch } = require('./launching')
 
 const EVERY = 60 * 60_000
 
-/** `prepare` makes the last backup and Word files. `leave` saves the text and lets nothing more be typed, and answers whether that worked. `back` undoes that. `tell` informs the window, `note` writes in the log. */
-function setUpUpdates({ tell, prepare, leave, back, note, data }) {
+/** `prepare` makes the last backup and Word files. `leave` saves the text and lets nothing more be typed, and answers whether that worked. `back` undoes that. `tell` informs the window, `note` writes in the log, and `noteNow` waits until it is there. */
+function setUpUpdates({ tell, prepare, leave, back, note, noteNow, data }) {
   const TRYING = path.join(data, 'updating.json') // stays behind when an update never finished
   const remember = (what) => {
     try {
@@ -112,7 +112,12 @@ function setUpUpdates({ tell, prepare, leave, back, note, data }) {
       }
       if (!(await saved)) note(`update to ${version}: the last changes could not be saved`) // Braid stays open then, with its own warning; the installer closes it
       remember({ version, installer })
+      app.once('quit', () => noteNow(`update to ${version}: Braid closed by itself`))
       app.quit()
+      setTimeout(() => {
+        noteNow(`update to ${version}: Braid did not close in time, so it stops here`)
+        app.exit() // everything is saved, and the installer will not wait
+      }, 1000)
       return
     } catch (error) {
       note(`update to ${version}: ${error.message}`)

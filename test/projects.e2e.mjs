@@ -118,4 +118,14 @@ await page.click('.start li:first-child .trouble button'); await page.waitForSel
 fs.rmSync(words); await page.click('.start li:first-child .trouble button'); await page.waitForFunction(() => !document.querySelector('.start li:first-child .trouble'), null, { timeout: 15000 })
 assert.ok(fs.readdirSync(words).length > 1); await quit(run)
 console.log('✓ refused Word files are tried again after a start, or with a button')
+run = await start(data); ({ app, page } = run); await page.click('[aria-label^="All projects"]'); await page.waitForSelector('.start')
+{ // A folder that does not answer must not freeze Braid
+  await app.evaluate(() => { const { promises } = process.mainModule.require('node:fs'); globalThis.access = promises.access; promises.access = () => new Promise(() => {}); globalThis.gap = 0; let last = Date.now(); setInterval(() => { globalThis.gap = Math.max(globalThis.gap, Date.now() - last); last = Date.now() }, 20) })
+  await page.click('.new-project'); await page.keyboard.type('Slow folder'); await page.keyboard.press('Enter'); await page.waitForSelector('.app', { timeout: 15000 })
+  assert.equal(await page.textContent('.project-name').then((t) => t.trim()), 'Slow folder'); const gap = await app.evaluate(() => globalThis.gap); assert.ok(gap < 1500, `never stuck longer than ${gap} ms`)
+  await app.evaluate(() => { process.mainModule.require('node:fs').promises.access = globalThis.access }); await wait(300)
+  await page.click('[aria-label^="All projects"]'); await page.waitForSelector('.start'); await page.waitForTimeout(500)
+}
+console.log('✓ a new project while the folder for its files does not answer')
+assert.deepEqual(run.problems, []); await quit(run)
 console.log('Projects passed')
