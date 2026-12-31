@@ -25,13 +25,93 @@ const FERRY = [
   'He laughed at that, but only with his mouth. Out past the breakwater an engine started, coughed twice and stopped.',
   'Nobody on the pier turned to look. That was how she knew they had all heard it.',
 ]
-// Character, title, words. The last three are not in the book yet.
-const CHAPTERS = [
-  ['Ingrid', 'The late ferry', 2140], ['Tomas', 'Seven boats', 1870], ['Wren', 'What the tide left', 2460], ['Ingrid', 'A dry coat', 1920],
-  ['The Ferryman', 'Crossing', 980], ['Tomas', 'The harbor book', 2310], ['Wren', 'Low water', 1650], ['Ingrid', 'Lamps', 2780],
-  ['Tomas', 'Salt in the lock', 2050], ['Ingrid', 'The kiosk', 1430], ['Wren', 'Nine people', 2590], ['The Ferryman', 'Engine', 1120], ['Tomas', 'A name in pencil', 1980],
-  ['Tomas', 'The brother', 1540], ['Wren', 'Ending, maybe', 620], ['Ingrid', 'The other pier', 1310],
+const TIDE = [
+  'The tide had left a shoe, a rope and a name board. Wren took the name board home.',
+  'It was longer than she was tall, and wet, and it bumped on every step up from the beach. Half of the letters were gone. The ones that were left did not spell anything.',
+  'Her grandfather was peeling potatoes. He looked at the board, and then he looked at the potato for a good while.',
+  '“Where did you get that?”',
+  '“It was just lying there.”',
+  '“Things don’t just lie there,” he said. “Somebody stopped holding them.”',
+  'She leaned it against the stove to dry. By supper there was a white line of salt along the wood, and under the salt, very faint, a seventh letter.',
+  'Wren drew all seven on the back of an envelope. She moved them around as if they were beads. She got a bird, a kind of cheese, and most of a town in Portugal.',
+  'Her grandfather said that it was late, although it was not.',
+  'In the night she heard him go down to the kitchen. A chair moved. After that there was a small, dry, patient sound, and it took her a while to understand what it was.',
+  'He was sanding.',
+  'In the morning the board was clean and pale and smelled of nothing. He had made a shelf of it. There were already cups on it.',
+  '“There,” he said. “Now it’s useful.” Wren ate her porridge and felt the envelope in her pocket, folded twice.',
 ]
+// Character, title, words, text. The last three are not in the book yet. Every chapter has a text of its own, because
+// the same text at two characters looks as if Braid had copied it. To reach its length a chapter repeats itself,
+// far below what a picture shows.
+const CHAPTERS = [
+  ['Ingrid', 'The late ferry', 2140, FERRY],
+  ['Tomas', 'Seven boats', 1870, [
+    'Tomas wrote seven in the harbor book, looked out of the window, and crossed it out.',
+    'Six, then. He had been harbor master for nineteen years and had never crossed out a number. It looked worse than he had expected.',
+    'The pen was a good one. His brother had given it to him, on a day when they were still giving each other things.',
+  ]],
+  ['Wren', 'What the tide left', 2460, TIDE],
+  ['Ingrid', 'A dry coat', 1920, [
+    'It was the coat she kept coming back to. A man does not stand an hour in the rain and stay dry.',
+    'She had hung her own over the bath, where it dripped all night like a slow clock.',
+    'At breakfast she asked the landlady who else had taken a room. The landlady buttered a whole slice of bread before she answered.',
+  ]],
+  ['The Ferryman', 'Crossing', 980, [
+    'They call me late. I have never been late. I leave when the boat is full, and it is not for them to say with what.',
+    'The water is flat tonight. I like it less than waves. Waves at least tell you what they want.',
+  ]],
+  ['Tomas', 'The harbor book', 2310, [
+    'The page for October was missing. It had not been torn out. Someone had used a blade and a ruler, and taken their time.',
+    'Tomas owned a blade and a ruler. So did everyone else who had ever repaired a sail.',
+    'He put the book back on its shelf with the spine to the wall, as if that would help.',
+  ]],
+  ['Wren', 'Low water', 1650, [
+    'At low water you could walk to the island if you were quick and did not mind your shoes.',
+    'Wren was quick. She left the shoes on a rock, with a stone in each so that they would wait for her.',
+    'Halfway across she found the first footprint. It pointed the other way.',
+  ]],
+  ['Ingrid', 'Lamps', 2780, [
+    'There were eleven lamps on the harbor road, and on Thursday only ten of them came on.',
+    'Ingrid stood under the dark one and saw how well you could see the kiosk from there, and how badly the kiosk could see you.',
+    'There were matches on the ground. All of them were broken in the same place.',
+  ]],
+  ['Tomas', 'Salt in the lock', 2050, [
+    'The key went in and would not turn. Salt, he thought, and fetched the oil.',
+    'It was not salt. When he shone a light into the lock there was a sliver of green wax, pressed in deep.',
+    'Somebody had made themselves a key, then, and had not been careful, or had wanted him to know.',
+  ]],
+  ['Ingrid', 'The kiosk', 1430, [
+    '“We’re closed,” said the woman in the kiosk, with the shutter wide open and the coffee on.',
+    'Ingrid put her coins on the counter anyway, one beside the other, and waited until it became rude not to take them.',
+  ]],
+  ['Wren', 'Nine people', 2590, [
+    'Her grandfather said that there had been nine people on the pier. Wren had drawn them, so she knew that there had been ten.',
+    'She showed him the drawing. He put his thumb on the last one, the small one by the ladder, and kept it there.',
+    '“You have made a smudge,” he said, and when he took his thumb away, he had.',
+  ]],
+  ['The Ferryman', 'Engine', 1120, [
+    'An engine is an honest thing. It coughs when it is ill, and it stops when it is finished.',
+    'I turned it off beyond the breakwater and let the boat carry its own weight for a while. I could see all of them under the lamp. They were very careful not to see me.',
+  ]],
+  ['Tomas', 'A name in pencil', 1980, [
+    'In the margin, in pencil, somebody had written a name, and somebody else had tried to rub it out.',
+    'He held the page against the window. The light came through where the paper was thin, and there it was, in his own handwriting.',
+  ]],
+  ['Tomas', 'The brother', 1540, [
+    'They had shared a bed, a bicycle and a birthday, and by the end not even a language.',
+    'His brother’s letters came in March. Tomas knew them by the stamps and kept them in the drawer with the string.',
+  ]],
+  ['Wren', 'Ending, maybe', 620, [
+    'Maybe it ends with the shelf. She takes down the cups, one by one, and turns the wood over.',
+    'Or it ends with the envelope, and she never tells anybody what it says.',
+  ]],
+  ['Ingrid', 'The other pier', 1310, [
+    'There was another pier on the old map, north of the slip, drawn with a very thin line.',
+    'She walked there on Sunday. There were eight posts in the water, and a gull on each of them but one.',
+  ]],
+]
+const all = CHAPTERS.flatMap(([, , , texts]) => texts)
+if (new Set(all).size !== all.length) throw new Error('Two chapters have the same text')
 const IN_BOOK = 13
 
 const data = newFolder()
@@ -39,11 +119,11 @@ const store = new Store(path.join(data, 'novel.db'), { create: true })
 const order = store.overview().orders[0].id
 store.deleteChapter(store.overview().chapters[0].id)
 const people = {}
-CHAPTERS.forEach(([name, title, words], i) => {
+CHAPTERS.forEach(([name, title, words, own], i) => {
   people[name] ??= store.createCharacter(name)
-  const texts = [...FERRY]
+  const texts = [...own]
   for (let n = texts.join(' ').split(' ').length, k = 0; n < words; k++) {
-    texts.push(FERRY[k % FERRY.length])
+    texts.push(own[k % own.length])
     n += texts.at(-1).split(' ').length
   }
   const content = { type: 'doc', content: texts.map((text) => ({ type: 'paragraph', attrs: { id: crypto.randomUUID() }, content: [{ type: 'text', text }] })) }
