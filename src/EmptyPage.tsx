@@ -1,11 +1,12 @@
 // What an empty page shows: a drawing, what the page is for, and the first thing to do.
 // The drawings are Open Doodles by Pablo Stanley (CC0), see build/notices.js. Their colours follow light and dark.
-// A page shows another one each time Braid starts or a project opens. To add or drop one, change the folder art/doodles.
+// A page shows another one each time Braid starts or a project opens. Those in
+// art/doodles/characters are for the Characters tab, and those in art/doodles/writing for the other pages.
 import type { ReactNode } from 'react'
 import { bridge } from './api'
 
 type Page = 'start' | 'book' | 'outline' | 'characters'
-const DRAWINGS: Record<string, string> = import.meta.glob('./art/doodles/*.svg', {
+const DRAWINGS: Record<string, string> = import.meta.glob('./art/doodles/*/*.svg', {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -17,7 +18,10 @@ function drawingFor(page: Page) {
   if (!shown.has(page)) {
     // Not what this page had the last time, and not what another page has now.
     const last = localStorage.getItem(`drawing ${page}`)
-    const free = Object.keys(DRAWINGS).filter((name) => name !== last && ![...shown.values()].includes(name))
+    const folder = `/${page === 'characters' ? 'characters' : 'writing'}/`
+    const free = Object.keys(DRAWINGS).filter(
+      (name) => name.includes(folder) && name !== last && ![...shown.values()].includes(name),
+    )
     const name = free[Math.floor(Math.random() * free.length)]
     shown.set(page, name)
     localStorage.setItem(`drawing ${page}`, name)
