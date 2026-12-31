@@ -6,6 +6,7 @@ Newest first. The part about a version is also the text on its download page.
 
 - Characters, by book order: "Sort by" is a dropdown with "Custom" and "First appearance". In Custom, drag a character
   left or right to give it another place, or press Alt+Left or Alt+Right. Each project remembers its own order.
+- The empty Outline says how to begin: "Ready to get started?"
 
 ## 0.22.1
 

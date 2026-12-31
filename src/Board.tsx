@@ -150,7 +150,11 @@ export function Board({
   const blank = overview.chapters.length === 1 && !only.title && !only.words && !only.synopsis && !only.characterId
   if (blank || !only)
     return (
-      <EmptyPage art="outline" title="Plan your book here" text="Every chapter gets a line. Drag them until the order is right.">
+      <EmptyPage
+        art="outline"
+        title="Ready to get started?"
+        text="Click to start writing from scratch, or import a document you have already written."
+      >
         <FirstChapter
           write={() => void act(async () => open(blank ? only.id : await store.createChapter({ orderId: order.id }), false))}
         />
