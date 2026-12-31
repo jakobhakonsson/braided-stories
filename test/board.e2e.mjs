@@ -153,7 +153,7 @@ const shown = async (view, expected) => { await page.click(`.tabs button:text-is
 await shown('Book', 1); assert.equal(await page.locator('.format-bar').count(), 1)
 await shown('Outline', 0); assert.equal(await page.locator('.format-bar').count(), 0); assert.equal(await page.$eval('.sidebar', (s) => s.getBoundingClientRect().width), 0)
 await page.click('.column .order'); await page.click('.orders:popover-open .option .main, .popover .option .main'); await page.keyboard.press('Escape')
- await shown('Characters', 0); await shown('Book', 1)
+ await shown('POV Characters', 0); await shown('Book', 1)
 await page.click('.tabs button:text-is("Outline")', { modifiers: ['Control'] }); await wait(200)
 assert.equal(await page.locator('.toolbar').count(), 1)
 step('the toolbar is there for text, also side by side, and gone on the outline and chart')

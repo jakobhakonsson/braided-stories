@@ -7,7 +7,6 @@ import { EmptyPage } from './EmptyPage'
 import { MenuBar, TopStrip } from './MenuBar'
 import { Popover } from './Popover'
 import { Icon, number } from './ui'
-import { UpdateButton } from './UpdateButton'
 
 const when = (at: number) => {
   const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86_400_000)
@@ -282,9 +281,6 @@ export function Start({
             {problem}
           </p>
         )}
-        <div className="update-row">
-          <UpdateButton />
-        </div>
       </main>
       <div className="plait" aria-hidden="true" dangerouslySetInnerHTML={{ __html: plait }} />
     </div>

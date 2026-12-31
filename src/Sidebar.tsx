@@ -166,15 +166,15 @@ export function Sidebar({ view, current, hidden, lists, open, goTo }: Props) {
         </ul>
       </section>
       {overview.characters.length > 0 && above('people') && (
-        <Divider {...lists} above={above('people')!} below="people" label="Size of Characters and the list above" />
+        <Divider {...lists} above={above('people')!} below="people" label="Size of POV Characters and the list above" />
       )}
       {overview.characters.length > 0 && (
         <section className={`people ${isOpen('people') ? '' : 'folded'}`} data-height="people" style={lists.style('people')}>
           <h3>
-            <Fold {...lists} name="people" text="Characters" />
+            <Fold {...lists} name="people" text="POV Characters" />
             {!isOpen('people') && <span className="count">{overview.characters.length}</span>}
           </h3>
-          <ul className="list" hidden={!isOpen('people')} aria-label="Characters">
+          <ul className="list" hidden={!isOpen('people')} aria-label="POV Characters">
             {overview.characters.map((c) => (
               <li key={c.id} className="row slim">
                 <button

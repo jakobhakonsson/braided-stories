@@ -19,6 +19,8 @@ const dirty = new Map<string, number>() // chapter id -> when the oldest unsaved
 const held = new Map<string, JSONContent>() // unsaved text whose editor has been closed
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 const inFlight = new Set<Promise<boolean>>()
+/** Blank pages (BlankPage.tsx), whose text has no chapter yet. Each gives its text one, and says whether that worked. */
+export const blanks = new Set<() => Promise<boolean>>()
 
 export type SaveState = 'saved' | 'saving' | 'failed'
 let state: SaveState = 'saved'
@@ -218,6 +220,8 @@ export function submitComments() {
 }
 /** Save everything now. True means it is all on disk. */
 export async function saveAll(): Promise<boolean> {
+  const safe = await Promise.all([...blanks].map((keep) => keep()))
+  if (safe.includes(false)) return false
   await Promise.all([...inFlight, ...[...dirty.keys()].map(save), ...[...fields.keys()].map(tryField)])
   return !dirty.size && !fields.size
 }

@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react'
 import { bridge } from './api'
 
-type Page = 'start' | 'book' | 'outline' | 'characters'
+type Page = 'start' | 'outline' | 'characters'
 const DRAWINGS: Record<string, string> = import.meta.glob('./art/doodles/*/*.svg', {
   query: '?raw',
   import: 'default',

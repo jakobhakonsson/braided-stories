@@ -6,15 +6,15 @@ Newest first. The part about a version is also the text on its download page.
 
 - Characters, by book order: "Sort by" is a dropdown with "Custom" and "First appearance". In Custom, drag a character
   left or right to give it another place, or press Alt+Left or Alt+Right. Each project remembers its own order.
-- The empty Outline says how to begin: "Ready to get started?"
-- Empty pages show another drawing each time Braid starts or you open a project.
-
-## 0.22.1
-
+- The empty Outline says how to begin: "Ready to get started?", with "Write new chapter" and "Import document".
+- The empty Outline, Characters tab and first page show another drawing each time Braid starts or you open a project.
+- The Characters tab, and the list on the left, are called "POV Characters".
+- The Book tab of a project without chapters is an empty page. Type on it, and that becomes the first chapter.
+- In dark mode, the drawings are light gray instead of nearly white.
+- The update button is at the top, right after the version number.
 - Import window: the "i" is to the right of the dropdown, and its text opens outside the window. In a narrow window it gets
   a place of its own instead of covering the list.
 - The text about the scissors is one line between the toolbar and the page.
-- An empty book has two buttons: "Write new chapter" and "Import document".
 - Outline: the first lines of a chapter end in "…" after a whole word. The empty "What happens here?" line is gone: choose
   "Write a summary" in the "⋯" menu instead.
 - Outline: the characters above "Not in the book" are tags in their own color. Those you chose have the full color and a ring.

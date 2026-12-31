@@ -3,7 +3,7 @@
 // does in any part of the window that can be used to drag it.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { newFolder, quit, start, wait } from './harness.mjs'
+import { command, newFolder, quit, start, wait } from './harness.mjs'
 import { novel } from './fixture.mjs'
 
 const data = newFolder(); novel(data)
@@ -32,6 +32,10 @@ await click('.section .tiptap'); execFileSync('powershell', ['-NoProfile', '-Com
 await click('.menubar button:text-is("Edit")'); check('Edit menu', await page.locator('.menu').count() === 1)
 await click('.menubar button:text-is("File")'); check('from one menu to the next', await page.getAttribute('.menu', 'aria-label') === 'File')
 await click('.project-name'); check('a click in the empty part closes it', await page.locator('.menu').count() === 0)
+// So is the update button. Only the click counts here, nothing is installed.
+await command(run, 'update', { version: '99.0.0' }); await page.waitForSelector('.drag .update')
+await page.evaluate(() => window.addEventListener('click', (e) => { if (e.target.closest('.update')) { e.stopPropagation(); window.updateClicked = true } }, true))
+await click('.update'); check('the update button', await page.evaluate(() => window.updateClicked === true))
 await click('.menubar button:text-is("View")'); await click('.entry:has-text("Outline")'); check('a menu item', await page.locator('.board').count() === 1)
 await click('.menubar button:text-is("View")'); await click('.menubar button:text-is("View")'); check('a second click closes it', await page.locator('.menu').count() === 0)
 await click('.tabs button:text-is("Book")')

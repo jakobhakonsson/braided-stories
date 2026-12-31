@@ -65,7 +65,7 @@ Every file opens with a few lines on what it is for. In this order, each one bui
 | `Sidebar.tsx`, `OrderMenu.tsx` | The lists on the left, and the menu with other orders of the book |
 | `Board.tsx` | The outline |
 | `lists.tsx` | The three lists of the left panel: their heights, and folding them away |
-| `Characters.tsx`, `Chart.tsx` | The Characters tab: profiles, a dot per chapter, and the lines between them |
+| `Characters.tsx`, `Chart.tsx` | The POV Characters tab: profiles, a dot per chapter, and the lines between them |
 | `comments.ts`, `CommentLayer.tsx` | Comments: a mark in the text, the words in the database |
 | `spelling.ts` | The red lines under misspelled words |
 | `searching.ts`, `searching.worker.ts`, `FindBar.tsx` | Find and replace. Regular expressions run in the worker, so a slow one cannot freeze Braid. |
@@ -128,15 +128,15 @@ is synced by OneDrive, the backups are too.
 | Side by side | F8 |
 | Outline | Ctrl+Shift+B |
 | Unfold a chapter in the outline, go to the next | Enter, arrow up and down |
-| Characters | Ctrl+Shift+H |
+| POV Characters | Ctrl+Shift+H |
 | Full screen | F11 |
-| Zoom the page, or the chart in Characters | Ctrl+mouse wheel, Ctrl+Plus, Ctrl+Minus, Ctrl+0 |
+| Zoom the page, or the chart in POV Characters | Ctrl+mouse wheel, Ctrl+Plus, Ctrl+Minus, Ctrl+0 |
 | Bold, italic, underline, strikethrough | Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+Shift+S |
 | Open in the other half | Ctrl+click in the sidebar |
 | Open a chapter on its own | Double-click in the sidebar |
 | Split a chapter | Right-click in the text, or the scissors in the toolbar for many cuts |
 | Join two chapters | The ⋯ menu of a chapter |
 | Spelling languages | Spelling, in the top bar |
-| Connect two chapters | In the Characters tab, drag from one dot to another |
+| Connect two chapters | In the POV Characters tab, drag from one dot to another |
 | Move a chapter | Drag, or Alt+Up / Alt+Down in the sidebar |
 | Move a character in the chart by book order | Drag, or Alt+Left / Alt+Right |

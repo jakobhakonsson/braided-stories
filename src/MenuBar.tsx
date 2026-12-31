@@ -3,22 +3,25 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { bridge, type MenuEntry, type TopMenu } from './api'
 import { Icon } from './ui'
+import { UpdateButton } from './UpdateButton'
 
 const usable = (e: MenuEntry) => e.type !== 'separator' && e.enabled
 
 /** The strip that moves the window. It has to come first in the page: see .drag in styles.css. */
 export const TopStrip = ({ project, version }: { project?: string; version: string }) => (
   <div className="drag">
-    <div>
+    <div className="window-title">
       {project && (
         <>
-          <span className="project-name">{project}</span> –{' '}
+          <span className="project-name">{project}</span>
+          <span> – </span>
         </>
       )}
       <span className="version">
         <span className="brand">Braid</span> {version}
       </span>
     </div>
+    <UpdateButton />
   </div>
 )
 

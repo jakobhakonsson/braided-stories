@@ -3,7 +3,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import type { Editor } from '@tiptap/react'
 import type { Chapter } from './api'
 import { Badge } from './Badge'
-import { EmptyPage, FirstChapter } from './EmptyPage'
+import { BlankPage } from './BlankPage'
 import { Board } from './Board'
 import { ChapterEditor, roughHeight } from './ChapterEditor'
 import { CharactersTab, Profile } from './Characters'
@@ -51,6 +51,7 @@ export function Pane({
   const scroller = useRef<HTMLDivElement>(null)
   const chapters = chaptersIn(view, overview, order)
   const isDocument = view.kind === 'book' || view.kind === 'character'
+  const [starting, setStarting] = useState(false) // the first chapter is being made on the blank page
   const character = view.kind === 'character' ? overview.characters.find((c) => c.id === view.id) : undefined
   const viewKey = JSON.stringify(view)
   const stopChasing = useRef(() => {})
@@ -181,6 +182,9 @@ export function Pane({
       )}
       <div className="scroll" ref={scroller} onScroll={() => report.current()}>
         {view.kind === 'book' && <Gap before={chapters[0]?.id ?? null} after={null} first />}
+        {view.kind === 'book' && (!overview.chapters.length || starting) && (
+          <BlankPage scroller={scroller} focus={focused} onBusy={setStarting} />
+        )}
         {view.kind === 'characters' && <CharactersTab open={openCharacter} openChapter={openChapter} />}
         {character && <Profile key={character.id} character={character} />}
         {view.kind === 'board' && <Board current={current} onCurrent={onCurrent} open={openChapter} />}
@@ -203,11 +207,6 @@ export function Pane({
               {view.kind === 'book' && <Gap before={chapters[i + 1]?.id ?? null} after={c.id} />}
             </div>
           ))}
-        {!overview.chapters.length && view.kind === 'book' && (
-          <EmptyPage page="book" title="No chapters yet" text="Write the first one, or import what you already have.">
-            <FirstChapter write={() => createChapter({ placed: true })} />
-          </EmptyPage>
-        )}
         {!chapters.length && isDocument && (overview.chapters.length > 0 || view.kind !== 'book') && (
           <div className="nothing">
             <p>{view.kind === 'character' ? 'No chapters for this character yet.' : 'No chapters in this book order yet.'}</p>

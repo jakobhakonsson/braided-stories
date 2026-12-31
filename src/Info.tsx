@@ -53,10 +53,11 @@ export function Info({ id, label, now = true, beside, children }: Props) {
       e.stopPropagation()
       setOpen(null)
     }
-    window.addEventListener('mousedown', away, true)
+    // Not on mousedown: closing can move what is below it, and the click would then land on nothing.
+    window.addEventListener('click', away, true)
     window.addEventListener('keydown', key, true)
     return () => {
-      window.removeEventListener('mousedown', away, true)
+      window.removeEventListener('click', away, true)
       window.removeEventListener('keydown', key, true)
     }
   }, [!open])

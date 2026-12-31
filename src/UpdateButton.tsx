@@ -1,4 +1,4 @@
-// "Update to 0.17.0", in the bar at the bottom. Only there when there is a newer version.
+// "Update to 0.17.0", in the strip at the top, right after the version number. Only there when there is a newer version.
 import { useEffect, useState } from 'react'
 import { bridge } from './api'
 
@@ -34,10 +34,10 @@ export function UpdateButton() {
   ) : (
     <span className="updating" role="status">
       {update.held
-        ? 'Windows is still checking the update. You can go on writing.'
+        ? 'Windows is checking the update'
         : update.percent < 100
-          ? `Downloading the update, ${update.percent}%`
-          : 'Starting the installer. Braid closes, and opens again by itself.'}
+          ? `Downloading update, ${update.percent}%`
+          : 'Installing. Braid opens again by itself.'}
     </span>
   )
 }

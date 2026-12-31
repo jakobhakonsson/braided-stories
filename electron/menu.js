@@ -113,7 +113,7 @@ function setUpMenus({ window, command, actions, hasProject, theme, commentsShown
         submenu: [
           { label: 'Sidebar', accelerator: 'F9', click: () => command('toggle-sidebar') },
           { label: 'Outline', accelerator: 'CmdOrCtrl+Shift+B', click: () => command('board') },
-          { label: 'Characters', accelerator: 'CmdOrCtrl+Shift+H', click: () => command('characters') },
+          { label: 'POV Characters', accelerator: 'CmdOrCtrl+Shift+H', click: () => command('characters') },
           { label: 'Side by side', accelerator: 'F8', click: () => command('split') },
           { label: 'Full screen', accelerator: 'F11', click: actions.toggleFullScreen },
           { type: 'separator' },

@@ -62,7 +62,7 @@ export function places(o: Overview, order: Order) {
 
 export function viewName(view: View, o: Overview, order: Order) {
   if (view.kind === 'book') return `Book · ${order.name}`
-  if (view.kind === 'characters') return 'Characters'
+  if (view.kind === 'characters') return 'POV Characters'
   if (view.kind === 'board') return `Outline · ${order.name}`
   if (view.kind === 'character') return o.characters.find((c) => c.id === view.id)?.name ?? ''
   return places(o, order).get(view.id)?.label ?? ''

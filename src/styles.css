@@ -166,7 +166,7 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 
 /* -- empty pages -- */
 .empty-page { min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 20px 24px; text-align: center; color: var(--soft); }
-.empty-page .art { --art-ink: light-dark(#1d1d21, #dcdce0); --art-accent: light-dark(#d68d63, #a3623f); }
+.empty-page .art { --art-ink: light-dark(#1d1d21, #a3a3aa); --art-accent: light-dark(#d68d63, #8a5638); }
 .empty-page .art svg { display: block; height: min(230px, 32vh); max-width: 100%; }
 .empty-page .credit { font-size: 11px; margin-bottom: 12px; } .empty-page .credit button { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in oklab, currentColor 40%, transparent); }
 .empty-page .credit button:hover { color: var(--ink); }
@@ -254,6 +254,9 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 .tools { position: absolute; top: calc(25.4mm * var(--z) * .5 - 14px); right: min(25.4mm * var(--z), 12%); display: flex; align-items: center; min-height: 28px; opacity: 0; }
 .chapter:hover .tools, .tools:focus-within { opacity: 1; }
 .grip { cursor: grab; }
+/* Lies on top of the first chapter for the moment that one needs to open. */
+.blank-page { margin-top: 44px; } /* as tall as the gap above a first chapter */
+.blank-page.leaving { position: relative; z-index: 3; height: 0; padding: 0; }
 .gap { position: relative; width: min(210mm * var(--z), 100% - 24px); margin: 0 auto; height: 44px; display: grid; place-items: center; }
 .gap .popover { position-area: bottom; }
 .gap.drop-here::before { top: 50%; left: 0; right: 0; z-index: 2; }
@@ -405,7 +408,11 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 /* Too narrow for two columns, as in side by side: one above the other. */
 @container pane (max-width: 560px) { .board { display: block; height: auto; } .column { overflow: visible; padding: 0 12px 30px; } .column + .column { border-left: 0; } }
 
-.drag > div { position: absolute; left: 160px; right: 160px; line-height: calc(var(--top) - 1px); text-align: center; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The name in the middle, the update right after it. If there is no room for both, the name moves left and
+   the project's name gets shorter. The menus are on the left, the window's own buttons on the right. */
+.drag { display: grid; grid-template-columns: minmax(126px, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; padding: 0 144px; }
+.window-title { grid-column: 2; display: flex; color: var(--soft); overflow: hidden; white-space: pre; }
+.window-title > * { flex: none; } .window-title > .project-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .project-name { color: var(--ink); }
 .brand { color: var(--brand); }
@@ -456,7 +463,6 @@ form.new-project { padding-right: 12px; border-style: solid; background: var(--p
 form.new-project:focus-within { border-color: var(--quiet); }
 .new-project input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font-size: 15px; font-weight: 400; }
 .save-note { margin: 24px 0; padding: 0 24px; color: var(--soft); line-height: 1.6; }
-.update-row { margin-top: 28px; }
 
 /* -- splitting -- */
 .split-hint { display: flex; align-items: center; gap: 4px; margin-bottom: 20px; padding: 6px 6px 6px 14px; border-radius: 8px; border: 1px solid var(--edge); background: var(--raised); color: var(--ink); font-size: 13px; }
@@ -698,5 +704,8 @@ button.person:hover, button.add-character:hover { background: var(--hover); }
 .saved-note small { display: block; line-height: 1.4; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
-.update { margin-right: auto; padding: 3px 10px; border-radius: 5px; background: var(--ink); color: var(--page); font-weight: 600; }
-.updating { margin-right: auto; }
+@media (max-width: 660px) { .drag:has(.update, .updating) .window-title { display: none; } } /* no room for a readable name */
+.update, .updating { grid-column: 3; justify-self: start; margin-left: 10px; font-size: 12px; white-space: nowrap; }
+.update { -webkit-app-region: no-drag; padding: 3px 9px; border-radius: 5px; background: var(--ink); color: var(--page); font-weight: 600; }
+.update:hover { background: color-mix(in oklab, var(--ink) 85%, var(--page)); }
+.updating { max-width: calc(100vw - 424px); overflow: hidden; text-overflow: ellipsis; color: var(--soft); }

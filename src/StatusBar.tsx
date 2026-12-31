@@ -6,7 +6,6 @@ import { CHART_ZOOMS, ZOOMS } from './format'
 import { saveState } from './hub'
 import { Popover } from './Popover'
 import { Icon, IconButton, number, words } from './ui'
-import { UpdateButton } from './UpdateButton'
 import type { View } from './views'
 
 type Props = {
@@ -57,7 +56,6 @@ export function StatusBar(props: Props) {
   )
   return (
     <footer className="status">
-      <UpdateButton />
       {saving === 'failed' ? (
         <strong role="alert">Not saved. Braid keeps trying; don’t close it yet.</strong>
       ) : (

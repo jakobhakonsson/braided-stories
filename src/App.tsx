@@ -760,7 +760,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
           <nav className="tabs" aria-label="Views">
             {tab('Book', { kind: 'book' }, ['book', 'chapter'])}
             {tab('Outline', { kind: 'board' }, ['board'])}
-            {tab('Characters', { kind: 'characters' }, ['characters', 'character'])}
+            {tab('POV Characters', { kind: 'characters' }, ['characters', 'character'])}
           </nav>
           <button
             type="button"

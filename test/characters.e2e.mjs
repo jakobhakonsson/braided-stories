@@ -12,10 +12,10 @@ let run = await start(data); let { page } = run
 const settle = () => wait(400)
 await run.app.evaluate(({ BrowserWindow, nativeTheme }) => { nativeTheme.themeSource = 'light'; BrowserWindow.getAllWindows()[0].setSize(1400, 900) })
 
-await page.click('.tabs button:has-text("Characters")')
+await page.click('.tabs button:has-text("POV Characters")')
 assert.equal(await page.locator('.person').count(), 3)
 { // Nobody yet: only the button, in the middle
-  const other = await start(newFolder()); await other.page.click('.tabs button:has-text("Characters")'); await settle()
+  const other = await start(newFolder()); await other.page.click('.tabs button:has-text("POV Characters")'); await settle()
   const [x, middle] = await other.page.$eval('.add-character', (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, innerWidth / 2] })
   assert.ok(Math.abs(x - middle) < 8, `${x} of ${middle}`); assert.equal(await other.page.locator('.head').count(), 0)
   await other.page.click('.add-character'); await other.page.keyboard.type('Eve'); await other.page.keyboard.press('Enter'); await other.page.waitForSelector('.profile'); await other.page.keyboard.press('Escape'); await settle()
@@ -88,7 +88,7 @@ step('a broken picture is refused and the old one stays')
 await page.click('.read'); await page.waitForSelector('.section'); assert.equal(await page.locator('.section').count(), 3); assert.equal(await page.inputValue('.profile .name'), 'Anna Holm')
 await shot(page, '8-profile')
 step('from the box to the chapters')
-await page.click('.tabs button:has-text("Characters")'); await page.waitForSelector('.person img')
+await page.click('.tabs button:has-text("POV Characters")'); await page.waitForSelector('.person img')
 await shot(page, '8-characters')
 await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark' }); await shot(page, '8-characters-dark')
 await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'light' })
@@ -115,7 +115,7 @@ await page.mouse.click(...await line(1)); await page.click('.note-editor .remove
 await page.click('.toast button'); await page.waitForFunction(() => document.querySelectorAll('.link').length === 2)
 step('a note on hover, edit on click, delete and undo')
 await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark' }); await shot(page, '9-chart-dark'); await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'light' })
-await page.mouse.click(...await middle('Cleo, chapter 2')); await page.waitForSelector('.tiptap'); await page.click('.tabs button:has-text("Characters")')
+await page.mouse.click(...await middle('Cleo, chapter 2')); await page.waitForSelector('.tiptap'); await page.click('.tabs button:has-text("POV Characters")')
 step('a click on a dot opens the chapter')
 
 // The same chart, with a row for every place in the book
@@ -131,7 +131,7 @@ assert.equal(hollow.length, 3); assert.ok(hollow.every((y) => y > title)); asser
 assert.equal(await page.locator('.link').count(), 2)
 await page.mouse.move(...await line(0)); await page.waitForSelector('.tip.note'); await shot(page, '9-chart-book')
 await drag('Bran, chapter 1', 'Cleo, chapter 3'); await page.waitForSelector('.note-editor'); await page.click('.note-editor .remove'); await wait(200)
-await page.click('.tabs button:text-is("Book")'); await page.click('.tabs button:text-is("Characters")'); assert.equal(await page.locator('.place').count(), inBook, 'remembered')
+await page.click('.tabs button:text-is("Book")'); await page.click('.tabs button:text-is("POV Characters")'); assert.equal(await page.locator('.place').count(), inBook, 'remembered')
 await page.click('.switch button:text-is("By character")'); await wait(500); assert.deepEqual(await dots(), before)
 step('by book order: a row for each place, what is not in the book apart, the same lines')
 { // From each chapter to the next in the book, unless both are the same character's
@@ -182,7 +182,7 @@ step('it is all there after a restart, and a picture can be removed')
 // Deleting a character: asked first, its chapters go along, and all of it comes back
 await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'light' })
 await page.click('.tabs button:text-is("Book")')
-const people = () => page.$$eval('.people .row b', (all) => all.map((b) => b.textContent)), rows = () => page.locator('.sidebar .list:not([aria-label=Characters]) > .row').count()
+const people = () => page.$$eval('.people .row b', (all) => all.map((b) => b.textContent)), rows = () => page.locator('.sidebar .list:not([aria-label="POV Characters"]) > .row').count()
 const names = await people(), chapters = await rows(), gone = names.at(-1), its = Number(await page.textContent('.people .row:last-child small'))
 const ask = async () => { await page.hover('.people .row:last-child'); await page.click('.people .row:last-child .row-menu > button'); await page.click('.popover button:has-text("Delete character")'); await page.waitForSelector('.question') }
 assert.ok(its > 0); await ask(); await shot(page, '8-delete')
@@ -196,7 +196,7 @@ await page.click('.people .row:last-child .main'); await page.waitForSelector('.
 await page.waitForSelector('.profile', { state: 'detached' }); await page.waitForSelector('.section') // the book, as they have no page any more
 await command(run, 'bin'); await page.waitForSelector('.bin li'); await page.locator('.bin li', { hasText: gone }).first().locator('button').click(); await page.waitForFunction((n) => document.querySelectorAll('.people .row').length === n, names.length); await page.keyboard.press('Escape')
 assert.equal(await rows(), chapters - its + 1)
-await page.click('.tabs button:text-is("Characters")'); await page.click('.add-character'); await page.keyboard.type('Nobody yet'); await page.keyboard.press('Enter'); await page.waitForSelector('.profile'); await page.click('.profile > .row-menu > button'); await page.click('.popover button:has-text("Delete character")')
+await page.click('.tabs button:text-is("POV Characters")'); await page.click('.add-character'); await page.keyboard.type('Nobody yet'); await page.keyboard.press('Enter'); await page.waitForSelector('.profile'); await page.click('.profile > .row-menu > button'); await page.click('.popover button:has-text("Delete character")')
 await page.waitForSelector('.question'); assert.equal(await page.locator('.question input').count(), 0, 'without chapters there is nothing to type'); await page.click('.question .primary'); await page.waitForFunction(() => !document.querySelector('.people')?.textContent.includes('Nobody yet'))
 step('delete a character with its chapters, undo it, or bring it back with one of them')
 
