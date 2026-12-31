@@ -37,6 +37,13 @@ assert.equal(await page.locator('.beginning').count(), 0); assert.equal(await bu
 await choose([file]); await page.click('.new button:has-text("Import")'); await page.waitForSelector('.import-file li'); await wait(200); assert.equal(await bubbles(), 0); await page.keyboard.press('Escape')
 await page.click('[aria-label^="All projects"]'); await page.click('button.new-project'); await page.keyboard.press('Enter'); await page.waitForSelector('.beginning')
 await page.keyboard.press('Escape'); await page.waitForSelector('.beginning', { state: 'detached' }); await page.waitForSelector('.tiptap')
+{ // Choosing before the page has opened, on a slow computer: the cursor still gets there
+  await page.click('[aria-label^="All projects"]'); await page.waitForSelector('.start'); await page.waitForSelector('button.new-project')
+  const cpu = await page.context().newCDPSession(page); await cpu.send('Emulation.setCPUThrottlingRate', { rate: 20 })
+  await page.evaluate(() => new MutationObserver((_, me) => { const way = document.querySelector('.way'); if (way) { me.disconnect(); window.early = !document.querySelector('main .tiptap'); way.click() } }).observe(document, { subtree: true, childList: true }))
+  await page.click('button.new-project'); await page.keyboard.press('Enter'); await page.waitForSelector('.tiptap:focus', { timeout: 15000 }); console.log('  chosen before the page was there:', await page.evaluate(() => window.early))
+  await cpu.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+}
 await wait(200); await quit(run); run = await start(data, '--keep-question'); await wait(400); assert.equal(await run.page.locator('.beginning').count(), 0)
 await quit(run); assert.deepEqual(run.problems, [])
 console.log('✓ not again after a restart, but once for the next project, where Esc means from scratch')

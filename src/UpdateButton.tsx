@@ -34,7 +34,7 @@ export function UpdateButton() {
   ) : (
     <span className="updating" role="status">
       {update.held
-        ? 'Windows is checking the update'
+        ? 'Windows is still checking the update'
         : update.percent < 100
           ? `Downloading update, ${update.percent}%`
           : 'Installing. Braid opens again by itself.'}

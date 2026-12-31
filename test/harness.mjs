@@ -25,7 +25,7 @@ export async function start(data, ...extra) {
   if (await page.locator('.start').count()) { // nothing here yet
     await page.click('.new-project'); await page.fill('.new-project input', 'My novel'); await page.keyboard.press('Enter')
     await page.waitForSelector('.app')
-    if (!keepQuestion) await page.click('.way:first-child')
+    if (!keepQuestion) { await page.click('.way:first-child'); await page.waitForSelector('.tiptap:focus') } // ready to type
   }
   if (process.env.SHOTS) process.on('uncaughtExceptionMonitor', () => console.log('page problems:', problems))
   return { app, page, problems, data }

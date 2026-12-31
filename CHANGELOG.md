@@ -10,7 +10,8 @@ Newest first. The part about a version is also the text on its download page.
 - The empty Outline, Characters tab and first page show another drawing each time Braid starts or you open a project.
 - The Characters tab, and the list on the left, are called "POV Characters".
 - The Book tab of a project without chapters is an empty page. Type on it, and that becomes the first chapter.
-- In dark mode, the drawings are light gray instead of nearly white.
+- In dark mode, the drawings are orange lines without filled areas, instead of nearly white.
+- A new project puts the cursor on the page also when the computer is slow.
 - The update button is at the top, right after the version number.
 - Import window: the "i" is to the right of the dropdown, and its text opens outside the window. In a narrow window it gets
   a place of its own instead of covering the list.

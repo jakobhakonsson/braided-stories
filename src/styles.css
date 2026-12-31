@@ -166,7 +166,7 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 
 /* -- empty pages -- */
 .empty-page { min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 20px 24px; text-align: center; color: var(--soft); }
-.empty-page .art { --art-ink: light-dark(#1d1d21, #a3a3aa); --art-accent: light-dark(#d68d63, #8a5638); }
+.empty-page .art { --art-ink: light-dark(#1d1d21, #b8714a); --art-accent: light-dark(#d68d63, transparent); }
 .empty-page .art svg { display: block; height: min(230px, 32vh); max-width: 100%; }
 .empty-page .credit { font-size: 11px; margin-bottom: 12px; } .empty-page .credit button { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in oklab, currentColor 40%, transparent); }
 .empty-page .credit button:hover { color: var(--ink); }

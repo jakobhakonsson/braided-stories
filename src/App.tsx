@@ -922,7 +922,19 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
             write={() => {
               begin()
               // Straight to the page, so that you can type
-              setTimeout(() => document.querySelector<HTMLElement>('main .tiptap')?.focus())
+              // On a slow computer the page may still be opening.
+              const until = Date.now() + 10000
+              const type = () => {
+                const at = document.activeElement!
+                if (at !== document.body && !at.matches('.title')) return // you are somewhere else already
+                const page = document.querySelector<HTMLElement>('main .tiptap')
+                if (page) {
+                  page.focus()
+                  // A chapter without a title puts the cursor there when it opens, see ChapterEditor.tsx
+                  requestAnimationFrame(() => requestAnimationFrame(() => page.focus()))
+                } else if (Date.now() < until) setTimeout(type, 20)
+              }
+              setTimeout(type)
             }}
           />
         )}
