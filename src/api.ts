@@ -141,6 +141,10 @@ type Store = {
 
 type Bridge = {
   store(method: string, ...args: unknown[]): Promise<any>
+  misspelled(words: string[]): string[]
+  addedWords(): Promise<string[]>
+  spellingSuggestions(word: string): string[]
+  wordAt(found: { word: string; suggestions: string[] } | null): void
   projects(): Promise<Project[]>
   tryFiles(id: string): Promise<void>
   /** Opens the project used last, but only when Braid has just started. */

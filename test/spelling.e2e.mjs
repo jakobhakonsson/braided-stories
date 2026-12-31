@@ -8,24 +8,28 @@ const step = (name) => console.log('✓', name)
 const data = newFolder()
 const asked = (file) => /gvt1\.com|dl\.google\.com/.test(fs.readFileSync(file, 'utf8'))
 
-/** Types a word in the chapter and returns what a right-click on it says is misspelled. */
+/** Types a word in the chapter and returns what is underlined, once a right-click on it offers to correct it. */
 async function misspelled({ page, app }, word) {
-  await app.evaluate(({ BrowserWindow, Menu }) => {
-    Menu.prototype.popup = () => {} // a real one would wait for a click
-    BrowserWindow.getAllWindows()[0].webContents.on('context-menu', (_e, params) => { globalThis.clicked = params.misspelledWord })
-  })
+  await app.evaluate(({ Menu }) => { Menu.prototype.popup = function () { globalThis.clicked = this.items } }) // a real one would wait for a click
   const text = page.locator('.section .tiptap, .chapter .tiptap').first()
   await text.click(); await page.keyboard.press('Control+a'); await page.keyboard.type(`${word} and `)
   for (let i = 0; i < 30; i++) {
     await wait(200)
     await app.evaluate(() => { globalThis.clicked = null })
     await text.locator('p').first().click({ button: 'right', position: { x: 12, y: 12 } })
-    await wait(100)
-    const found = await app.evaluate(() => globalThis.clicked)
-    if (found) return found
+    await wait(200)
+    if (await app.evaluate(() => globalThis.clicked?.some((i) => i.label === 'Add to dictionary'))) return page.textContent('.misspelled')
   }
   return ''
 }
+const rightClick = async (run, target) => {
+  await run.app.evaluate(() => { globalThis.clicked = null }); await target.click({ button: 'right' })
+  for (let i = 0; i < 30 && !(await run.app.evaluate(() => !!globalThis.clicked)); i++) await wait(100)
+  return run.app.evaluate(() => globalThis.clicked?.map((i) => i.label))
+}
+const choose = (run, n) => run.app.evaluate((_e, k) => globalThis.clicked[k].click(), n)
+const underlined = ({ page }) => page.$$eval('.misspelled', (w) => w.map((x) => x.textContent))
+const becomes = async (run, want) => { for (let i = 0; i < 40 && String(await underlined(run)) !== String(want); i++) await wait(100); assert.deepEqual(await underlined(run), want) }
 
 // The installed Braid has only English on board, so it must not follow a computer that is set to Danish.
 const danish = process.env.BRAID_APP ? ['--lang=da'] : []
@@ -34,8 +38,26 @@ assert.deepEqual(await run.app.evaluate(({ session }) => session.defaultSession.
 if (!(await run.page.locator('.tiptap').count())) await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('command', 'new-chapter'))
 await run.page.waitForSelector('.tiptap')
 assert.equal(await misspelled(run, 'wrongg'), 'wrongg')
+// However it looks, and also in text that was there already
+{
+  const { page } = run, k = page.keyboard
+  await choose(run, 0); await becomes(run, []); assert.equal(await page.textContent('.tiptap p'), 'wrong and ')
+  await k.press('Control+a'); await k.press('Control+i'); await k.type('He writed it. '); await becomes(run, ['writed']) // typed in italics
+  await k.press('Control+i'); await k.type('And mispelled'); await wait(300); await becomes(run, ['writed']); await k.type(' twice.'); await becomes(run, ['writed', 'mispelled'])
+  for (const key of ['Control+b', 'Control+i', 'Control+u', 'Control+Shift+s']) { await k.press('Control+a'); await k.press(key); await wait(150); assert.deepEqual([...new Set((await underlined(run)).join('').match(/writed|mispelled/g))], ['writed', 'mispelled'], key) }
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/18-spelling.png' })
+  await page.click('.tabs button:text-is("Outline")'); await page.waitForSelector('.card'); await page.click('.tabs button:text-is("Book")'); await page.waitForSelector('.tiptap')
+  await becomes(run, ['writed', 'mispelled']) // nobody has clicked in it yet
+  await page.click('.tiptap'); await k.press('Control+a'); await k.type('Zoltanna’s hat, Zoltanna. It’s 3rd, dont you see. '); await becomes(run, ['Zoltanna’s', 'Zoltanna', 'dont'])
+  await rightClick(run, page.locator('.misspelled').nth(1))
+  await run.app.evaluate(() => globalThis.clicked.find((i) => i.label === 'Add to dictionary').click()); await becomes(run, ['dont'])
+  await rightClick(run, page.locator('.misspelled'))
+  await run.app.evaluate(() => globalThis.clicked.find((i) => /^don'?t$/.test(i.label)).click()); await becomes(run, [])
+}
+step('misspelled words are underlined in any look, in text you open, and can be corrected or added')
 // British, too: ticked in the menu, and still nobody is asked
 await run.app.evaluate(({ session }) => session.defaultSession.setSpellCheckerLanguages(['en-GB']))
+await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('command', 'spelling-changed'))
 assert.equal(await misspelled(run, 'color'), 'color', 'the British dictionary is in use')
 await quit(run)
 assert.ok(fs.statSync(log).size > 1000, 'the traffic was recorded'); assert.equal(asked(log), false, 'nothing was asked of Google')

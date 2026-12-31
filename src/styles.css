@@ -230,6 +230,8 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 .tiptap hr::before { content: '* * *'; letter-spacing: .3em; }
 .tiptap hr.ProseMirror-selectednode { background: var(--chosen); border-radius: 4px; }
 .tiptap p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--soft); opacity: .7; float: left; height: 0; pointer-events: none; }
+/* the same line as the browser draws in other fields */
+.misspelled { text-decoration-line: spelling-error; }
 .found { background: light-dark(#ffe58a, #6b5714); border-radius: 2px; }
 .problem { color: light-dark(#a3271b, #ff9d92); font: 14px/1.5 system-ui; }
 .popover h4 { font-size: 12px; font-weight: 600; color: var(--soft); margin: 8px 8px 3px; }

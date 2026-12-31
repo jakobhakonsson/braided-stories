@@ -66,6 +66,7 @@ Every file opens with a few lines on what it is for. In this order, each one bui
 | `lists.tsx` | The three lists of the left panel: their heights, and folding them away |
 | `Characters.tsx`, `Chart.tsx` | The Characters tab: profiles, a dot per chapter, and the lines between them |
 | `comments.ts`, `CommentLayer.tsx` | Comments: a mark in the text, the words in the database |
+| `spelling.ts` | The red lines under misspelled words |
 | `searching.ts`, `searching.worker.ts`, `FindBar.tsx` | Find and replace. Regular expressions run in the worker, so a slow one cannot freeze Braid. |
 | `proofText.ts` | Compares two texts, first by paragraph and then by word |
 | `proofWord.ts` | Reads a Word file that comes back, with who changed what |

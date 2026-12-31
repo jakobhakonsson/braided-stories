@@ -5,7 +5,7 @@
 // itself (src/MenuBar.tsx), and says which entry was clicked (`run-menu`).
 //
 // Most entries only send a command to the window: a name like 'zoom-in', which src/App.tsx knows.
-const { Menu, ipcMain, session } = require('electron')
+const { app, Menu, ipcMain, session } = require('electron')
 const { isIncluded } = require('./spelling')
 
 /**
@@ -41,12 +41,17 @@ function setUpMenus({ window, command, actions, hasProject, theme, commentsShown
     ]
     return groups.filter((g) => g.length).flatMap((g, i) => (i ? [{ type: 'separator' }, ...g] : g))
   }
+  // A dictionary that had to be downloaded first is there now
+  void app
+    .whenReady()
+    .then(() => session.defaultSession.on('spellcheck-dictionary-initialized', () => command('spelling-changed')))
   let languagesChanged = false
   function toggleLanguage(code) {
     const { defaultSession } = session
     const now = defaultSession.getSpellCheckerLanguages()
     defaultSession.setSpellCheckerLanguages(now.includes(code) ? now.filter((c) => c !== code) : [...now, code])
     languagesChanged = true
+    command('spelling-changed')
   }
   function buildMenu() {
     languagesChanged = false
@@ -151,23 +156,47 @@ function setUpMenus({ window, command, actions, hasProject, theme, commentsShown
   }
 
   /** The right-click menu. In a chapter it can also comment and split, exactly where you clicked. */
-  function contextMenu(_event, params) {
+  /** In a chapter Braid checks the spelling itself (src/spelling.ts), so the window knows which word this is. */
+  const wordAt = (at) =>
+    new Promise((resolve) => {
+      const answer = (_event, found) => {
+        clearTimeout(late)
+        resolve(found)
+      }
+      const late = setTimeout(() => {
+        ipcMain.off('word-at', answer)
+        resolve(null)
+      }, 1000)
+      ipcMain.once('word-at', answer)
+      command('word-at', at)
+    })
+
+  async function contextMenu(_event, params) {
     if (!params.isEditable && !params.selectionText) return
     const items = []
-    if (params.misspelledWord) {
-      for (const word of params.dictionarySuggestions.slice(0, 5))
-        items.push({ label: word, click: () => window().webContents.replaceMisspelling(word) })
+    const at = { x: params.x, y: params.y }
+    const inChapter = params.isEditable && ['none', undefined].includes(params.formControlType) // not a title or a search field
+    const own = inChapter ? await wordAt(at) : null
+    if (!window()) return
+    const wrong = own?.word ?? params.misspelledWord
+    if (wrong) {
+      for (const word of (own?.suggestions ?? params.dictionarySuggestions).slice(0, 5))
+        items.push({
+          label: word,
+          click: () => (own ? command('correct', word) : window().webContents.replaceMisspelling(word)),
+        })
       if (!items.length) items.push({ label: 'No suggestions', enabled: false })
       items.push(
         {
           label: 'Add to dictionary',
-          click: () => session.defaultSession.addWordToSpellCheckerDictionary(params.misspelledWord),
+          click: () => {
+            session.defaultSession.addWordToSpellCheckerDictionary(wrong)
+            command('spelling-changed')
+          },
         },
         { type: 'separator' },
       )
     }
-    const at = { x: params.x, y: params.y }
-    const inChapter = params.isEditable && ['none', undefined].includes(params.formControlType) // not a title or a search field
     if (inChapter)
       items.push(
         {

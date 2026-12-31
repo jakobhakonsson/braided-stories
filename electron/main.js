@@ -636,6 +636,7 @@ answer('store', (_event, method, args) => {
   if (!store) throw new Error('No project is open.')
   return store[method](...args)
 })
+answer('added-words', () => session.defaultSession.listWordsInSpellCheckerDictionary())
 answer('settings', () => ({
   ...settings,
   ...project?.settings,

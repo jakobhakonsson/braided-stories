@@ -43,6 +43,7 @@ import { chapterLines, cut, join } from './splitting'
 import { StatusBar } from './StatusBar'
 import { SuggestionBar } from './SuggestionBar'
 import { readProof, TakeProof, type Proof } from './TakeProof'
+import { correct, spellingChanged, wordAt } from './spelling'
 import { useSuggestions } from './useSuggestions'
 import { Toolbar } from './Toolbar'
 import { Icon, IconButton } from './ui'
@@ -601,6 +602,15 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     },
     find: () => find(false),
     replace: () => find(true),
+    // A right-click: the menu wants to know if that word is misspelled, and may ask to correct it
+    'word-at': (at) => {
+      const found = textAt(at)
+      const word = found && wordAt(found.editor, found.pos)
+      clickedWord.current = word ? { editor: found.editor, word } : null
+      bridge.wordAt(word ? { word: word.word, suggestions: word.suggestions } : null)
+    },
+    correct: (by: string) => clickedWord.current && correct(clickedWord.current.editor, clickedWord.current.word, by),
+    'spelling-changed': () => spellingChanged(openEditors),
     'comment-here': (at) => {
       // on what is selected, or else on the word that was clicked
       const found = textAt(at)
@@ -659,9 +669,11 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
         : ''
     setFinding({ n: (finding?.n ?? 0) + 1, unfold, text })
   }
+  const clickedWord = useRef<{ editor: Editor; word: NonNullable<ReturnType<typeof wordAt>> } | null>(null)
   // Listening starts once, but the commands must see the state of now, not of then.
   const latest = useRef(commands)
   latest.current = commands
+  useEffect(() => spellingChanged(openEditors), [])
   useEffect(() => bridge.onCommand((name, value) => latest.current[name]?.(value)), [])
 
   const inView = chaptersIn(focused.view, overview, order)

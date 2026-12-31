@@ -8,6 +8,7 @@ import { cleanPaste, extensions } from './editing'
 import { load, register } from './hub'
 import { CommentLayer } from './CommentLayer'
 import { CommentHighlights } from './comments'
+import { Spelling } from './spelling'
 import { Suggestions } from './suggestions'
 import { SuggestionBubble } from './SuggestionBar'
 import { CharacterPicker } from './CharacterPicker'
@@ -62,6 +63,7 @@ export function ChapterEditor({
         const made = new Editor({
           extensions: [
             ...extensions,
+            Spelling,
             CommentHighlights.configure({ onClick: (id) => clicked.current(id) }),
             Suggestions.configure({ chapterId: chapter.id, onClick: (id) => pick.current(id) }),
           ],
@@ -85,7 +87,7 @@ export function ChapterEditor({
               return atEdge && view.endOfTextblock(direction === 1 ? 'down' : 'up') && leave.current(direction)
             },
             transformPastedHTML: cleanPaste,
-            attributes: { spellcheck: 'true', 'aria-label': 'Chapter text' },
+            attributes: { spellcheck: 'false', 'aria-label': 'Chapter text' },
           },
           onFocus: ({ editor: focused }) => activate.current(chapter.id, focused as Editor),
         })
