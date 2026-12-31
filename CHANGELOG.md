@@ -11,7 +11,7 @@ Newest first. The part about a version is also the text on its download page.
   word "Chapter". Numbers that do not follow on from each other are listed, but not cut unless you say so.
 - In the import window you can say no to a single cut, with "Don't cut here".
 - Characters, by book order: "Sort by first appearance" puts the characters in the order the book brings them in.
-- Empty pages have a drawing and a button to start with. The drawings are Open Doodles by Pablo Stanley.
+- Empty pages have a drawing and a button to start with. The drawings are Open Doodles by Pablo Stanley, with a muted orange.
 
 ## 0.21.0
 
