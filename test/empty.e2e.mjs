@@ -8,11 +8,10 @@ const chapters = (page) => page.evaluate(async () => (await window.braid.store('
 {
   const app = await _electron.launch({ ...(process.env.BRAID_APP ? { executablePath: process.env.BRAID_APP, args: ['--no-sandbox'] } : { args: ['--no-sandbox', '.'] }), env: { ...process.env, BRAID_DATA: data }, colorScheme: null })
   const page = await app.firstWindow(); await page.waitForSelector('.empty-page svg'); await shot(page, '1')
-  { // The plait is under the text, never behind it, and never makes the page scroll
-    const look = () => page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), p = document.querySelector('.start'); return { below: r('.plait').top >= r('.start main').bottom - 1, height: r('.plait').height, scrolls: p.scrollHeight > p.clientHeight } })
-    const size = (w, h) => app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setContentSize(w, h), [w, h])
-    await size(1000, 820); await wait(250); const high = await look(); assert.ok(high.below && high.height > 60 && !high.scrolls, JSON.stringify(high))
-    await size(1000, 520); await wait(250); const low = await look(); assert.ok(low.below, JSON.stringify(low)); await size(1200, 820); await wait(250)
+  { // The plait is always at the bottom of the window, all the way across, and what lies on it covers it
+    const look = async (w, h) => { await app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setContentSize(w, h), [w, h]); await wait(300); return page.evaluate(() => { const p = document.querySelector('.start'), r = document.querySelector('.plait').getBoundingClientRect(); return { bottom: Math.round(r.bottom - innerHeight), height: r.height, wide: r.width === p.clientWidth, scrolls: p.scrollHeight > p.clientHeight, covered: ['h1', '.save-note', '.empty-page'].every((s) => getComputedStyle(document.querySelector('.start ' + s)).backgroundColor !== 'rgba(0, 0, 0, 0)') } }) }
+    for (const [h, scrolls] of [[820, false], [520, true]]) assert.deepEqual(await look(1000, h), { bottom: 0, height: 150, wide: true, scrolls, covered: true })
+    await look(1200, 820)
   }
   await app.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (url) => void globalThis.opened.push(url) })
   assert.match(await page.textContent('.credit'), /Illustration by Pablo Stanley/); await page.click('.credit button'); await wait(100)

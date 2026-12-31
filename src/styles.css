@@ -416,9 +416,13 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 /* The plait under the first page. It stands below the text, never behind it, and at the bottom of the window when there is room.
    With less room the window's edge cuts it off, down to nothing, so it never makes the page scroll. */
 .start { display: flex; flex-direction: column; }
-.start main { flex: 1 0 auto; }
+.start main { flex: 1 0 auto; position: relative; z-index: 1; }
 .start main:has(.empty-page) { padding: 9vh 0 24px; } /* the drawing needs the room */
-.plait { flex: 0 1 175px; min-height: 0; overflow: hidden; pointer-events: none; opacity: .2; }
+/* Always at the bottom of the window, also while the projects scroll over it. It takes no room of its own. */
+.plait { position: sticky; bottom: 0; flex: none; height: 150px; margin-top: -150px; overflow: hidden; pointer-events: none; opacity: .2; }
+/* What has no colour of its own gets the page's, so the lines never run through words. */
+:where(.start) :where(h1, .new-project, .empty-page, .save-note, .problem) { background: var(--desk); }
+.start :is(h1, .empty-page, .save-note) { box-shadow: 0 0 8px 6px var(--desk); }
 .plait svg { display: block; }
 .plait .strand-1 { stroke: light-dark(#a64d79, #c27ba0); }
 .plait .strand-2 { stroke: light-dark(#45818e, #76a5af); }
@@ -447,7 +451,7 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 .trouble button { flex: none; color: var(--ink); font-weight: 600; border-radius: 3px; }
 .trouble button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
 .new-project { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 0 24px; border-radius: 12px; border: 1px dashed color-mix(in oklab, var(--quiet) 60%, transparent); font-weight: 600; text-align: left; }
-button.new-project:hover:not(:disabled) { border-color: var(--quiet); background: var(--hover); }
+button.new-project:hover:not(:disabled) { border-color: var(--quiet); background: linear-gradient(var(--hover), var(--hover)) var(--desk); }
 form.new-project { padding-right: 12px; border-style: solid; background: var(--page); }
 form.new-project:focus-within { border-color: var(--quiet); }
 .new-project input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font-size: 15px; font-weight: 400; }
