@@ -21,6 +21,9 @@ contextBridge.exposeInMainWorld('braid', {
   /** Asks for files, and shows them in the import window. `placed`: suggest putting them in the book. */
   importFiles: (placed) => ipcRenderer.send('import', placed),
   exportBook: (options) => ipcRenderer.invoke('export', options),
+  /** Resolves to the parts of a proofread Word file, or null when none was chosen. */
+  openProof: () => ipcRenderer.invoke('open-proof'),
+  backUp: () => ipcRenderer.invoke('back-up'),
   setDark: (dark) => ipcRenderer.send('set-dark', dark),
   update: () => ipcRenderer.send('update'),
   menus: () => ipcRenderer.invoke('menus'),

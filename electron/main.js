@@ -20,7 +20,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { Store } = require('./store')
 const { makeBackup, swapIn } = require('./backup')
-const { chooseImports, exportBook } = require('./documents')
+const { chooseImports, chooseProof, exportBook } = require('./documents')
 const { help, helpersDone } = require('./helping')
 const { Projects } = require('./projects')
 const { moveFile } = require('./move')
@@ -606,6 +606,12 @@ const ALLOWED = new Set([
   'saveComment',
   'resolveComment',
   'deleteComment',
+  'proof',
+  'homes',
+  'takeProof',
+  'decide',
+  'acceptIn',
+  'undoAccept',
   'splitChapter',
   'joinChapters',
   'undoRearrange',
@@ -637,8 +643,9 @@ answer('settings', () => ({
 }))
 answer('set-setting', (_event, key, value) => {
   if (OF_PROJECT.includes(key)) setProjectSetting(key, value)
-  else if (['sidebar', 'zoom', 'page', 'chartBy', 'chartZoom', 'comments', 'lists'].includes(key)) setSetting(key, value)
-  if (key === 'comments') buildMenu()
+  else if (['sidebar', 'zoom', 'page', 'chartBy', 'chartZoom', 'comments', 'suggestions', 'lists'].includes(key))
+    setSetting(key, value)
+  if (key === 'comments' || key === 'suggestions') buildMenu()
 })
 ipcMain.on('set-dark', (_event, dark) => setTheme(dark ? 'dark' : 'light'))
 ipcMain.on('toggle-full-screen', toggleFullScreen)
@@ -652,6 +659,10 @@ async function importFiles(placed) {
   if (files) command('import', { files, placed })
 }
 ipcMain.on('import', (_event, placed) => void importFiles(!!placed))
+/** Asks for a file that comes back from a proofreader. The window finds out what it says (src/TakeProof.tsx). */
+answer('open-proof', () => chooseProof(win))
+/** Before a proofread file is taken in. A folder that does not answer must not stop that: every chapter is kept as an older version too. */
+answer('back-up', () => Promise.race([backup({ force: true }), new Promise((done) => setTimeout(done, 10_000))]).then(() => {}))
 answer('export', async (_event, options) => {
   const file = await exportBook(win, store, options, settings.exportDir)
   if (file) setSetting('exportDir', path.dirname(file))
@@ -697,6 +708,7 @@ const { buildMenu, contextMenu } = setUpMenus({
   hasProject: () => !!store,
   theme: () => settings.theme,
   commentsShown: () => settings.comments !== false,
+  suggestionsShown: () => settings.suggestions !== false,
   actions: {
     showProjects,
     newProject,

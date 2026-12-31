@@ -209,7 +209,7 @@ test('words are counted across languages', () => {
 test('a novel from the version before comments opens, and a copy is kept', () => {
   const { store, file } = setup()
   store.saveContent(store.overview().chapters[0].id, doc('older novel'))
-  store.db.exec('DROP TABLE comments; DROP TABLE links; ALTER TABLE characters DROP COLUMN description; ALTER TABLE characters DROP COLUMN picture; ALTER TABLE characters DROP COLUMN picture_at; ALTER TABLE characters DROP COLUMN deleted_at; PRAGMA user_version = 1')
+  store.db.exec('DROP TABLE comments; DROP TABLE links; DROP TABLE suggestions; DROP TABLE proofs; ALTER TABLE characters DROP COLUMN description; ALTER TABLE characters DROP COLUMN picture; ALTER TABLE characters DROP COLUMN picture_at; ALTER TABLE characters DROP COLUMN deleted_at; PRAGMA user_version = 1')
   store.close()
   const now = new Store(file)
   assert.equal(now.overview().chapters[0].words, 2)
@@ -366,4 +366,43 @@ test('colours: all different, in the grid, and everyone gets their own until the
   assert.ok(difference(...colours().slice(0, 2)) > 0.25, 'the first two differ a lot')
   store.createCharacter('One more')
   assert.equal(colours().length, COLOURS.length + 1)
+})
+
+test('proofreading: suggestions stay out of the text, follow their paragraph, and can be taken back', () => {
+  const { store } = setup()
+  const block = (text) => ({ type: 'paragraph', attrs: { id: crypto.randomUUID() }, content: [{ type: 'text', text }] })
+  const [a, b] = [block('The sea was grey.'), block('It never came.')]
+  const whole = { type: 'doc', content: [a, b] }
+  const id = store.createChapter({ content: whole })
+  const proof = store.keepProof('Book.docx', [{ id, heading: 'Anna', content: whole }])
+  const make = (block, from, to, text) => ({ sentAs: id, chapterId: id, block, from, to, old: 'x', runs: [{ text, marks: '' }], was: '', look: '', author: 'Maria', at: 1 })
+  const suggestions = [make(a.attrs.id, 12, 16, 'gray'), make(b.attrs.id, 18, 20, 'She')]
+  assert.equal(store.takeProof(proof, { suggestions, comments: [], chapters: [] }), 2)
+  assert.deepEqual(store.content(id), whole)
+  const list = () => store.overview().suggestions
+  assert.deepEqual(list().map((s) => [s.from, s.runs[0].text, s.decided]), [[12, 'gray', null], [18, 'She', null]])
+
+  // The same file again, also after a no
+  store.decide([list()[0].id], 'rejected')
+  assert.equal(store.takeProof(proof, { suggestions, comments: [], chapters: [] }), 0)
+  assert.equal(list().length, 1)
+
+  // Splitting, joining and undoing that
+  const undo = store.splitChapter(id, [{ title: '', content: { type: 'doc', content: [a] } }, { title: '', content: { type: 'doc', content: [b] } }])
+  assert.equal(list()[0].chapterId, undo.made[0])
+  assert.deepEqual(store.homes([a.attrs.id, b.attrs.id, 'gone']), { [a.attrs.id]: id, [b.attrs.id]: undo.made[0] })
+  const back = store.joinChapters(id, undo.made[0], whole)
+  assert.equal(list()[0].chapterId, id)
+  store.undoRearrange(back)
+  assert.equal(list()[0].chapterId, undo.made[0])
+  store.undoRearrange(undo)
+  assert.equal(list()[0].chapterId, id, 'and it was not deleted with the chapter')
+
+  // Many at once
+  const after = { type: 'doc', content: [a, block('She never came.')] }
+  const note = store.acceptIn([{ id, content: after }], [list()[0].id])
+  assert.deepEqual([store.content(id), list()[0].decided], [after, 'accepted'])
+  store.undoAccept(note)
+  assert.deepEqual([store.content(id), list()[0].decided], [whole, null])
+  assert.ok(store.versions(id).length)
 })

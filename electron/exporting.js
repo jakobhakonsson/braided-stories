@@ -6,7 +6,7 @@ const JSZip = require('jszip')
 const D = require('docx')
 const { escape, toHtml } = require('./backup')
 
-/** Gather what to export. `what` is {kind:'book', orderId} or {kind:'character', id, orderId}. */
+/** Gather what to export. `what` is {kind:'book', orderId}, {kind:'character', id, orderId} or {kind:'chapters', ids, orderId}. */
 function collect(store, { what, title, author, comments: withComments = false }) {
   const { chapters, characters, orders, comments } = store.overview()
   const byId = new Map(chapters.map((c) => [c.id, c]))
@@ -14,8 +14,8 @@ function collect(store, { what, title, author, comments: withComments = false })
   const list =
     what.kind === 'book'
       ? placed
-      : [...placed, ...chapters.map((c) => c.id).filter((id) => !placed.includes(id))].filter(
-          (id) => byId.get(id).characterId === what.id,
+      : [...placed, ...chapters.map((c) => c.id).filter((id) => !placed.includes(id))].filter((id) =>
+          what.kind === 'chapters' ? what.ids.includes(id) : byId.get(id).characterId === what.id,
         )
   return {
     title,
@@ -26,15 +26,17 @@ function collect(store, { what, title, author, comments: withComments = false })
       const c = byId.get(id)
       const who = characters.find((x) => x.id === c.characterId)?.name ?? ''
       // The title of a character's chapter is a note to the writer, and stays out of the book.
-      return { heading: who || c.title || `Chapter ${i + 1}`, content: store.content(id) }
+      return { id, heading: who || c.title || `Chapter ${i + 1}`, content: store.content(id) }
     }),
   }
 }
 
 // -- Word --------------------------------------------------------------------
+const PROOF = 'BraidProof' // read again in importing.js
 const PAGES = { A4: { width: 11906, height: 16838 }, Letter: { width: 12240, height: 15840 }, A5: { width: 8391, height: 11906 } }
 
-async function toDocx(book, { page = 'A4' } = {}) {
+/** `proof` is the id of a copy kept for proofreading: then Word starts with Track Changes on, and the file can be recognised. */
+async function toDocx(book, { page = 'A4', proof } = {}) {
   // Word wants to know where each comment starts and ends, so find its first and last piece of text.
   const pieces = []
   const gather = (n) => {
@@ -168,6 +170,7 @@ async function toDocx(book, { page = 'A4' } = {}) {
   const doc = new D.Document({
     title: book.title || undefined,
     creator: book.author || 'Braid',
+    ...(proof && { features: { trackRevisions: true }, customProperties: [{ name: PROOF, value: proof }] }),
     styles: {
       default: {
         document: { run: { font, size: size * 2 } },

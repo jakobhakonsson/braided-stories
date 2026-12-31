@@ -66,6 +66,10 @@ Every file opens with a few lines on what it is for. In this order, each one bui
 | `lists.tsx` | The three lists of the left panel: their heights, and folding them away |
 | `Characters.tsx`, `Chart.tsx` | The Characters tab: profiles, a dot per chapter, and the lines between them |
 | `comments.ts`, `CommentLayer.tsx` | Comments: a mark in the text, the words in the database |
+| `proofText.ts` | Compares two texts, first by paragraph and then by word |
+| `proofWord.ts` | Reads a Word file that comes back, with who changed what |
+| `proofreading.ts` | Turns that into suggestions, and finds their place in the text as it is now |
+| `suggestions.ts`, `useSuggestions.ts`, `SuggestionBar.tsx`, `TakeProof.tsx` | Shows them, and accepts or rejects them. A suggestion is only drawn over the text until you accept it. |
 | `drag.ts`, `selection.ts`, `SelectionBar.tsx` | Dragging chapters, and selecting several |
 | `splitting.ts`, `Scissors.tsx`, `SplitDialog.tsx` | Cutting and joining chapters |
 | `importing.ts`, `ImportDialog.tsx` | Turning a file into chapters |
@@ -108,6 +112,7 @@ is synced by OneDrive, the backups are too.
 | Start a new chapter at the cursor | Ctrl+Enter |
 | Select several chapters | Ctrl+click, Shift+click, Ctrl+A |
 | Import / Export | Ctrl+O / Ctrl+E |
+| Let others suggest changes | File, Export for suggestions… and Open file with suggestions… |
 | Sidebar | F9 |
 | Side by side | F8 |
 | Outline | Ctrl+Shift+B |

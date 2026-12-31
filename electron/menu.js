@@ -11,9 +11,9 @@ const { isIncluded } = require('./spelling')
 /**
  * `command` sends a command to the window. `actions` are the entries that need files, which
  * main.js does itself. `hasProject` tells whether a book is open, `theme` which colours are chosen,
- * `commentsShown` whether the comments are.
+ * `commentsShown` and `suggestionsShown` whether those are.
  */
-function setUpMenus({ window, command, actions, hasProject, theme, commentsShown }) {
+function setUpMenus({ window, command, actions, hasProject, theme, commentsShown, suggestionsShown }) {
   // The languages in use come first. The order only changes when the menu opens again, so nothing jumps while you choose.
   function languageItems() {
     const names = new Intl.DisplayNames(['en'], { type: 'language' })
@@ -62,6 +62,9 @@ function setUpMenus({ window, command, actions, hasProject, theme, commentsShown
           { type: 'separator' },
           { label: 'Import…', accelerator: 'CmdOrCtrl+O', click: actions.importFiles },
           { label: 'Export…', accelerator: 'CmdOrCtrl+E', click: () => command('export') },
+          { type: 'separator' },
+          { label: 'Export for suggestions…', click: () => command('export-proof') },
+          { label: 'Open file with suggestions…', click: () => command('open-proof') },
           { type: 'separator' },
           { label: 'Back up now', click: actions.backUpNow },
           { label: 'Open backup folder', click: actions.openBackups },
@@ -113,6 +116,12 @@ function setUpMenus({ window, command, actions, hasProject, theme, commentsShown
           { type: 'separator' },
           { label: 'Show comments', type: 'checkbox', checked: commentsShown(), click: () => command('toggle-comments') },
           { label: 'Show or hide resolved comments', click: () => command('resolved-comments') },
+          {
+            label: 'Show suggestions',
+            type: 'checkbox',
+            checked: suggestionsShown(),
+            click: () => command('toggle-suggestions'),
+          },
           { type: 'separator' },
           { label: 'Older versions of this chapter', accelerator: 'CmdOrCtrl+H', click: () => command('versions') },
           { label: 'Deleted chapters', click: () => command('bin') },

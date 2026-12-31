@@ -136,6 +136,12 @@ export function ImportDialog({ files, placed: suggested, onClose, show }: Props)
                 {drafts[i].some((d) => d.comments.length) && (
                   <p className="hint">Comments: {drafts[i].reduce((n, d) => n + d.comments.length, 0)}. They come along.</p>
                 )}
+                {p.file.kind === 'html' && p.file.tracked && (
+                  <p className="hint">
+                    This file has suggested changes in it. They are imported as if you had accepted them. If it is a text you
+                    exported for suggestions, choose File, “Open file with suggestions…” instead.
+                  </p>
+                )}
                 {p.file.notes && (
                   <p className="hint">This file has footnotes. Their text ends up at the end of the last chapter.</p>
                 )}

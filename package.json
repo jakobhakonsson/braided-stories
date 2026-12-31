@@ -1,7 +1,7 @@
 {
   "name": "braid",
   "productName": "Braid",
-  "version": "0.18.4",
+  "version": "0.19.0",
   "description": "A small, local writing app for novels with several point-of-view characters",
   "author": "Braid",
   "license": "UNLICENSED",
@@ -10,8 +10,8 @@
   "scripts": {
     "start": "vite build && electron .",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test test/store.test.js test/splitting.test.js test/copies.test.js test/projects.test.js test/untrusted.test.js test/changelog.test.js",
-    "test:app": "vite build && node test/app.e2e.mjs && node test/arrange.e2e.mjs && node test/large.e2e.mjs && node test/inout.e2e.mjs && node test/board.e2e.mjs && node test/several.e2e.mjs && node test/format.e2e.mjs && node test/comments.e2e.mjs && node test/characters.e2e.mjs && node test/split.e2e.mjs && node test/spelling.e2e.mjs",
+    "test": "node --test test/store.test.js test/splitting.test.js test/copies.test.js test/projects.test.js test/untrusted.test.js test/changelog.test.js test/proofreading.test.js",
+    "test:app": "vite build && node test/app.e2e.mjs && node test/arrange.e2e.mjs && node test/large.e2e.mjs && node test/inout.e2e.mjs && node test/board.e2e.mjs && node test/several.e2e.mjs && node test/format.e2e.mjs && node test/comments.e2e.mjs && node test/suggestions.e2e.mjs && node test/characters.e2e.mjs && node test/split.e2e.mjs && node test/spelling.e2e.mjs",
     "dist": "npm run build && electron-builder --win --x64 --publish never"
   },
   "devDependencies": {

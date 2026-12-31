@@ -9,7 +9,7 @@ const { DatabaseSync } = require('node:sqlite')
 const { randomUUID } = require('node:crypto')
 
 const APPLICATION_ID = 0x42524144 // "BRAD": marks a file as one of ours
-const SCHEMA_VERSION = 5
+const SCHEMA_VERSION = 6
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -117,6 +117,28 @@ const MIGRATIONS = [
   `
   ALTER TABLE characters ADD COLUMN deleted_at INTEGER;
   `,
+  // 6: proofreading. The text as it was sent out, and what the proofreader suggests. A suggestion is a place in
+  // that text ("from" to "until", counted in characters) and what should be there, never a part of the chapter.
+  `
+  CREATE TABLE proofs (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, sent_at INTEGER NOT NULL,
+    chapters TEXT NOT NULL            -- JSON: [{ id, heading, content }]
+  );
+  CREATE TABLE suggestions (
+    id TEXT PRIMARY KEY,
+    proof_id TEXT NOT NULL REFERENCES proofs(id) ON DELETE CASCADE,
+    sent_as TEXT NOT NULL,            -- the chapter it was when it was sent
+    chapter_id TEXT NOT NULL REFERENCES chapters(id) ON DELETE CASCADE, -- where those words are now
+    block TEXT,                       -- the id of the paragraph it starts in
+    start INTEGER NOT NULL, until INTEGER NOT NULL,
+    old TEXT NOT NULL,
+    runs TEXT,                        -- JSON: the new words and their looks. NULL: only the looks change
+    was TEXT NOT NULL, look TEXT NOT NULL,
+    author TEXT NOT NULL, created_at INTEGER NOT NULL,
+    decided TEXT CHECK (decided IN ('accepted', 'rejected')), decided_at INTEGER
+  );
+  CREATE INDEX suggestions_by_chapter ON suggestions(chapter_id);
+  `,
 ]
 
 const DEFAULT_FORMAT = { font: 'Times New Roman', size: 12, spacing: 1.15 }
@@ -140,6 +162,8 @@ function lost(old, now) {
   while (end < most - start && old[old.length - 1 - end] === now[now.length - 1 - end]) end++
   return old.length - start - end
 }
+/** The permanent ids of the paragraphs in a stored text. */
+const blockIds = (json) => [...json.matchAll(/"id":"([\w-]+)"/g)].map((m) => m[1])
 const countWords = (text) => (text.match(/[\p{L}\p{N}]+(?:['’\-.,][\p{L}\p{N}]+)*/gu) || []).length
 
 class Store {
@@ -240,6 +264,8 @@ class Store {
       comments: this.all(
         'SELECT id, chapter_id AS chapterId, author, body, created_at AS createdAt, resolved_at AS resolvedAt FROM comments WHERE deleted_at IS NULL ORDER BY created_at',
       ),
+      proofs: this.all('SELECT id, name, sent_at AS sentAt FROM proofs ORDER BY sent_at DESC'),
+      suggestions: this.suggestions(),
       // A line to a chapter in the bin is hidden, and comes back with the chapter.
       links: this.all(
         `SELECT id, a, b, note FROM links WHERE NOT EXISTS (SELECT 1 FROM chapters WHERE chapters.id IN (a, b) AND deleted_at IS NOT NULL) ORDER BY rowid`,
@@ -403,6 +429,7 @@ class Store {
         content: this.content(id),
       })),
       comments: ids.flatMap((id) => this.all('SELECT id, chapter_id AS chapterId FROM comments WHERE chapter_id = ?', id)),
+      suggestions: ids.flatMap((id) => this.all('SELECT id, chapter_id AS chapterId FROM suggestions WHERE chapter_id = ?', id)),
       made: [],
       binned: [],
       links: [],
@@ -417,6 +444,12 @@ class Store {
     }
     look(content)
     for (const id of marked) this.run('UPDATE comments SET chapter_id = ? WHERE id = ?', chapterId, id)
+  }
+  /** Suggestions go where the paragraph went that they are about. */
+  moveSuggestions(content, chapterId, from) {
+    const here = new Set(blockIds(JSON.stringify(content)))
+    for (const s of this.all('SELECT id, block FROM suggestions WHERE chapter_id = ?', from))
+      if (here.has(s.block)) this.run('UPDATE suggestions SET chapter_id = ? WHERE id = ?', chapterId, s.id)
   }
   /** The first piece stays in this chapter. The others become new ones, right after it in every book. */
   splitChapter(id, pieces) {
@@ -459,6 +492,7 @@ class Store {
         this.run('UPDATE chapters SET rank = rank + 1 WHERE rank > ?', rank)
         this.run('UPDATE chapters SET rank = ? WHERE id = ?', rank + 1, next)
         this.moveComments(content, next)
+        this.moveSuggestions(content, next, id)
         undo.made.push(next)
         last = next
       }
@@ -481,6 +515,7 @@ class Store {
         id,
       )
       this.run('UPDATE comments SET chapter_id = ? WHERE chapter_id = ?', id, second)
+      this.run('UPDATE suggestions SET chapter_id = ? WHERE chapter_id = ?', id, second)
       for (const link of this.all('SELECT a, b, note FROM links WHERE a = ? OR b = ?', second, second)) {
         const other = link.a === second ? link.b : link.a
         if (other === id || this.one('SELECT 1 FROM links WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', id, other, other, id))
@@ -493,7 +528,7 @@ class Store {
     return undo
   }
   /** Puts back what a split or a join changed, from the note they answered with. */
-  undoRearrange({ chapters, comments, made, binned, links }) {
+  undoRearrange({ chapters, comments, suggestions, made, binned, links }) {
     this.write(() => {
       for (const { id, title, content } of chapters) {
         this.keepVersion(id)
@@ -507,6 +542,7 @@ class Store {
         )
       }
       for (const c of comments) this.run('UPDATE comments SET chapter_id = ? WHERE id = ?', c.chapterId, c.id)
+      for (const s of suggestions) this.run('UPDATE suggestions SET chapter_id = ? WHERE id = ?', s.chapterId, s.id)
       binned.forEach((id) => this.restoreChapter(id))
       links.forEach((id) => this.deleteLink(id))
       // Something written in a new chapter since then is kept in the bin.
@@ -596,6 +632,99 @@ class Store {
   }
   deleteComment(id, deleted) {
     this.write(() => this.run('UPDATE comments SET deleted_at = ? WHERE id = ?', deleted ? this.now() : null, id))
+  }
+
+  // -- proofreading ----------------------------------------------------------
+  /** Keeps the text as it is sent out, to compare with what comes back. */
+  keepProof(name, chapters) {
+    const id = randomUUID()
+    this.write(() => this.run('INSERT INTO proofs VALUES (?, ?, ?, ?)', id, name, this.now(), JSON.stringify(chapters)))
+    return id
+  }
+  /** For a sending that did not happen after all. */
+  dropProof(id) {
+    this.write(() => this.run('DELETE FROM proofs WHERE id = ?', id))
+  }
+  proof(id) {
+    const row = this.one('SELECT id, sent_at AS sentAt, chapters FROM proofs WHERE id = ?', id)
+    return row ? { ...row, chapters: JSON.parse(row.chapters) } : null
+  }
+  /** Rejected ones are kept too, so the same file cannot bring them back, but nobody needs to see them. */
+  suggestions(rejected = false) {
+    return this.all(
+      `SELECT id, proof_id AS proofId, sent_as AS sentAs, chapter_id AS chapterId, block, start AS "from", until AS "to",
+         old, runs, was, look, author, created_at AS at, decided
+       FROM suggestions ${rejected ? '' : `WHERE decided IS NOT 'rejected'`} ORDER BY start, rowid`,
+    ).map((s) => ({ ...s, runs: s.runs && JSON.parse(s.runs) }))
+  }
+  /** In which chapter each of these paragraphs is now. One that is in use goes before one in the bin. */
+  homes(blocks) {
+    const wanted = new Set(blocks),
+      found = {}
+    for (const c of this.all('SELECT id, content FROM chapters ORDER BY deleted_at IS NOT NULL, rank'))
+      for (const block of blockIds(c.content)) if (wanted.has(block)) found[block] ??= c.id
+    return found
+  }
+  /**
+   * What came back from a proofreader: suggestions, comments, and the chapters again with the places of those
+   * comments marked in them. Suggestions that are here already are left out, from the same file or someone else.
+   */
+  takeProof(proofId, { suggestions, comments, chapters }) {
+    return this.write(() => {
+      const key = (s) => JSON.stringify([s.sentAs, s.from, s.to, s.runs, s.look])
+      const known = new Set(
+        this.suggestions(true)
+          .filter((s) => s.proofId === proofId)
+          .map(key),
+      )
+      let added = 0
+      for (const s of suggestions) {
+        if (known.has(key(s))) continue
+        known.add(key(s))
+        added++
+        this.run(
+          'INSERT INTO suggestions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)',
+          ...[randomUUID(), proofId, s.sentAs, s.chapterId, s.block, s.from, s.to, s.old],
+          ...[s.runs && JSON.stringify(s.runs), s.was, s.look, s.author, s.at],
+        )
+      }
+      for (const c of chapters) this.replaceContent(c.id, c.content)
+      for (const c of comments) this.saveComment(c)
+      return added
+    })
+  }
+  replaceContent(id, content) {
+    this.keepVersion(id)
+    const words = countWords(plainText(content))
+    this.run(
+      'UPDATE chapters SET content = ?, words = ?, updated_at = ? WHERE id = ?',
+      JSON.stringify(content),
+      words,
+      this.now(),
+      id,
+    )
+  }
+  /** `decided` is 'accepted', 'rejected', or null to open them again. */
+  decide(ids, decided) {
+    this.write(() => {
+      for (const id of ids)
+        this.run('UPDATE suggestions SET decided = ?, decided_at = ? WHERE id = ?', decided, decided && this.now(), id)
+    })
+  }
+  /** Stores chapters with many suggestions put in at once. Answers with how it was, for `undoAccept`. */
+  acceptIn(chapters, ids) {
+    return this.write(() => {
+      const before = chapters.map(({ id }) => ({ id, content: this.content(id) }))
+      for (const c of chapters) this.replaceContent(c.id, c.content)
+      this.decide(ids, 'accepted')
+      return { chapters: before, ids }
+    })
+  }
+  undoAccept({ chapters, ids }) {
+    this.write(() => {
+      for (const c of chapters) this.replaceContent(c.id, c.content)
+      this.decide(ids, null)
+    })
   }
 
   // -- lines between chapters, drawn in the Characters tab -------------------

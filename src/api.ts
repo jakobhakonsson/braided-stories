@@ -1,5 +1,7 @@
 // Typed names for what the main process offers (see electron/preload.js).
 import type { JSONContent } from '@tiptap/core'
+import type { Sent, Suggestion } from './proofreading'
+import type { ProofFile } from './proofWord'
 
 /** Which chapters are in a book, and the order of all of them. */
 export type Arrangement = { placed: string[]; all: string[] }
@@ -54,6 +56,10 @@ export type Rearranged = {
 }
 export type Overview = {
   links: Link[]
+  /** Texts that were sent to a proofreader, the last one first. */
+  proofs: { id: string; name: string; sentAt: number }[]
+  /** All but the rejected ones. */
+  suggestions: Suggestion[]
   comments: Comment[]
   format: Format
   characters: Character[]
@@ -94,6 +100,22 @@ type Store = {
   resolveComment(id: string, resolved: boolean): void
   deleteComment(id: string, deleted: boolean): void
   setFormat(format: Format): void
+  proof(id: string): Sent | null
+  /** In which chapter these paragraphs are now. */
+  homes(blocks: string[]): Record<string, string>
+  /** Answers with how many suggestions are new. */
+  takeProof(
+    proofId: string,
+    found: {
+      suggestions: Omit<Suggestion, 'id' | 'proofId' | 'decided'>[]
+      comments: { id: string; chapterId: string; author: string; body: string; at: number }[]
+      chapters: { id: string; content: JSONContent }[]
+    },
+  ): number
+  decide(ids: string[], decided: Suggestion['decided']): void
+  /** Answers with what undoAccept needs. */
+  acceptIn(chapters: { id: string; content: JSONContent }[], ids: string[]): object
+  undoAccept(before: object): void
   createCharacter(name: string): string
   /** Both answer with what undoRearrange needs to put everything back. */
   splitChapter(id: string, pieces: { title: string; line?: string; content: JSONContent }[]): Rearranged
@@ -138,6 +160,9 @@ type Bridge = {
   /** Resolves to the file name, or null if the save dialog was cancelled. */
   importFiles(placed: boolean): void
   exportBook(options: object): Promise<string | null>
+  /** Asks for a file that came back from a proofreader. */
+  openProof(): Promise<ProofFile | null>
+  backUp(): Promise<void>
   setDark(dark: boolean): void
   menus(): Promise<TopMenu[]>
   runMenu(menu: number, index: number): void

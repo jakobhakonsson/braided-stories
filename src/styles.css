@@ -301,10 +301,36 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 .row[data-selected] { background: color-mix(in oklab, #3b6fd4 22%, transparent); }
 .dragging [data-selected] { opacity: .5; }
 .drag-count { position: fixed; top: -100px; left: 0; padding: 7px 13px; border-radius: 8px; background: #3b6fd4; color: #fff; font-weight: 600; }
+/* -- suggestions from someone else. Blue, because red and green would say wrong and right. -- */
+.suggested { cursor: pointer; --new: light-dark(#1f55b5, #9cc0ff); }
+.sug-old { color: var(--soft); text-decoration: line-through; text-decoration-thickness: 1px; }
+.sug-new { color: var(--new); white-space: pre-wrap; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.sug-old + .sug-new { margin-left: .2em; }
+.sug-look { border-bottom: 1px dashed var(--new); }
+.suggested.active { background: light-dark(#dce8ff, #26395c); border-radius: 2px; }
+.sug-old.active { color: var(--ink); }
+.tiptap hr.suggested::before { text-decoration: line-through; color: var(--soft); }
+.tiptap div.suggested { margin: .67em 0; }
+.look-b { font-weight: bold; } .look-i { font-style: italic; }
+.suggestion { position: absolute; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 12px; border-radius: 9px; background: var(--raised); color: var(--ink); border: 1px solid var(--edge); box-shadow: 0 6px 22px #00000033; font: 13px/1.4 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; white-space: nowrap; }
+.suggestion[hidden] { display: none; }
+.suggestion > span { display: grid; margin-right: 10px; }
+.suggestion b { font-weight: 600; }
+.suggestion button { display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px 0 8px; border-radius: 6px; font-weight: 600; }
+.suggestion button:hover { background: var(--hover); }
+.lost ul { display: grid; gap: 2px; margin-top: 12px; }
+.lost li { display: flex; align-items: flex-start; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.lost li > div { flex: 1; min-width: 0; }
+.lost li p { margin: 2px 0 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lost s { color: var(--soft); } .lost ins { color: light-dark(#1f55b5, #9cc0ff); text-underline-offset: 3px; }
+.lost li button { flex: none; padding: 5px 10px; border-radius: 6px; }
+.lost li button:hover { background: var(--hover); }
+.request { width: 100%; resize: none; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px; font: inherit; line-height: 1.5; }
 .selection-bar { position: fixed; z-index: 9; bottom: 44px; left: 50%; translate: -50%; display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 16px; border-radius: 11px; background: var(--raised); border: 1px solid var(--edge); box-shadow: 0 8px 30px #0000003d; white-space: nowrap; }
 .selection-bar b { font-weight: 600; margin-right: 10px; }
 .selection-bar button:not(.icon-button) { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 6px; }
 .selection-bar button:hover { background: var(--hover); }
+.suggestion-bar .picker .popover { position-area: top; }
 .app:has(.selection-bar) .toast { bottom: 100px; }
 /* So the last ones can be scrolled clear of the bar. */
 .app:has(.selection-bar) .chapters::after { content: ''; display: block; height: 70px; }

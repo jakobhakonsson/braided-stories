@@ -8,7 +8,7 @@ import { isChapterLine as fits } from './splitting'
 
 /** `plain`: all words of the file, found in a second, simpler way, to check that nothing was left out. */
 export type ImportFile = { name: string; notes?: boolean; /** comments that stay behind */ left?: number; plain?: string } & (
-  | { kind: 'html'; html: string; comments?: string }
+  | { kind: 'html'; html: string; comments?: string; /** has suggested changes in it */ tracked?: boolean }
   | { kind: 'odt'; content: string; styles: string }
   | { kind: 'text'; text: string }
   | { kind: 'error'; error: string }

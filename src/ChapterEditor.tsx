@@ -8,6 +8,8 @@ import { cleanPaste, extensions } from './editing'
 import { load, register } from './hub'
 import { CommentLayer } from './CommentLayer'
 import { CommentHighlights } from './comments'
+import { Suggestions } from './suggestions'
+import { SuggestionBubble } from './SuggestionBar'
 import { CharacterPicker } from './CharacterPicker'
 import { chapterLines, textOf } from './splitting'
 import { useApp } from './context'
@@ -32,7 +34,7 @@ export function ChapterEditor({
   tools?: ReactNode
   /** The cursor leaves the text at the bottom (1) or top (-1). */ onStep?: (direction: 1 | -1) => boolean
 }) {
-  const { overview, act, commenting, places, splitHere } = useApp()
+  const { overview, act, commenting, suggesting, places, splitHere } = useApp()
   const { own, book, owner } = places.get(chapter.id)!
   const [editor, setEditor] = useState<Editor | null>(null)
   const [error, setError] = useState('')
@@ -42,6 +44,8 @@ export function ChapterEditor({
   activate.current = onActive
   const clicked = useRef(commenting.setActive)
   clicked.current = commenting.setActive
+  const pick = useRef(suggesting.setActive)
+  pick.current = suggesting.setActive
   const gone = useRef(onGone)
   gone.current = onGone
   const leave = useRef(onStep)
@@ -56,7 +60,11 @@ export function ChapterEditor({
       .then((content) => {
         if (cancelled) return
         const made = new Editor({
-          extensions: [...extensions, CommentHighlights.configure({ onClick: (id) => clicked.current(id) })],
+          extensions: [
+            ...extensions,
+            CommentHighlights.configure({ onClick: (id) => clicked.current(id) }),
+            Suggestions.configure({ chapterId: chapter.id, onClick: (id) => pick.current(id) }),
+          ],
           content,
           // If the text ever contains something this version can't show, stop. Showing
           // half of it would lead to saving half of it.
@@ -131,6 +139,7 @@ export function ChapterEditor({
       {!editor && !error && <div style={{ height: roughHeight(chapter.words) }} />}
       {editor && <EditorContent editor={editor} className="text" />}
       {editor && <CommentLayer editor={editor} chapterId={chapter.id} />}
+      {editor && <SuggestionBubble editor={editor} chapterId={chapter.id} />}
     </article>
   )
 }

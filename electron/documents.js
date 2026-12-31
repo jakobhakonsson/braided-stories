@@ -3,7 +3,7 @@
 const { app, dialog, session, BrowserWindow } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
-const { readForImport, EXTENSIONS } = require('./importing')
+const { readForImport, readProof, EXTENSIONS } = require('./importing')
 const { collect, toDocx, toEpub, toPrintHtml } = require('./exporting')
 
 /** Lets you choose files and answers with their contents, or null. The window shows them in the import dialog. */
@@ -17,6 +17,15 @@ async function chooseImports(win) {
     ],
   })
   return canceled ? null : Promise.all(filePaths.map(readForImport))
+}
+
+async function chooseProof(win) {
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    title: 'Open file with suggestions',
+    properties: ['openFile'],
+    filters: [{ name: 'Word document', extensions: ['docx'] }],
+  })
+  return canceled ? null : readProof(filePaths[0])
 }
 
 /** Electron can print any page to PDF, so the book is laid out as a web page in a window you never see. */
@@ -42,13 +51,17 @@ async function printToPdf(html, page) {
   }
 }
 
-/** Asks where the export should go and writes it. `lastDir` is where the one before went. Answers with the new file, or null. */
+/**
+ * Asks where the export should go and writes it. `lastDir` is where the one before went. Answers with the new file, or null.
+ * For proofreading the text is kept as it is now, to compare with the file that comes back.
+ */
 async function exportBook(win, store, options, lastDir) {
   const { format, page } = options
-  const book = collect(store, options)
+  const proofread = !!options.proofread && format === 'docx'
+  const book = collect(store, proofread ? { ...options, author: '', title: '' } : options)
   const who = options.what.kind === 'character' ? store.overview().characters.find((c) => c.id === options.what.id).name : null
   const name =
-    ([options.title || (who ? null : 'My book'), who].filter(Boolean).join(' - ') || 'Book')
+    ([options.title || (who ? null : 'My book'), who, proofread && 'for suggestions'].filter(Boolean).join(' - ') || 'Book')
       .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
       .trim() || 'Book'
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
@@ -57,15 +70,17 @@ async function exportBook(win, store, options, lastDir) {
     filters: [{ name: { docx: 'Word document', pdf: 'PDF', epub: 'E-book' }[format], extensions: [format] }],
   })
   if (canceled) return null
+  const proof = proofread ? store.keepProof(path.basename(filePath), book.chapters) : undefined
   const data =
     format === 'docx'
-      ? await toDocx(book, { page })
+      ? await toDocx(book, { page, proof })
       : format === 'epub'
         ? await toEpub(book, { language: session.defaultSession.getSpellCheckerLanguages()[0] ?? app.getLocale() })
         : await printToPdf(toPrintHtml(book, path.join(__dirname, '..', 'dist', 'assets')), page)
   try {
     await fs.promises.writeFile(filePath, data)
   } catch (error) {
+    if (proof) store.dropProof(proof)
     throw new Error(
       ['EBUSY', 'EPERM'].includes(error.code) ? 'That file is open in another program. Close it and try again.' : error.message,
     )
@@ -73,4 +88,4 @@ async function exportBook(win, store, options, lastDir) {
   return filePath
 }
 
-module.exports = { chooseImports, exportBook }
+module.exports = { chooseImports, chooseProof, exportBook }

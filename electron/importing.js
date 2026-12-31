@@ -100,7 +100,9 @@ async function readForImport(file) {
         },
       )
       const notes = /<li id="(foot|end)note-/.test(value)
-      return { name, kind: 'html', html: value, notes, comments, plain: await plainWord(bytes) }
+      const xml = (await (await JSZip.loadAsync(bytes)).file('word/document.xml')?.async('string')) ?? ''
+      const tracked = /<w:(?:ins|del|moveFrom|moveTo) /.test(xml)
+      return { name, kind: 'html', html: value, notes, comments, tracked, plain: await plainWord(bytes) }
     }
     if (ext === 'odt') {
       const zip = await JSZip.loadAsync(bytes)
@@ -129,4 +131,35 @@ async function readForImport(file) {
   }
 }
 
-module.exports = { readForImport, decode, EXTENSIONS }
+/** The parts of a proofread Word file that src/proofWord.ts reads. */
+async function readProof(file) {
+  const name = path.basename(file)
+  if (!/\.docx$/i.test(file))
+    throw new Error('This has to be a Word file (.docx). In Google Docs, choose File, Download, Microsoft Word.')
+  let bytes, zip
+  try {
+    bytes = await fs.readFile(file)
+  } catch (error) {
+    throw new Error(
+      ['EBUSY', 'EPERM'].includes(error.code)
+        ? 'The file is locked. Close it in Word and try again.'
+        : 'This file could not be opened.',
+    )
+  }
+  try {
+    zip = await JSZip.loadAsync(bytes)
+  } catch {
+    throw new Error('This file could not be read. It may be damaged, or still on its way from the cloud.')
+  }
+  const part = async (entry) => (zip.file(entry) ? zip.file(entry).async('string') : '')
+  const custom = await part('docProps/custom.xml')
+  return {
+    name,
+    document: await part('word/document.xml'),
+    comments: await part('word/comments.xml'),
+    core: await part('docProps/core.xml'),
+    proof: /name="BraidProof"[^>]*>\s*<vt:lpwstr>([\w-]{36})</.exec(custom)?.[1] ?? null,
+  }
+}
+
+module.exports = { readForImport, readProof, decode, EXTENSIONS }

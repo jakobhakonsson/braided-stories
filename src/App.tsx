@@ -12,6 +12,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor, JSONContent } from '@tiptap/react'
 import { bridge, store, type Character, type Overview, type Rearranged } from './api'
 import { drawComments, markForComment } from './comments'
+import { schema } from './editing'
+import { blockAt, flatten } from './proofText'
 import { AppContext, type App as AppApi, type ChartHandle } from './context'
 import {
   editorFor,
@@ -39,6 +41,9 @@ import { CHART_ZOOMS, clampChartZoom, clampZoom, pageStyle, stepZoom } from './f
 import { SplitDialog } from './SplitDialog'
 import { chapterLines, cut, join } from './splitting'
 import { StatusBar } from './StatusBar'
+import { SuggestionBar } from './SuggestionBar'
+import { readProof, TakeProof, type Proof } from './TakeProof'
+import { useSuggestions } from './useSuggestions'
 import { Toolbar } from './Toolbar'
 import { Icon, IconButton } from './ui'
 import { Saved, type SavedNote } from './Saved'
@@ -70,6 +75,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const [dialog, setDialog] = useState<'versions' | 'bin' | 'export' | null>(null)
   const [importing, setImporting] = useState<{ files: ImportFile[]; placed: boolean } | null>(null)
   const [exportView, setExportView] = useState<View>({ kind: 'book' })
+  const [forProof, setForProof] = useState(false) // the export dialog, opened to send a text to a proofreader
+  const [proof, setProof] = useState<Proof | null>(null)
   const exportSettings = useRef(settings.export)
   const [finding, setFinding] = useState(false)
   const [toastState, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
@@ -261,7 +268,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     return pos !== undefined ? { id, editor, pos, block: editor.state.doc.resolve(pos).index(0) } : null
   }
   /** Saves, changes the store, then shows the result. Typing waits for that moment. */
-  const rearrange = async (ids: string[], work: () => Promise<Rearranged | void>) => {
+  const rearrange = async <T,>(ids: string[], work: () => Promise<T>) => {
     const unlock = lock(ids)
     try {
       if (!(await saveAll())) throw new Error('Your latest changes could not be saved first.')
@@ -272,6 +279,39 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       unlock()
     }
   }
+  const replaceTexts = <T,>(ids: string[], work: () => Promise<T>) => rearrange(ids, work)
+
+  // -- a proofreader's suggestions --------------------------------------------
+  const suggesting = useSuggestions({
+    overview,
+    order: [...order.chapterIds, ...unplaced(overview, order).map((c) => c.id)],
+    shownAtStart: settings.suggestions !== false,
+    keepShown: (shown) => void bridge.setSetting('suggestions', shown),
+    act,
+    toast,
+    undoable: (...args) => undoable(...args),
+    replace: replaceTexts,
+    goTo: ({ suggestion, from }) =>
+      void (async () => {
+        const { root } = handles.current.get(focused.key) ?? {}
+        const id = suggestion.chapterId
+        const visible = root?.querySelector(`[data-suggestion="${suggestion.id}"]`)?.getBoundingClientRect()
+        const frame = root?.getBoundingClientRect()
+        if (visible && frame && visible.top > frame.top + 20 && visible.bottom < frame.bottom - 130) return
+        // Keep it a little above the middle, clear of the bar at the bottom
+        const doc = schema.nodeFromJSON(await load(id))
+        const block = doc.resolve(blockAt(flatten(doc), from).pos).index(0)
+        if (!chaptersIn(focused.view, overview, order).some((c) => c.id === id)) goTo(id, false)
+        scrollSoon(focused.key, id, false, { block, offset: 0, y: (frame ? (frame.top + frame.bottom) / 2 : 300) - 100 })
+      })(),
+  })
+  // Right after taking in a file, the first suggestion is shown
+  const [starting, setStarting] = useState(false)
+  useEffect(() => {
+    if (!starting || !suggesting.open.length) return
+    setStarting(false)
+    suggesting.step(1)
+  }, [starting, suggesting.open.length])
   const undoRearranged = (ids: string[], before: Rearranged) => () => rearrange(ids, () => store.undoRearrange(before))
   const nameOwner = (id: string) => places.get(id)?.owner ?? undefined
   /** Cuts a chapter before the blocks in `at`. `many`: from the dialog, so it stays where you are. `held`: with the scissors, so the page does not move under the pointer. */
@@ -383,6 +423,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       showResolved,
       add: comment,
     },
+    suggesting,
     overview,
     order,
     byId,
@@ -569,9 +610,21 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     },
     bin: () => setDialog('bin'),
     export: () => {
+      setForProof(false)
       setExportView(focused.view.kind === 'characters' ? { kind: 'book' } : focused.view)
       setDialog('export')
     },
+    'export-proof': () => {
+      setForProof(true)
+      setExportView(focused.view.kind === 'characters' ? { kind: 'book' } : focused.view)
+      setDialog('export')
+    },
+    'open-proof': () =>
+      void act(async () => {
+        const file = await bridge.openProof()
+        if (file) setProof(await readProof(file, await store.overview()))
+      }),
+    'toggle-suggestions': () => suggesting.setShown(!suggesting.shown),
     import: (what: { files: ImportFile[]; placed: boolean }) => setImporting(what),
     undo: () => (undoKeys.current.length ? undoKeys.current.at(-1)!() : active.current?.commands.undo()),
     redo: () => active.current?.commands.redo(),
@@ -624,6 +677,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
             className="export"
             title="Export the book as Word, PDF or e-book (Ctrl+E)"
             onClick={() => {
+              setForProof(false)
               setExportView({ kind: 'book' })
               setDialog('export')
             }}
@@ -716,6 +770,19 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
         ) : (
           <SelectionBar />
         )}
+        {writing && !cutting && !selection.ids.length && <SuggestionBar chapterId={focused.current} />}
+        {proof && (
+          <TakeProof
+            proof={proof}
+            replace={replaceTexts}
+            onClose={() => setProof(null)}
+            onTaken={(added) => {
+              if (!added) return
+              suggesting.setShown(true)
+              setStarting(true)
+            }}
+          />
+        )}
         {dialog === 'versions' && chapter && <VersionsDialog chapter={chapter} onClose={() => setDialog(null)} />}
         {leavingCharacter && (
           <DeleteCharacterDialog
@@ -736,6 +803,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
         {dialog === 'export' && (
           <ExportDialog
             view={exportView}
+            chapter={chapter}
+            proofread={forProof}
             saved={exportSettings.current}
             onClose={() => {
               setDialog(null)

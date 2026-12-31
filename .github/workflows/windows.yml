@@ -101,6 +101,8 @@ jobs:
         if: ${{ !cancelled() }}
       - run: node test/panel.e2e.mjs
         if: ${{ !cancelled() }}
+      - run: node test/suggestions.e2e.mjs
+        if: ${{ !cancelled() }}
       - run: node test/split.e2e.mjs
         if: ${{ !cancelled() }}
       - run: node test/kept.e2e.mjs

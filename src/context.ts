@@ -3,6 +3,7 @@
 import { createContext, useContext } from 'react'
 import type { Editor } from '@tiptap/react'
 import type { Chapter, Order, Overview } from './api'
+import type { Placed } from './proofreading'
 import type { Selection } from './selection'
 import type { Place } from './views'
 
@@ -19,6 +20,24 @@ export type Commenting = {
   add: () => void
 }
 
+/** What a proofreader suggests, see suggestions.ts. */
+export type Suggesting = {
+  /** Those that can be put in, in the order of the book. */
+  open: Placed[]
+  /** Those about words you have changed yourself. */
+  lost: Placed[]
+  active: string | null
+  setActive: (id: string | null) => void
+  shown: boolean
+  setShown: (shown: boolean) => void
+  /** Selects the next or the previous one, and shows it. */
+  step: (direction: 1 | -1) => void
+  accept: (id: string, editor: Editor) => void
+  reject: (ids: string[]) => void
+  /** Many at once, also in chapters that are not open. */
+  acceptMany: (ids: string[]) => void
+}
+
 export type ChartHandle = {
   /** The zoom at which all of it is in view. */
   fit: () => number
@@ -28,6 +47,7 @@ export type ChartHandle = {
 
 export type App = {
   commenting: Commenting
+  suggesting: Suggesting
   overview: Overview
   /** The book order being looked at. */
   order: Order

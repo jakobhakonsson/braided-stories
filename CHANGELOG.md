@@ -2,6 +2,17 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.19.0
+
+- Let others suggest changes: File, "Export for suggestions…" makes a Word file, with a message to send
+  along. It is meant for Word and for Google Docs.
+- File, "Open file with suggestions…" puts what comes back into your chapters, with names and comments.
+  Your text only changes when you accept something, and Ctrl+Z takes that back.
+- Accept or reject one at a time, or everything in a chapter or the whole book.
+- Also finds changes that were made without marking them, and lists suggestions that no longer fit
+  because you have changed the same words since.
+- An ordinary import now says when a file has suggested changes in it.
+
 ## 0.18.4
 
 - Characters: a grid of 80 colors, behind the "Color" button on a character's card. A dot marks colors
