@@ -35,7 +35,6 @@ nav a:hover { text-decoration: underline; }
 
 /* -- the first page: little on it, and much room -- */
 .hero { padding: clamp(72px, 15vh, 190px) var(--gutter) clamp(72px, 14vh, 170px); }
-.hero h1 { max-width: 9.5em; }
 .hero h1 + p { margin: clamp(26px, 3vw, 40px) 0 clamp(30px, 3.4vw, 44px); max-width: 33em; font-size: clamp(18px, 1.45vw, 20px); color: var(--soft); }
 .hero .small { margin-top: 12px; }
 .pick { display: flex; flex-wrap: wrap; gap: 8px; }
