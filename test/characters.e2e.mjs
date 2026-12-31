@@ -164,8 +164,16 @@ step('by book order: a row for each place, what is not in the book apart, the sa
   assert.equal((await settings()).chartSort, 'first'); await sort('Custom'); assert.deepEqual(await people(), mine); assert.deepEqual((await settings()).chartOrder, mine)
   assert.deepEqual((await page.evaluate(() => window.braid.store('overview'))).characters.map((x) => x.id), usual, 'the order elsewhere stays')
   await page.click(`[data-person="${a}"]`); await wait(400); assert.equal(await page.locator('.head.open').count(), 1, 'a click still opens'); await page.keyboard.press('Escape'); await wait(400)
-  await page.click('.switch button:text-is("By character")'); assert.equal(await shown(), 0); await wait(400)
+  await sort('First appearance'); await page.click('.switch button:text-is("By character")'); assert.equal(await shown(), 0); await wait(400)
+  // By character has your own order too, and it is the same one
+  assert.deepEqual(await people(), mine, 'your order in this view'); const here = await spots()
+  await carry(a, c, 1, false); assert.deepEqual(await spots(), here, 'nothing jumps here either'); await shot(page, '9-dragging-by-character'); await page.keyboard.press('Escape'); await page.mouse.up(); await wait(300); assert.deepEqual(await people(), mine)
+  await carry(a, c, 1); assert.deepEqual(await people(), [b, c, a, ...rest]); assert.equal(await page.locator('.head.open').count(), 0); assert.notDeepEqual(await spots(), here)
+  await page.click('.switch button:text-is("By book order")'); await wait(400); assert.deepEqual(await people(), first, 'still sorted there'); await sort('Custom'); assert.deepEqual(await people(), [b, c, a, ...rest], 'one order for both')
+  await page.click('.switch button:text-is("By character")'); await wait(400); await page.keyboard.press('Control+z'); await wait(400); assert.deepEqual(await people(), mine)
+  await page.focus(`[data-person="${a}"]`); await page.keyboard.press('Alt+ArrowLeft'); await wait(400); assert.deepEqual(await people(), usual)
 }
+step('by character: the same order, and dragging there too')
 step('by book order: a curve from each chapter to the next, which can be hidden')
 step('by book order: drag the characters into your own order, or sort by first appearance')
 await command(run, 'export'); await page.waitForSelector('.modal'); await page.keyboard.press('Escape')

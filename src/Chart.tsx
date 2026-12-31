@@ -115,17 +115,16 @@ export function Chart({
   const byBook = chartBy === 'book'
   const inBook = new Map(order.chapterIds.map((id, i) => [id, i]))
   // What to sort by, the smallest first. Among equals, the order in which they were added stays.
-  const custom = byBook && chartSort === 'custom'
+  // By character always shows your own order; it is the same one in both views.
+  const custom = !byBook || chartSort === 'custom'
   const rank = (id: string) => {
     if (custom) return chartOrder.includes(id) ? chartOrder.indexOf(id) : Infinity
     return Math.min(Infinity, ...overview.chapters.flatMap((c) => (c.characterId === id ? (inBook.get(c.id) ?? []) : [])))
   }
-  const characters = byBook
-    ? overview.characters
-        .map((c) => ({ c, at: rank(c.id) }))
-        .sort((a, b) => (a.at === b.at ? 0 : a.at - b.at)) // Infinity minus itself is not a number
-        .map(({ c }) => c)
-    : overview.characters
+  const characters = overview.characters
+    .map((c) => ({ c, at: rank(c.id) }))
+    .sort((a, b) => (a.at === b.at ? 0 : a.at - b.at)) // Infinity minus itself is not a number
+    .map(({ c }) => c)
   const columns = [
     ...characters.map((c) => ({
       id: c.id as string | null,
@@ -443,7 +442,7 @@ export function Chart({
         {byBook && (
           <label
             className="sort-by"
-            title="The order of the characters in this chart. In Custom, drag a character left or right, or press Alt+Left or Alt+Right."
+            title="The order of the characters. In Custom, drag a character left or right, or press Alt+Left or Alt+Right."
           >
             <Icon name="sort" />
             Sort by

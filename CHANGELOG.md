@@ -2,6 +2,11 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.22.3
+
+- POV Characters, "By character": drag a character left or right there too. The order is the same one as "Custom" under
+  "By book order".
+
 ## 0.22.2
 
 - Characters, by book order: "Sort by" is a dropdown with "Custom" and "First appearance". In Custom, drag a character
