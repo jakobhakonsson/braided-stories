@@ -30,6 +30,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist
+      - run: node build/notes.js > release/notes.md
+        shell: bash
       # Someone with a novel in an older version, in the real data folder, installs this one over it.
       - name: Write in 0.10.0
         shell: pwsh
@@ -68,6 +70,17 @@ jobs:
       - name: Open it from the Start menu
         shell: pwsh
         run: ./test/start.ps1
+      - name: Run the installer with its window
+        shell: pwsh
+        run: ./test/installer.ps1 (Get-ChildItem release/Braid-Setup-*.exe).FullName
+      - name: The zip, which needs no installer
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-ChildItem release/Braid-*-win.zip).FullName "$env:RUNNER_TEMP/zip"
+          $env:BRAID_APP = "$env:RUNNER_TEMP/zip/Braid.exe"
+          node test/kept.e2e.mjs
+          if ($LASTEXITCODE) { exit 1 }
       - run: node test/app.e2e.mjs
         if: ${{ !cancelled() }}
       - run: node test/arrange.e2e.mjs
@@ -123,6 +136,8 @@ jobs:
           name: release
           path: |
             release/Braid-Setup-*.exe
+            release/Braid-*-win.zip
+            release/notes.md
             release/latest.yml
           compression-level: 0
           retention-days: 7
@@ -144,4 +159,4 @@ jobs:
           v=$(sed -n 's/^version: //p' release/latest.yml)
           [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if gh release view "v$v" > /dev/null 2>&1; then echo "v$v is already out"; exit 0; fi
-          gh release create "v$v" "release/Braid-Setup-$v.exe" release/latest.yml --target "$GITHUB_SHA" --title "Braid $v" --generate-notes
+          gh release create "v$v" "release/Braid-Setup-$v.exe" "release/Braid-$v-win.zip" release/latest.yml --target "$GITHUB_SHA" --title "Braid $v" --notes-file release/notes.md

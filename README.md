@@ -75,7 +75,7 @@ one part by itself, `*.e2e.mjs` start the real app and use it like a person woul
 
 ## Releasing a new version
 
-Raise `version` in `package.json` and push to `main`. GitHub builds the installer on Windows
+Raise `version` in `package.json`, write what is new in `CHANGELOG.md`, and push to `main`. GitHub builds the installer on Windows
 and runs every test on it. If they all pass, it becomes a release, and Braid offers it to
 anyone who has an older version.
 

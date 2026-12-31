@@ -1,0 +1,44 @@
+# What is new in Braid
+
+Newest first. The part about a version is also the text on its download page.
+
+## 0.17.2
+
+- The installer tells you when another Braid installer is still running in the background. Before,
+  it closed without a word and the old version stayed.
+- The installer writes each step to `error.log`, so a failed installation can be explained.
+- Braid also comes as a zip that needs no installer: unpack it and open `Braid.exe`.
+- Every version comes with a list of what is new.
+
+## 0.17.1
+
+- English spelling works without the internet. Before, Braid downloaded the dictionary from Google
+  at the first start. Other languages are still downloaded, but only when you tick them, and the
+  Spelling menu says so.
+
+## 0.17.0
+
+- Importing no longer drops words at page breaks, in footnotes or in text boxes.
+- Titles, summaries and comments that could not be saved are kept and tried again.
+- Restoring a backup never deletes the novel it replaces, not even a damaged one.
+- Start page: every project shows where its files are, and you can choose one save folder for them.
+- Update button: Braid no longer freezes while Windows checks the new version, tries three times,
+  and stays open and says so when it does not work.
+- Damaged or hostile files can no longer freeze Braid or contact an outside address.
+- Small design fixes: the menu on outline cards is always visible, and edges are clearer in dark mode.
+
+## 0.16.1
+
+- Ctrl+S saves, and shows that it did.
+
+## 0.16.0
+
+- Scissors in the toolbar: click between paragraphs to split a long text into chapters.
+- Spelling has its own menu.
+
+## 0.15.0
+
+- Select several chapters, and drag or move them together.
+- Filter the chapters that are not in the book by character.
+- Comment with a right-click, or with the button beside selected text.
+- Ctrl+Enter starts a new chapter at the cursor.
