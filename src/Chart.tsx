@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { accent } from './colours'
 import { store, type Chapter, type Link } from './api'
-import { useApp } from './context'
+import { useApp, type ChartSort } from './context'
 import { CHART_ZOOMS } from './format'
 import { EmptyPage } from './EmptyPage'
 import { OrderMenu } from './OrderMenu'
@@ -63,6 +63,11 @@ function step(a: Point, b: Point) {
 /** `path` as a style moves smoothly to a new shape; as an attribute it would jump. */
 const path = (d: string) => ({ d, style: { d: `path("${d}")` } as any })
 
+const SORTS: [ChartSort, string][] = [
+  ['custom', 'Custom'],
+  ['first', 'First appearance'],
+]
+
 export function Chart({
   heading,
   openId,
@@ -81,13 +86,16 @@ export function Chart({
     places,
     act,
     toast,
+    undoable,
     createChapter,
     chartBy,
     setChartBy,
     chartSteps,
     setChartSteps,
-    chartSorted,
-    setChartSorted,
+    chartSort,
+    setChartSort,
+    chartOrder,
+    setChartOrder,
     chartZoom,
     setChartZoom,
     chart,
@@ -95,6 +103,8 @@ export function Chart({
   const box = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState<{ from: string; to: Point; over: string | null } | null>(null)
+  /** The character being dragged: how far, and the place it would get. */
+  const [carried, setCarried] = useState<{ id: string; by: number; to: number } | null>(null)
   const [dot, setDot] = useState<string | null>(null) // pointed at
   const [line, setLine] = useState<string | null>(null) // pointed at
   const [editing, setEditing] = useState<string | null>(null)
@@ -104,16 +114,18 @@ export function Chart({
     .filter((c) => !c.characterId)
   const byBook = chartBy === 'book'
   const inBook = new Map(order.chapterIds.map((id, i) => [id, i]))
-  // Someone who is not in the book yet comes last. Among equals, the usual order stays.
-  const entrance = (id: string) =>
-    Math.min(9e9, ...overview.chapters.filter((c) => c.characterId === id && inBook.has(c.id)).map((c) => inBook.get(c.id)!))
-  const characters =
-    byBook && chartSorted
-      ? overview.characters
-          .map((c) => ({ c, at: entrance(c.id) }))
-          .sort((a, b) => a.at - b.at)
-          .map(({ c }) => c)
-      : overview.characters
+  // What to sort by, the smallest first. Among equals, the order in which they were added stays.
+  const custom = byBook && chartSort === 'custom'
+  const rank = (id: string) => {
+    if (custom) return chartOrder.includes(id) ? chartOrder.indexOf(id) : Infinity
+    return Math.min(Infinity, ...overview.chapters.flatMap((c) => (c.characterId === id ? (inBook.get(c.id) ?? []) : [])))
+  }
+  const characters = byBook
+    ? overview.characters
+        .map((c) => ({ c, at: rank(c.id) }))
+        .sort((a, b) => (a.at === b.at ? 0 : a.at - b.at)) // Infinity minus itself is not a number
+        .map(({ c }) => c)
+    : overview.characters
   const columns = [
     ...characters.map((c) => ({
       id: c.id as string | null,
@@ -303,6 +315,91 @@ export function Chart({
     window.addEventListener('keydown', key, true)
   }
 
+  // -- a character's place ---------------------------------------------------
+  /** `to` counts the places between the characters, as they are now. */
+  const moveCharacter = (id: string, to: number) => {
+    const ids = characters.map((c) => c.id),
+      at = ids.indexOf(id)
+    if (to < 0 || to > ids.length || to === at || to === at + 1) return
+    const next = ids.filter((other) => other !== id)
+    next.splice(to > at ? to - 1 : to, 0, id)
+    const before = chartOrder
+    setChartOrder(next)
+    undoable(`Moved ${characters[at].name}`, async () => setChartOrder(before), true)
+  }
+  /** A click opens the character. A drag carries the heading along; nothing else moves until you let go. */
+  const pressHead = (e: React.PointerEvent<HTMLElement>, id: string) => {
+    if (!custom || e.button !== 0 || e.ctrlKey || !(e.target as Element).closest('button.person')) return
+    const start = e.clientX,
+      left = () => body.current!.getBoundingClientRect().left,
+      from = start - left()
+    let at = start,
+      moving = false
+    const show = () => {
+      const across = at - left()
+      const to = characters.filter((_, i) => x(i) < across).length
+      setCarried({ id, by: across - from, to })
+      return to
+    }
+    const move = (ev: PointerEvent) => {
+      at = ev.clientX
+      if (!moving && Math.abs(at - start) > 5) moving = true
+      if (moving) show()
+    }
+    const timer = setInterval(() => {
+      if (!moving || !box.current) return
+      const r = box.current.getBoundingClientRect()
+      const pull = at < r.left + 40 ? -12 : at > r.right - 40 ? 12 : 0
+      if (!pull) return
+      box.current.scrollBy(pull, 0)
+      show()
+    }, 16)
+    const stop = () => {
+      clearInterval(timer)
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', stop)
+      window.removeEventListener('keydown', key, true)
+      setCarried(null)
+    }
+    const up = (ev: PointerEvent) => {
+      at = ev.clientX
+      const to = moving ? show() : null
+      stop()
+      if (to === null) return
+      // The browser makes a click of it when you let go over the same heading. That must not open it.
+      const swallow = (click: Event) => click.stopPropagation()
+      window.addEventListener('click', swallow, { capture: true, once: true })
+      setTimeout(() => window.removeEventListener('click', swallow, true))
+      moveCharacter(id, to)
+    }
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape' || !moving) return
+      ev.stopPropagation()
+      moving = false
+      stop()
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', stop)
+    window.addEventListener('keydown', key, true)
+  }
+  const refocus = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (refocus.current) box.current?.querySelector<HTMLElement>(`[data-person="${refocus.current}"]`)?.focus()
+    refocus.current = null
+  }, [chartOrder])
+  const keysHead = (e: React.KeyboardEvent, id: string) => {
+    if (!custom || !e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
+    if (!(e.target as Element).closest('button.person')) return
+    e.preventDefault()
+    const at = characters.findIndex((c) => c.id === id)
+    refocus.current = id // moving an element takes the focus from it
+    moveCharacter(id, e.key === 'ArrowLeft' ? at - 1 : at + 2)
+  }
+  const landing = carried && ![0, 1].includes(carried.to - characters.findIndex((c) => c.id === carried.id))
+  const landingAt = carried ? SIDE + sum(widths.slice(0, carried.to)) : 0
+
   const shownLine = links.find((l) => l.link.id === line && l.link.id !== editing)
   const edited = links.find((l) => l.link.id === editing)
   const shownDot = dot && !draft ? spots.get(dot) : undefined
@@ -344,16 +441,20 @@ export function Chart({
           </button>
         )}
         {byBook && (
-          <button
-            type="button"
-            className="steps-button sort-button"
-            aria-pressed={chartSorted}
-            title="The characters from left to right as they first appear in the book"
-            onClick={() => setChartSorted(!chartSorted)}
+          <label
+            className="sort-by"
+            title="The order of the characters in this chart. In Custom, drag a character left or right, or press Alt+Left or Alt+Right."
           >
             <Icon name="sort" />
-            Sort by first appearance
-          </button>
+            Sort by
+            <select value={chartSort} onChange={(e) => setChartSort(e.target.value as ChartSort)}>
+              {SORTS.map(([value, name]) => (
+                <option key={value} value={value}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         {overview.orders.length > 1 && <OrderMenu />}
       </div>
@@ -380,8 +481,16 @@ export function Chart({
               {columns.map((c, i) => (
                 <div
                   key={c.id ?? ''}
-                  className={`head ${c.id && c.id === openId ? 'open' : ''}`}
-                  style={{ width: widths[i], marginLeft: c.id ? 0 : gap, ...accent(c.colour) }}
+                  className={`head ${c.id && c.id === openId ? 'open' : ''} ${custom && c.id ? 'movable' : ''} ${carried?.id === c.id && c.id ? 'carried' : ''}`}
+                  style={{
+                    width: widths[i],
+                    marginLeft: c.id ? 0 : gap,
+                    ...accent(c.colour),
+                    ...(carried && carried.id === c.id && { transform: `translateX(${carried.by}px)` }),
+                  }}
+                  onPointerDown={(e) => c.id && pressHead(e, c.id)}
+                  onKeyDown={(e) => c.id && keysHead(e, c.id)}
+                  onDragStart={(e) => e.preventDefault()} // the browser's own drag, of the picture
                 >
                   {c.id ? (
                     heading(c.id)
@@ -392,6 +501,7 @@ export function Chart({
                   )}
                 </div>
               ))}
+              {landing && <div className="landing" style={{ left: landingAt }} />}
               <div className="add-next" style={{ left: addAt, width: ADD }}>
                 {add}
               </div>
@@ -406,6 +516,7 @@ export function Chart({
                       {...path(`M${SIDE},${(i + 0.5) * ROW} L${width - SIDE},${(i + 0.5) * ROW}`)}
                     />
                   ))}
+                {landing && <path className="landing-line" d={`M${landingAt},0 L${landingAt},${height}`} />}
                 {steps.map(({ a, b, id }) => (
                   <g key={id} className={`step ${dot === a.chapter.id || dot === b.chapter.id ? 'lit' : ''}`}>
                     <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={a.x} x2={b.x} y1={0} y2={0}>

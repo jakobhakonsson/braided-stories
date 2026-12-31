@@ -7,6 +7,8 @@ import type { Placed } from './proofreading'
 import type { Selection } from './selection'
 import type { Place } from './views'
 
+export type ChartSort = 'custom' | 'first'
+
 export type Commenting = {
   active: string | null
   setActive: (id: string | null) => void
@@ -69,9 +71,12 @@ export type App = {
   /** By book order: whether a line leads from each chapter to the next one in the book. */
   chartSteps: boolean
   setChartSteps: (shown: boolean) => void
-  /** By book order: whether the characters stand in the order in which the book brings them in. */
-  chartSorted: boolean
-  setChartSorted: (sorted: boolean) => void
+  /** From left to right in the chart by book order. It changes the order nowhere else. */
+  chartSort: ChartSort
+  setChartSort: (sort: ChartSort) => void
+  /** The order you dragged the characters into. Who is not in it, such as someone new, comes last. */
+  chartOrder: string[]
+  setChartOrder: (ids: string[]) => void
   chartZoom: number
   setChartZoom: (zoom: number) => void
   /** Set by the chart while it is on screen. */

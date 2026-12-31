@@ -139,3 +139,4 @@ is synced by OneDrive, the backups are too.
 | Spelling languages | Spelling, in the top bar |
 | Connect two chapters | In the Characters tab, drag from one dot to another |
 | Move a chapter | Drag, or Alt+Up / Alt+Down in the sidebar |
+| Move a character in the chart by book order | Drag, or Alt+Left / Alt+Right |

@@ -144,12 +144,30 @@ step('by book order: a row for each place, what is not in the book apart, the sa
   await page.click('.steps-button >> nth=0'); assert.equal(await shown(), 0); await page.click('.steps-button >> nth=0'); assert.equal(await shown(), steps)
   // Sorted, the characters stand in the order in which they first appear
   const people = () => page.$$eval('.person[data-person]', (all) => all.sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map((p) => p.dataset.person)), usual = await people()
-  await page.click('.sort-button'); await wait(500); const met = [...new Set(who)].filter(Boolean); assert.deepEqual(await people(), [...met, ...usual.filter((id) => !met.includes(id))]); await shot(page, '9-sorted')
-  await page.click('.sort-button'); await wait(500); assert.deepEqual(await people(), usual)
+  const sort = async (by) => { await page.selectOption('.sort-by select', { label: by }); await wait(400) }, met = [...new Set(who)].filter(Boolean), first = [...met, ...usual.filter((id) => !met.includes(id))]
+  const settings = () => page.evaluate(() => window.braid.settings()), spots = () => page.$$eval('[data-dot]', (d) => d.map((x) => x.dataset.dot + ' ' + Math.round(x.getBoundingClientRect().x)).sort())
+  assert.deepEqual(await page.$$eval('.sort-by option', (o) => o.map((x) => x.textContent)), ['Custom', 'First appearance'])
+  // Dragged by the picture: only the heading follows the pointer, and letting go puts it there with all its dots
+  const middle = async (id) => { const r = await page.locator(`[data-person="${id}"]`).boundingBox(); return [r.x + r.width / 2, r.y + 50] }
+  const carry = async (id, onto, side, drop = true) => { const [x, y] = await middle(id), [to] = await middle(onto); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 9, y, { steps: 2 }); await page.mouse.move(to + side * 30, y, { steps: 6 }); if (drop) { await page.mouse.up(); await wait(450) } }
+  const [a, b, c, ...rest] = usual, still = await spots()
+  await carry(a, c, 1, false); assert.equal(await page.locator('.head.carried').count(), 1); assert.equal(await page.locator('.landing').count(), 1); assert.deepEqual(await spots(), still, 'nothing jumps while dragging'); await shot(page, '9-dragging')
+  await page.keyboard.press('Escape'); await page.mouse.up(); await wait(300); assert.deepEqual(await people(), usual, 'Esc leaves it'); assert.equal(await page.locator('.head.open').count(), 0)
+  await carry(a, c, 1); assert.deepEqual(await people(), [b, c, a, ...rest]); assert.equal(await page.locator('.head.open').count(), 0, 'a drag is not a click'); assert.notDeepEqual(await spots(), still, 'the dots came along')
+  await carry(a, b, -1); assert.deepEqual(await people(), [a, b, c, ...rest]); await page.keyboard.press('Control+z'); await wait(400); assert.deepEqual(await people(), [b, c, a, ...rest], 'undone')
+  const near = await spots(); await carry(b, b, 0); assert.deepEqual(await spots(), near, 'dropped where it was')
+  await page.focus(`[data-person="${a}"]`); await page.keyboard.press('Alt+ArrowLeft'); await wait(400); await page.keyboard.press('Alt+ArrowLeft'); await wait(400); assert.deepEqual(await people(), usual, 'by keyboard, twice'); await page.keyboard.press('Alt+ArrowLeft'); await wait(200); assert.deepEqual(await people(), usual)
+  await page.keyboard.press('Alt+ArrowRight'); await wait(400); const mine = await people(); assert.deepEqual(mine, [b, a, c, ...rest])
+  // The other order does not touch yours, and nobody can be dragged there
+  await sort('First appearance'); assert.deepEqual(await people(), first); await carry(first[0], first[1], 1); assert.deepEqual(await people(), first); await shot(page, '9-sorted')
+  await page.evaluate(() => document.querySelector('.head.open') && document.querySelector('[aria-label="Close (Esc)"]').click()); await wait(300)
+  assert.equal((await settings()).chartSort, 'first'); await sort('Custom'); assert.deepEqual(await people(), mine); assert.deepEqual((await settings()).chartOrder, mine)
+  assert.deepEqual((await page.evaluate(() => window.braid.store('overview'))).characters.map((x) => x.id), usual, 'the order elsewhere stays')
+  await page.click(`[data-person="${a}"]`); await wait(400); assert.equal(await page.locator('.head.open').count(), 1, 'a click still opens'); await page.keyboard.press('Escape'); await wait(400)
   await page.click('.switch button:text-is("By character")'); assert.equal(await shown(), 0); await wait(400)
 }
 step('by book order: a curve from each chapter to the next, which can be hidden')
-step('by book order: sorted by first appearance, and back')
+step('by book order: drag the characters into your own order, or sort by first appearance')
 await command(run, 'export'); await page.waitForSelector('.modal'); await page.keyboard.press('Escape')
 await page.click('.more[aria-label="New chapter for Dagny"]'); await page.waitForSelector('.tiptap')
 step('export and new chapter work from the tab')

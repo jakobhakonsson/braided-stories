@@ -2,6 +2,11 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.22.2
+
+- Characters, by book order: "Sort by" is a dropdown with "Custom" and "First appearance". In Custom, drag a character
+  left or right to give it another place, or press Alt+Left or Alt+Right. Each project remembers its own order.
+
 ## 0.22.1
 
 - Import window: the "i" is to the right of the dropdown, and its text opens outside the window. In a narrow window it gets

@@ -14,7 +14,7 @@ import { bridge, store, type Character, type Overview, type Rearranged } from '.
 import { drawComments, markForComment } from './comments'
 import { schema } from './editing'
 import { blockAt, flatten } from './proofText'
-import { AppContext, type App as AppApi, type ChartHandle } from './context'
+import { AppContext, type App as AppApi, type ChartHandle, type ChartSort } from './context'
 import {
   editorFor,
   load,
@@ -103,7 +103,9 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const handles = useRef(new Map<number, PaneHandle>())
   const [chartBy, setChartBy] = useState<'character' | 'book'>(settings.chartBy === 'book' ? 'book' : 'character')
   const [chartSteps, setChartSteps] = useState(settings.chartSteps !== false)
-  const [chartSorted, setChartSorted] = useState(settings.chartSorted === true)
+  // Until 0.22.1 this was yes or no, in `chartSorted`.
+  const [chartSort, setChartSort] = useState<ChartSort>(settings.chartSort ?? (settings.chartSorted ? 'first' : 'custom'))
+  const [chartOrder, setChartOrder] = useState<string[]>(settings.chartOrder ?? [])
 
   const order = overview.orders.find((o) => o.id === orderId) ?? overview.orders[0]
   const byId = useMemo(() => new Map(overview.chapters.map((c) => [c.id, c])), [overview])
@@ -474,10 +476,15 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     undoable,
     chooseOrder,
     chartBy,
-    chartSorted,
-    setChartSorted: (sorted) => {
-      setChartSorted(sorted)
-      void bridge.setSetting('chartSorted', sorted)
+    chartSort,
+    setChartSort: (sort) => {
+      setChartSort(sort)
+      void bridge.setSetting('chartSort', sort)
+    },
+    chartOrder,
+    setChartOrder: (ids) => {
+      setChartOrder(ids)
+      void bridge.setSetting('chartOrder', ids)
     },
     chartSteps,
     setChartSteps: (shown) => {

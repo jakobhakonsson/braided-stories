@@ -85,7 +85,7 @@ function writeSettings(file, values) {
 }
 
 // Some settings belong to one book: which chapters were open, which order, how it was exported.
-const OF_PROJECT = ['panes', 'order', 'export', 'starting']
+const OF_PROJECT = ['panes', 'order', 'export', 'starting', 'chartSort', 'chartOrder']
 function setProjectSetting(key, value) {
   if (!project) return
   project.settings[key] = value
@@ -649,19 +649,9 @@ answer('settings', () => ({
 answer('set-setting', (_event, key, value) => {
   if (OF_PROJECT.includes(key)) setProjectSetting(key, value)
   else if (
-    [
-      'sidebar',
-      'zoom',
-      'page',
-      'chartBy',
-      'chartSteps',
-      'chartSorted',
-      'chartZoom',
-      'comments',
-      'suggestions',
-      'lists',
-      'explained',
-    ].includes(key)
+    ['sidebar', 'zoom', 'page', 'chartBy', 'chartSteps', 'chartZoom', 'comments', 'suggestions', 'lists', 'explained'].includes(
+      key,
+    )
   )
     setSetting(key, value)
   if (key === 'comments' || key === 'suggestions') buildMenu()

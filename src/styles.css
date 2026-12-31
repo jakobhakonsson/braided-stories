@@ -476,6 +476,8 @@ form.new-project:focus-within { border-color: var(--quiet); }
 .steps-button { height: 30px; padding: 0 10px; border-radius: 8px; display: flex; align-items: center; gap: 6px; color: var(--soft); }
 .steps-button:hover, .steps-button[aria-pressed='true'] { color: var(--ink); }
 .steps-button[aria-pressed='true'] { background: var(--chosen); }
+.sort-by { display: flex; align-items: center; gap: 6px; padding-left: 10px; color: var(--soft); }
+.sort-by select { height: 30px; padding: 0 6px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; } .sort-by select:hover { background: var(--hover); } .sort-by option { background: var(--raised); }
 .rule { stroke: color-mix(in oklab, var(--soft) 28%, transparent); }
 .place { position: absolute; left: 0; width: 36px; text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; }
 .loose-title { position: absolute; left: 0; margin: 0; padding: 8px 16px 0; border-top: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--soft); }
@@ -493,6 +495,11 @@ form.new-project:focus-within { border-color: var(--quiet); }
 /* All as tall as the open one, so the dots of every column stay in their rows. */
 .heads { position: sticky; top: 0; z-index: 4; display: flex; align-items: flex-end; padding: 8px 0 14px; background: var(--desk); }
 .head { flex: none; height: var(--head); padding: 0 var(--pad); interpolate-size: allow-keywords; transition: width var(--move), height var(--move); }
+.head.movable button.person { cursor: grab; touch-action: none; }
+.head.carried { position: relative; z-index: 2; opacity: .85; } .head.carried button.person { cursor: grabbing; background: var(--raised); box-shadow: 0 6px 20px #0000002e; }
+/* Where a dragged character will land. Nothing makes room for it before that. */
+.landing { position: absolute; z-index: 1; top: 8px; bottom: 0; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); pointer-events: none; }
+.body .landing-line { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 4; opacity: .5; transition: none; }
 .head.open { height: auto; min-height: var(--head); }
 .person, .add-character { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; border-radius: 12px; padding: 10px var(--pad); }
 button.person:hover, button.add-character:hover { background: var(--hover); }
