@@ -2,7 +2,7 @@
 
 Braid is a free open-source word editor designed for writing novels featuring several POV characters. It's similar to LivingWriter and Scrivener, but is simpler, more user friendly, and above all, free.
 
-**[Download Braid for Windows](https://github.com/jakobhakonsson/braided-stories/releases/latest)**
+**[Download Braid for Windows](https://github.com/jakobhakonsson/braided-stories/releases/latest)** · [Website](https://jakobhakonsson.github.io/braided-stories/)
 
 ![A novel in Braid: the chapters on the left, each with its character, and the text on the right](docs/braid.png)
 
