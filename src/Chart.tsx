@@ -288,7 +288,7 @@ export function Chart({
             By book order
           </button>
         </div>
-        <OrderMenu />
+        {overview.orders.length > 1 && <OrderMenu />}
       </div>
       <div
         className={`chart ${draft ? 'drawing' : ''} ${gap ? 'whole' : ''}`}

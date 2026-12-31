@@ -96,7 +96,10 @@ jobs:
       - run: node test/comments.e2e.mjs
         if: ${{ !cancelled() }}
       - run: node test/characters.e2e.mjs
+        if: ${{ !cancelled() }}
       - run: node test/zoom.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node test/panel.e2e.mjs
         if: ${{ !cancelled() }}
       - run: node test/split.e2e.mjs
         if: ${{ !cancelled() }}
@@ -120,6 +123,17 @@ jobs:
       - run: node test/update.e2e.mjs
         if: ${{ !cancelled() }}
         timeout-minutes: 12
+      # "Braid has stopped working" is easy to miss in a test, because the next start works again.
+      - name: Did Windows see Braid crash
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $crashes = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', 'Windows Error Reporting' } -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'Braid' }
+          $crashes | Sort-Object TimeCreated | Format-List TimeCreated, Id, Message
+          Get-Content "$env:APPDATA/Braid/error.log" -ErrorAction SilentlyContinue
+          if ($crashes) { throw 'Braid crashed during the tests' }
+          'No crash'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() }}
         with:

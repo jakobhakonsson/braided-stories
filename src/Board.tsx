@@ -1,7 +1,7 @@
 // The outline: every chapter as a card, as tall as what is written on it. The book is
 // on the left, from top to bottom, and what is not in it on the right.
 // The cards are the same rows as in the sidebar and the book, so moving one here moves it everywhere.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { bridge, store, type Chapter } from './api'
 import { Badge } from './Badge'
 import { CharacterPicker } from './CharacterPicker'
@@ -11,32 +11,10 @@ import { TitleField } from './ChapterEditor'
 import { useApp } from './context'
 import { SelectList } from './SelectAll'
 import { dragSource, useDropList } from './drag'
+import { useGlance } from './glance'
 import { useSelectable } from './selection'
-import { Icon, IconButton, words } from './ui'
+import { Icon, IconButton, number, words } from './ui'
 import { unplaced, withChapter } from './views'
-
-/** How each chapter begins, and when it was read. Kept here, so the outline does not flicker when you come back to it. */
-const known = new Map<string, { at: number; line: string }>()
-
-/** The first line of every chapter. Only those that changed since the last time are read again. */
-function useFirstLines(chapters: Chapter[]) {
-  const [, redraw] = useState(0)
-  useEffect(() => {
-    let gone = false
-    const stale = chapters.filter((c) => known.get(c.id)?.at !== c.updatedAt)
-    if (!stale.length) return
-    const read = async () => {
-      const lines = await store.firstLines(stale.map((c) => c.id))
-      for (const c of stale) known.set(c.id, { at: c.updatedAt, line: lines[c.id] ?? '' })
-      if (!gone) redraw((n) => n + 1)
-    }
-    read().catch((error) => console.error('First lines:', error)) // the outline works without them
-    return () => {
-      gone = true
-    }
-  }, [chapters])
-  return (id: string) => known.get(id)?.line
-}
 
 export function Board({
   current,
@@ -49,7 +27,7 @@ export function Board({
 }) {
   const { overview, order, byId, place, unplace, createChapter, filter, setFilter, selection } = useApp()
   const all = unplaced(overview, order)
-  const firstLine = useFirstLines(overview.chapters)
+  const { firstLine, characters } = useGlance(overview.chapters)
   const owners = [
     ...overview.characters.map((c) => ({ id: c.id as string | null, name: c.name })),
     { id: null, name: 'No character' },
@@ -74,12 +52,25 @@ export function Board({
     if (on.length && came.some((id) => !on.includes(id))) setFilter([...new Set([...on, ...came])])
   }, [all.map((c) => c.id).join()])
 
+  const totals = (ids: string[]) => {
+    const letters = characters(ids)
+    return [
+      `${number(ids.length)} ${ids.length === 1 ? 'chapter' : 'chapters'}`,
+      words(ids.reduce((n, id) => n + byId.get(id)!.words, 0)),
+      letters !== undefined && `${number(letters)} characters with spaces`, // "characters" alone reads as people
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
+
   // Each column scrolls by itself, so a card can go from the end of one to the start of the other.
   const column = (name: string, ids: string[], list: typeof book, inBook: boolean) => (
     <section className="column" aria-label={name} data-list {...list.zone}>
       <header>
         <h2>
-          {inBook ? <OrderMenu /> : name}
+          {name}
+          {inBook && <OrderMenu />}
+          {inBook && ids.length > 0 && <small className="totals">{totals(ids)}</small>}
           <SelectList ids={ids} filtered={!inBook && on.length > 0} />
           {!inBook && (
             <button
@@ -93,27 +84,28 @@ export function Board({
             </button>
           )}
         </h2>
-        {!inBook && owners.length > 1 && (
-          <div className="filter" role="group" aria-label="Show only the chapters of">
-            <button type="button" aria-pressed={!on.length} onClick={() => choose([])}>
-              All
-            </button>
-            {owners.map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                aria-pressed={on.includes(o.id)}
-                title={o.name}
-                aria-label={`${o.name}, ${o.count}`}
-                onClick={() => choose(on.includes(o.id) ? on.filter((id) => id !== o.id) : [...on, o.id])}
-              >
-                <Badge id={o.id} />
-                {o.count}
-              </button>
-            ))}
-          </div>
-        )}
       </header>
+      {!inBook && owners.length > 1 && (
+        <div className="filter" role="group" aria-label="Show only the chapters of">
+          <button type="button" aria-pressed={!on.length} onClick={() => choose([])}>
+            All
+          </button>
+          {owners.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              aria-pressed={on.includes(o.id)}
+              title={o.name}
+              aria-label={`${o.name}, ${o.count}`}
+              onClick={() => choose(on.includes(o.id) ? on.filter((id) => id !== o.id) : [...on, o.id])}
+            >
+              <Badge id={o.id} />
+              <span>{o.name}</span>
+              <small>{o.count}</small>
+            </button>
+          ))}
+        </div>
+      )}
       <ul className={`cards ${list.mark(null) && 'drop-last'}`}>
         {ids.map((id, i) => (
           <Card
@@ -149,7 +141,7 @@ export function Board({
   )
   return (
     <div className="board">
-      {column(order.name, order.chapterIds, book, true)}
+      {column('In the book', order.chapterIds, book, true)}
       {column('Not in the book', loose, shelf, false)}
     </div>
   )
@@ -180,6 +172,19 @@ function Card({
   const { label } = places.get(chapter.id)!
   const synopsis = useRef<HTMLTextAreaElement>(null)
   const [typing, setTyping] = useState(false) // a card you are typing in must not start a drag when you select text
+  // A card can be picked up anywhere, also by its text. Browsers never start a drag in a text field, so
+  // the mouse passes through the fields (see styles.css) until a click on one puts the cursor there.
+  const edit = (e: MouseEvent<HTMLElement>) => {
+    if (e.ctrlKey || e.shiftKey || (e.target as Element).closest('button, textarea, input, .popover')) return
+    const field = [...e.currentTarget.querySelectorAll('textarea')].find((t) => {
+      const r = t.getBoundingClientRect()
+      return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
+    })
+    if (!field) return
+    field.focus()
+    const at = document.caretPositionFromPoint?.(e.clientX, e.clientY)
+    if (at?.offsetNode === field) field.setSelectionRange(at.offset, at.offset)
+  }
   const [text, setText] = useState(chapter.synopsis)
   const [writing, setWriting] = useState(false) // the summary, that is
   useEffect(() => {
@@ -196,6 +201,7 @@ function Card({
       {...dragSource(chapter.id, selection.dragged)}
       {...selectable(chapter.id, list)}
       draggable={!typing}
+      onClick={edit}
       onFocus={(e) => {
         setTyping(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)
         onCurrent(chapter.id)
@@ -210,9 +216,6 @@ function Card({
           onChange={(characterId) => void act(() => store.updateChapter(chapter.id, { characterId }))}
         />
         <TitleField chapter={chapter} onEnter={() => synopsis.current?.focus()} />
-        <span className="icon-button grip" title="Drag to move" aria-hidden="true">
-          <Icon name="grip" />
-        </span>
         <small>{words(chapter.words)}</small>
         <IconButton
           icon="open"
@@ -242,7 +245,7 @@ function Card({
           }}
         />
         {/* Until there is a summary, the card shows how the chapter begins. That is never saved as if you wrote it. */}
-        {!text && !writing && <p>{firstLine === '' ? 'Nothing written yet' : firstLine}</p>}
+        {!text && !writing && <p>{firstLine}</p>}
       </div>
     </li>
   )

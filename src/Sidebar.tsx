@@ -1,11 +1,13 @@
 // The left side while writing: the book in order, what is not in it, and the characters.
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react'
 import { bridge } from './api'
 import { Badge } from './Badge'
 import { OrderMenu } from './OrderMenu'
 import { DeleteOption } from './CharacterPicker'
 import { useApp } from './context'
 import { SelectList } from './SelectAll'
+import { Divider, Fold, useOpenOnHold, type ListName, type Lists } from './lists'
+import { useGlance } from './glance'
 import { dragSource, useDropList } from './drag'
 import { useSelectable } from './selection'
 import { Popover } from './Popover'
@@ -16,19 +18,36 @@ type Props = {
   view: View
   current: string | null
   hidden: boolean
+  lists: Lists
   /** `aside` opens it in the other pane. */
   open: (view: View, aside: boolean) => void
   /** Click on a chapter: scroll to it if the document on screen contains it, otherwise open it. */
   goTo: (id: string, aside: boolean) => void
 }
 
-export function Sidebar({ view, current, hidden, open, goTo }: Props) {
+export function Sidebar({ view, current, hidden, lists, open, goTo }: Props) {
   const { overview, order, byId, places, place, unplace, createChapter, selection } = useApp()
   const selectable = useSelectable()
   const loose = unplaced(overview, order)
   const looseIds = loose.map((c) => c.id)
+  // Several chapters of one character look the same without a title, so those show how they begin.
+  const untitled = useMemo(
+    () => overview.chapters.filter((c) => places.get(c.id)?.owner && !places.get(c.id)?.note),
+    [overview, places],
+  )
+  const { firstLine } = useGlance(untitled)
   const book = useDropList(place)
   const shelf = useDropList(unplace)
+
+  const isOpen = (name: ListName) => !lists.folded.includes(name)
+  const holdBook = useOpenOnHold('chapters', lists),
+    holdShelf = useOpenOnHold('shelf', lists)
+  /** The open list above this one, for the line between them. */
+  const above = (name: 'shelf' | 'people'): ListName | undefined => {
+    if (!isOpen(name)) return
+    if (name === 'people' && loose.length && isOpen('shelf')) return 'shelf'
+    if (isOpen('chapters')) return 'chapters'
+  }
 
   // One list is active at a time: this one, or the characters below it.
   const reading = view.kind === 'book' || view.kind === 'chapter'
@@ -36,7 +55,7 @@ export function Sidebar({ view, current, hidden, open, goTo }: Props) {
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
     list.current?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' })
-  }, [current, reading])
+  }, [current, reading, lists.folded])
 
   const row = (
     id: string,
@@ -47,6 +66,7 @@ export function Sidebar({ view, current, hidden, open, goTo }: Props) {
   ) => {
     const c = byId.get(id)!
     const { label, note, owner } = places.get(id)!
+    const begins = owner && !note ? firstLine(id) : ''
     const at = ids.indexOf(id)
     const keys = (e: KeyboardEvent) => {
       if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
@@ -67,7 +87,7 @@ export function Sidebar({ view, current, hidden, open, goTo }: Props) {
           type="button"
           className="main"
           aria-current={reading && id === current}
-          title={`${[label, note].filter(Boolean).join(' · ')}\nDrag to move. Ctrl+click or Shift+click to select several. Double-click to open it on its own.`}
+          title={`${[label, note || begins].filter(Boolean).join(' · ')}\nDrag to move. Ctrl+click or Shift+click to select several. Double-click to open it on its own.`}
           onClick={() => goTo(id, false)}
           onDoubleClick={() => open({ kind: 'chapter', id }, false)}
         >
@@ -75,7 +95,7 @@ export function Sidebar({ view, current, hidden, open, goTo }: Props) {
           <Badge id={c.characterId} />
           <span className="label">
             <b>{owner ?? label}</b>
-            {note && <small>{note}</small>}
+            {note ? <small>{note}</small> : begins && <small className="begins">{begins}</small>}
           </span>
         </button>
         <RowMenu id={id} placed={n !== null} />
@@ -84,12 +104,21 @@ export function Sidebar({ view, current, hidden, open, goTo }: Props) {
   }
 
   return (
-    <nav className="sidebar" aria-label="Chapters" inert={hidden}>
-      <div className="heading">
+    <nav className={`sidebar ${isOpen('chapters') ? '' : 'short'}`} aria-label="Chapters" inert={hidden}>
+      <div className="heading" {...holdBook}>
+        <Fold {...lists} name="chapters" text="In the book" />
         <OrderMenu />
-        <SelectList ids={order.chapterIds} />
+        {isOpen('chapters') ? <SelectList ids={order.chapterIds} /> : <span className="count">{order.chapterIds.length}</span>}
       </div>
-      <div className="chapters" data-list ref={list} {...book.zone}>
+      <div
+        className="chapters"
+        hidden={!isOpen('chapters')}
+        data-height="chapters"
+        style={lists.style('chapters')}
+        data-list
+        ref={list}
+        {...book.zone}
+      >
         <ol className={`list ${book.mark(null)}`} aria-label="Chapters in the book">
           {order.chapterIds.map((id, i) => row(id, i + 1, book, order.chapterIds, place))}
           {!order.chapterIds.length && <li className="hint">Drag chapters here to put them in the book.</li>}
@@ -105,21 +134,36 @@ export function Sidebar({ view, current, hidden, open, goTo }: Props) {
           </button>
         </div>
       </div>
+      {loose.length > 0 && above('shelf') && (
+        <Divider {...lists} above="chapters" below="shelf" label="Size of the book and Not in the book" />
+      )}
       {/* Takes no space while empty, but opens up as a place to drop a chapter during a drag. */}
-      <section data-list className={`shelf ${looseIds.length ? '' : 'empty'}`} {...shelf.zone}>
-        <h3>
-          Not in the book
-          <SelectList ids={looseIds} />
+      <section
+        data-height="shelf"
+        style={lists.style('shelf')}
+        data-list
+        className={`shelf ${looseIds.length ? '' : 'empty'} ${isOpen('shelf') ? '' : 'folded'}`}
+        {...shelf.zone}
+      >
+        <h3 {...holdShelf}>
+          <Fold {...lists} name="shelf" text="Not in the book" />
+          {isOpen('shelf') ? <SelectList ids={looseIds} /> : <span className="count">{looseIds.length}</span>}
         </h3>
-        <ul className={`list ${shelf.mark(null)}`} aria-label="Chapters not in the book">
+        <ul hidden={!isOpen('shelf')} className={`list ${shelf.mark(null)}`} aria-label="Chapters not in the book">
           {looseIds.map((id) => row(id, null, shelf, looseIds, unplace))}
           {!looseIds.length && <li className="hint">Drop a chapter here to take it out.</li>}
         </ul>
       </section>
+      {overview.characters.length > 0 && above('people') && (
+        <Divider {...lists} above={above('people')!} below="people" label="Size of Characters and the list above" />
+      )}
       {overview.characters.length > 0 && (
-        <section className="people">
-          <h3>Characters</h3>
-          <ul className="list" aria-label="Characters">
+        <section className={`people ${isOpen('people') ? '' : 'folded'}`} data-height="people" style={lists.style('people')}>
+          <h3>
+            <Fold {...lists} name="people" text="Characters" />
+            {!isOpen('people') && <span className="count">{overview.characters.length}</span>}
+          </h3>
+          <ul className="list" hidden={!isOpen('people')} aria-label="Characters">
             {overview.characters.map((c) => (
               <li key={c.id} className="row slim">
                 <button

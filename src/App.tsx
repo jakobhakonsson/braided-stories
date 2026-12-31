@@ -33,6 +33,7 @@ import { ImportDialog } from './ImportDialog'
 import type { ImportFile } from './importing'
 import { MenuBar, TopStrip, useDark } from './MenuBar'
 import { Pane, type Hold, type PaneHandle } from './Pane'
+import { useLists } from './lists'
 import { Sidebar } from './Sidebar'
 import { CHART_ZOOMS, clampChartZoom, clampZoom, pageStyle, stepZoom } from './format'
 import { SplitDialog } from './SplitDialog'
@@ -64,6 +65,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   })
   const [focusedKey, setFocusedKey] = useState(panes[0].key)
   const [sidebar, setSidebar] = useState<boolean>(settings.sidebar)
+  const lists = useLists(settings.lists)
   const [fullScreen, setFullScreen] = useState(false)
   const [dialog, setDialog] = useState<'versions' | 'bin' | 'export' | null>(null)
   const [importing, setImporting] = useState<{ files: ImportFile[]; placed: boolean } | null>(null)
@@ -645,6 +647,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
           </div>
         )}
         <Sidebar
+          lists={lists}
           view={focused.view}
           current={focused.current}
           hidden={!writing || !sidebar || fullScreen}

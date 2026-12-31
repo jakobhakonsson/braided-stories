@@ -30,7 +30,7 @@ async function launch(
   file,
   args,
   {
-    alive = 1500,
+    alive = 700, // the installer gives Braid little more than a second to close before it ends it by force
     wait = false,
     patience = 5 * 60_000,
     tries = 3,

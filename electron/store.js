@@ -251,21 +251,23 @@ class Store {
     if (!row) throw new Error('That chapter no longer exists.')
     return JSON.parse(row.content)
   }
-  /** How these chapters begin, as one line of text for each. Enough to fill a card in the outline, not more. */
-  firstLines(ids) {
-    const lines = {}
+  /** How these chapters begin, as one line of text for each, enough to fill a card in the outline. And how long they are. */
+  glance(ids) {
+    const found = {}
     for (const id of ids) {
       const row = this.one('SELECT content FROM chapters WHERE id = ?', id)
       if (!row) continue
+      const doc = JSON.parse(row.content)
       let line = ''
-      for (const block of JSON.parse(row.content).content ?? []) {
+      for (const block of doc.content ?? []) {
         const text = plainText(block).replace(/\s+/g, ' ').trim()
         if (/[\p{L}\p{N}]/u.test(text)) line += (line && ' ') + text // so no empty lines, and no "* * *"
         if (line.length > 240) break
       }
-      lines[id] = line.slice(0, 240)
+      // Counted like "Characters (with spaces)" in Word: the ends of paragraphs are not characters.
+      found[id] = { line: line.slice(0, 240), characters: plainText(doc).replaceAll('\n', '').length }
     }
-    return lines
+    return found
   }
 
   // -- chapters ------------------------------------------------------------

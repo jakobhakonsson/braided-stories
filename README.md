@@ -61,8 +61,9 @@ Every file opens with a few lines on what it is for. In this order, each one bui
 | `Pane.tsx`, `ChapterEditor.tsx` | A view as one long document, and one chapter in it |
 | `editing.ts` | What a chapter may contain, and finding words in it |
 | `Toolbar.tsx`, `format.ts` | Formatting, and the font, size and spacing of the whole book |
-| `Sidebar.tsx`, `OrderMenu.tsx` | The lists on the left, and choosing another book order |
+| `Sidebar.tsx`, `OrderMenu.tsx` | The lists on the left, and the menu with other orders of the book |
 | `Board.tsx` | The outline |
+| `lists.tsx` | The three lists of the left panel: their heights, and folding them away |
 | `Characters.tsx`, `Chart.tsx` | The Characters tab: profiles, a dot per chapter, and the lines between them |
 | `comments.ts`, `CommentLayer.tsx` | Comments: a mark in the text, the words in the database |
 | `drag.ts`, `selection.ts`, `SelectionBar.tsx` | Dragging chapters, and selecting several |
@@ -90,7 +91,7 @@ anyone who has an older version.
 - `Readable copy.html` in the backup folder opens in Word or a browser, without Braid
 
 There are two kinds of network traffic. Braid checks for a newer version on GitHub, at startup
-and every six hours. And when you tick a language other than English in the Spelling menu, its
+and every hour. And when you tick a language other than English in the Spelling menu, its
 dictionary is downloaded from Google. English comes with Braid. Your text is not sent anywhere. If your Documents folder
 is synced by OneDrive, the backups are too.
 

@@ -4,18 +4,27 @@ Newest first. The part about a version is also the text on its download page.
 
 ## 0.18.2
 
+- You can delete a character: in the "⋯" menu beside the name in the left panel, and on the character's
+  own card. Braid says how many chapters go along, and asks you to type the name. They stay under View, Deleted
+  chapters, and restoring one brings back the character too, with picture and description.
 - "Select all" and "Deselect all" wherever you can choose several chapters: when importing, above both
   lists in the Outline and in the left panel, and in Deleted chapters. With a character filter on, only
   the chapters you see are selected.
 - Deleted chapters: restore several at once.
 - Characters: zoom the chart with Ctrl and the scroll wheel, with − and + at the bottom right, or show all
   of it with "Fit". Names stay readable from far away.
-
-## 0.18.1
-
-- You can delete a character: in the "⋯" menu beside the name in the left panel, and on the character's
-  own card. Braid says how many chapters go along, and asks you to type the name. They stay under View, Deleted
-  chapters, and restoring one brings back the character too, with picture and description.
+- Left panel: drag the lines between the lists to make one larger. A double-click on a line brings
+  the automatic sizes back.
+- Left panel: click a heading to fold that list away. A chapter held over a folded list opens it.
+- Left panel: chapters without a title show how they begin, so you can tell them apart.
+- Outline: pick up a card anywhere on it, also by its text. A click still edits.
+- Outline: above the book you see how many chapters, words and characters (with spaces) it has.
+- Updating: Braid closes faster once the installer runs, and notes in `error.log` if one of its
+  processes ends unexpectedly.
+- Braid looks for a new version every hour while it is open, instead of every six hours.
+- Other orders of the book are now behind the "⋯" beside "In the book". The name of an order only
+  shows once you have more than one.
+- Outline: the filter above "Not in the book" shows the names in full, on several rows if needed.
 
 ## 0.18.0
 

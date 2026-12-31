@@ -6,7 +6,7 @@ const path = require('node:path')
 const { app, dialog, shell } = require('electron')
 const { launch } = require('./launching')
 
-const EVERY = 6 * 60 * 60_000
+const EVERY = 60 * 60_000
 
 /** `prepare` makes the last backup and Word files. `leave` saves the text and lets nothing more be typed, and answers whether that worked. `back` undoes that. `tell` informs the window, `note` writes in the log. */
 function setUpUpdates({ tell, prepare, leave, back, note, data }) {

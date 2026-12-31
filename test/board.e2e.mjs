@@ -37,6 +37,25 @@ await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].s
 assert.ok(empty.height <= 80, 'an empty card is small: ' + empty.height)
 step('cards in book order, with saved summaries')
 
+{ // A card can be picked up anywhere: by its name, title, summary, first line and number of words
+  const spot = async (i, what) => { const r = await page.locator(`${card(i)} ${what}`).first().boundingBox(); return [r.x + Math.min(14, r.width / 2), r.y + r.height / 2] }
+  const drag = async (from, i) => { const to = await box(i); await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(from[0] + 6, from[1] + 3); await page.mouse.move(to.x + 60, to.y + 20, { steps: 4 }); await page.mouse.move(to.x + 60, to.y + 6, { steps: 2 }); await page.mouse.up(); await wait(250) }
+  for (const what of ['.title', '.synopsis', '.chip', 'small', '.badge', '.n']) {
+    await drag(await spot(2, what), 0); assert.deepEqual(await cards(0), [2, 0, 1, 3, 4, 5], 'by its ' + what); assert.equal(await page.evaluate(() => document.activeElement.matches('textarea')), false)
+    await drag(await spot(2, what), 3); assert.deepEqual(await cards(0), [0, 1, 2, 3, 4, 5], 'and back by its ' + what)
+  }
+  await drag(await spot(3, '.summary'), 0); assert.deepEqual(await cards(0), [3, 0, 1, 2, 4, 5], 'by its first line'); await drag(await spot(3, '.summary'), 4)
+  // Without moving it is a click, and in the field you are in, moving marks text
+  const [x, y] = await spot(1, '.synopsis'); await page.mouse.click(x, y); const field = () => page.evaluate(() => { const t = document.activeElement; return [t.className, t.selectionStart, t.selectionEnd] })
+  const [name, start] = await field(); assert.ok(name === 'synopsis' && start > 0 && start < 6, `the cursor is where you clicked: ${start}`)
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 90, y, { steps: 5 }); await page.mouse.up(); const [, a, b] = await field(); assert.ok(b - a > 5, 'text is marked'); assert.deepEqual(await cards(0), [0, 1, 2, 3, 4, 5])
+  await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement.blur())
+  // Several, by the text of one of them
+  await page.click(card(1), { modifiers: ['Control'], position: { x: 8, y: 30 } }); await page.click(card(2), { modifiers: ['Control'], position: { x: 8, y: 30 } })
+  await drag(await spot(2, '.synopsis'), 0); assert.deepEqual(await cards(0), [1, 2, 0, 3, 4, 5]); await drag(await spot(1, '.title'), 3); assert.deepEqual(await cards(0), [0, 1, 2, 3, 4, 5]); await page.keyboard.press('Escape')
+}
+step('drag a card from anywhere on it; a click still edits, and typing still marks text')
+
 // Names are in the character's colour, and every colour can be read as text on a card (4.5:1), light and dark
 for (const mode of ['light', 'dark']) {
   await run.app.evaluate(({ nativeTheme }, m) => { nativeTheme.themeSource = m }, mode); await wait(200)
@@ -60,12 +79,12 @@ const begins = await line.textContent(), begin = query(data, 'SELECT content FRO
 assert.ok(JSON.parse(begin).content[0].content[0].text.startsWith(begins.slice(0, 40)), begins)
 assert.equal((await box(3)).height, second.height, 'one line, however long the text')
 assert.ok(await page.evaluate(() => [...document.querySelectorAll('.card')].every((c) => c.getBoundingClientRect().right <= c.closest('.column').getBoundingClientRect().right)), 'and no wider than its column')
-await summary.click(); assert.equal(await summary.getAttribute('placeholder'), 'What happens here?'); assert.equal(await summary.inputValue(), '')
+await summary.click({ force: true }); assert.equal(await summary.getAttribute('placeholder'), 'What happens here?'); assert.equal(await summary.inputValue(), '')
 assert.equal(await line.count(), 0); await page.keyboard.press('Tab'); assert.equal(await line.textContent(), begins)
 assert.equal(query(data, 'SELECT synopsis FROM chapters WHERE id = ?', ids[3])[0].synopsis, '', 'the first line is not saved as a summary')
 const was = await title.inputValue(); await title.fill(''); await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement.blur())
 const faint = () => title.evaluate((t) => getComputedStyle(t, '::placeholder').opacity)
-await page.mouse.move(700, 60); assert.equal(await faint(), '0'); await shot(page, '4-first-lines'); await title.hover(); assert.equal(await faint(), '1')
+await page.mouse.move(700, 60); assert.equal(await faint(), '0'); await shot(page, '4-first-lines'); await title.hover({ force: true }); assert.equal(await faint(), '1')
 await page.mouse.move(700, 60); await title.focus(); assert.equal(await faint(), '1', 'with the keyboard, too'); await title.fill(was); await wait(200)
 step('the first line instead of a question, and no empty titles')
 

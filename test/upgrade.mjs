@@ -2,8 +2,10 @@
 // checks that not a single row changed. On Windows this uses the real data folder.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
+import { DatabaseSync } from 'node:sqlite'
 import { _electron } from 'playwright-core'
 import { projectDir, quit, wait } from './harness.mjs'
 import { novel } from './fixture.mjs'
@@ -12,7 +14,8 @@ const { Store } = require('../electron/store.js')
 const { fingerprint } = require('../electron/projects.js')
 const data = process.env.BRAID_DATA ?? path.join(process.env.APPDATA, 'Braid')
 const note = path.join(data, '..', 'braid-upgrade.json')
-const print = (file) => { const s = new Store(file); try { return fingerprint(s) } finally { s.close() } }
+// Of a copy, because opening a file with this version already brings it up to date
+const print = (original) => { const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'braid-print-')), 'novel.db'); fs.copyFileSync(original, file); const s = new Store(file); try { return fingerprint(s) } finally { s.close() } }
 const launch = async () => {
   const app = await _electron.launch({ ...(process.env.BRAID_APP ? { executablePath: process.env.BRAID_APP, args: ['--no-sandbox'] } : { args: ['--no-sandbox', process.env.APP_DIR ?? '.'] }), env: process.env })
   const page = await app.firstWindow(); page.setDefaultTimeout(20000)
@@ -23,6 +26,9 @@ if (process.argv[2] === 'before') {
   assert.ok(!fs.existsSync(path.join(data, 'novel.db')))
   fs.mkdirSync(data, { recursive: true })
   novel(data, { perCharacter: 14, paragraphs: 60, placed: 30 })
+  { // 0.10.0 organised the file as number 4, and rightly refuses newer ones
+    const db = new DatabaseSync(path.join(data, 'novel.db')); db.exec('ALTER TABLE characters DROP COLUMN deleted_at; PRAGMA user_version = 4'); db.close()
+  }
   const run = await launch()
   await run.page.click('.section .tiptap'); await run.page.keyboard.type('Written in the older version. ')
   await quit(run)
@@ -43,6 +49,7 @@ if (process.argv[2] === 'before') {
   const words = JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).wordDir
   await quit(run)
   assert.equal(print(path.join(projectDir(data), 'novel.db')), was)
+  { const db = new DatabaseSync(path.join(projectDir(data), 'novel.db')); assert.equal(db.prepare('PRAGMA user_version').get().user_version, 5); db.close() }
   console.log('✓ the project is the same, row by row')
   assert.equal(fs.readdirSync(path.join(data, 'projects')).length, 1, 'one project, and nothing left of the failed attempt')
   const kept = fs.readdirSync(data).filter((f) => /^before projects .*\.db$/.test(f))

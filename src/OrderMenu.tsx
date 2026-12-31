@@ -1,4 +1,5 @@
-// The name of the book order on screen; press it for the others. Shown above every list that follows it.
+// Other orders of the book, behind the three dots of every list that follows one. Few people need them,
+// so the name of the order on screen is only there once there are several.
 import { useState } from 'react'
 import { store } from './api'
 import { NameForm } from './CharacterPicker'
@@ -30,8 +31,8 @@ export function OrderMenu() {
       label="Book orders"
       button={
         <>
-          <span>{order.name}</span>
-          <Icon name="down" />
+          {overview.orders.length > 1 && <span>{order.name}</span>}
+          <Icon name="menu" />
         </>
       }
     >

@@ -29,11 +29,12 @@ test('a new novel starts with one empty chapter, and text survives reopening', (
 test('the first line of a chapter skips what is empty, and stays short', () => {
   const { store } = setup()
   const id = store.overview().chapters[0].id
-  assert.deepEqual(store.firstLines([id, 'gone']), { [id]: '' })
+  assert.deepEqual(store.glance([id, 'gone']), { [id]: { line: '', characters: 0 } })
   store.saveContent(id, doc('', '* * *', 'He  paused.', 'Then he ran.'))
-  assert.equal(store.firstLines([id])[id], 'He paused. Then he ran.')
+  assert.equal(store.glance([id])[id].line, 'He paused. Then he ran.')
+  assert.equal(store.glance([id])[id].characters, 5 + 11 + 12, 'as Word counts: with spaces, without the ends of paragraphs')
   store.saveContent(id, doc('word '.repeat(500)))
-  assert.equal(store.firstLines([id])[id].length, 240)
+  assert.equal(store.glance([id])[id].line.length, 240)
 })
 
 test('older versions: every five minutes, and before any large deletion', () => {

@@ -541,7 +541,7 @@ ipcMain.handle('delete-project', async (_event, id) => {
 const ALLOWED = new Set([
   'overview',
   'content',
-  'firstLines',
+  'glance',
   'createChapter',
   'importChapters',
   'updateChapter',
@@ -586,7 +586,7 @@ ipcMain.handle('settings', () => ({
 }))
 ipcMain.handle('set-setting', (_event, key, value) => {
   if (OF_PROJECT.includes(key)) setProjectSetting(key, value)
-  else if (['sidebar', 'zoom', 'page', 'chartBy', 'chartZoom', 'comments'].includes(key)) setSetting(key, value)
+  else if (['sidebar', 'zoom', 'page', 'chartBy', 'chartZoom', 'comments', 'lists'].includes(key)) setSetting(key, value)
   if (key === 'comments') buildMenu()
 })
 ipcMain.on('set-dark', (_event, dark) => setTheme(dark ? 'dark' : 'light'))
@@ -787,7 +787,8 @@ function createWindow() {
   win.webContents.on('did-finish-load', () => {
     saveIsFailing = false
   }) // a fresh page has nothing unsaved
-  win.webContents.on('render-process-gone', () => {
+  win.webContents.on('render-process-gone', (_event, { reason, exitCode }) => {
+    note(`the window's process ended: ${reason} (${exitCode})`)
     if (win && !closing) win.reload()
   })
   win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
@@ -827,6 +828,9 @@ if (!app.requestSingleInstanceLock()) {
   }
   app.on('quit', () => fs.rmSync(RUNNING, { force: true }))
   app.on('second-instance', showWindow)
+  app.on('child-process-gone', (_event, { type, name, reason, exitCode }) => {
+    if (reason !== 'clean-exit' && type !== 'Utility') note(`a ${name ?? type} process ended: ${reason} (${exitCode})`) // our own helpers report for themselves
+  })
   app
     .whenReady()
     .then(async () => {
