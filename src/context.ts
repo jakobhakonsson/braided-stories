@@ -63,6 +63,9 @@ export type App = {
   /** What the rows of the chart in the Characters tab stand for. */
   chartBy: 'character' | 'book'
   setChartBy: (by: 'character' | 'book') => void
+  /** By book order: whether a line leads from each chapter to the next one in the book. */
+  chartSteps: boolean
+  setChartSteps: (shown: boolean) => void
   chartZoom: number
   setChartZoom: (zoom: number) => void
   /** Set by the chart while it is on screen. */

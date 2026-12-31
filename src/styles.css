@@ -413,6 +413,9 @@ form.new-project:focus-within { border-color: var(--quiet); }
 .switch button { height: 26px; padding: 0 12px; border-radius: 6px; color: var(--soft); }
 .switch button:hover { color: var(--ink); }
 .switch button[aria-pressed='true'] { background: light-dark(#ffffff, #46464e); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px #0000002b; }
+.steps-button { height: 30px; padding: 0 10px; border-radius: 8px; display: flex; align-items: center; gap: 6px; color: var(--soft); }
+.steps-button:hover, .steps-button[aria-pressed='true'] { color: var(--ink); }
+.steps-button[aria-pressed='true'] { background: var(--chosen); }
 .rule { stroke: color-mix(in oklab, var(--soft) 28%, transparent); }
 .place { position: absolute; left: 0; width: 36px; text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; }
 .loose-title { position: absolute; left: 0; margin: 0; padding: 8px 16px 0; border-top: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--soft); }
@@ -462,6 +465,10 @@ button.person:hover, button.add-character:hover { background: var(--hover); }
 .dot, .more, .place { transition: left var(--move), top var(--move); }
 .chart path { fill: none; }
 .spine { stroke: var(--accent-line); stroke-width: 2; opacity: .35; }
+.step path { stroke-width: 1.5; opacity: .6; transition: opacity .12s; }
+.stepping .rule { opacity: .35; }
+.stepping:has(.step.lit) .step:not(.lit) path { opacity: .2; }
+.step.lit path { stroke-width: 3; opacity: 1; }
 .link { cursor: pointer; outline: 0; }
 .link path { stroke: var(--soft); stroke-width: 2; }
 .link .wide { stroke: transparent; stroke-width: 18; pointer-events: stroke; }

@@ -646,7 +646,7 @@ answer('settings', () => ({
 }))
 answer('set-setting', (_event, key, value) => {
   if (OF_PROJECT.includes(key)) setProjectSetting(key, value)
-  else if (['sidebar', 'zoom', 'page', 'chartBy', 'chartZoom', 'comments', 'suggestions', 'lists'].includes(key))
+  else if (['sidebar', 'zoom', 'page', 'chartBy', 'chartSteps', 'chartZoom', 'comments', 'suggestions', 'lists'].includes(key))
     setSetting(key, value)
   if (key === 'comments' || key === 'suggestions') buildMenu()
 })

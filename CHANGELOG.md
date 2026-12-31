@@ -2,6 +2,12 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.21.0
+
+- Characters, by book order: a curve leads from each chapter to the next one in the book, so you can follow
+  the reading order across the characters. Point at a dot to see only its own steps.
+- "Reading order", above the chart, hides and shows these curves.
+
 ## 0.20.2
 
 - Braid is open source, under the GNU General Public License, version 3: anyone may use, study, change and

@@ -18,7 +18,7 @@ const columnAt = (z: number) => 44 + 128 * z
  * and dots stay large enough to hit, while the distances go on shrinking.
  */
 function sizes(z: number, byBook: boolean) {
-  const row = (byBook ? 48 : 68) * z,
+  const row = (byBook ? 60 : 68) * z,
     dot = Math.max(7, Math.round(28 * z)),
     column = columnAt(z),
     portrait = Math.max(24, 80 * z)
@@ -53,6 +53,12 @@ function curve(a: Point, b: Point, z: number) {
   }
 }
 
+/** From a chapter to the next one in the book: down out of the first dot, and into the second from above. */
+function step(a: Point, b: Point) {
+  const bend = (b.y - a.y) * 0.9
+  return `M${a.x},${a.y} C${a.x},${a.y + bend} ${b.x},${b.y - bend} ${b.x},${b.y}`
+}
+
 /** `path` as a style moves smoothly to a new shape; as an attribute it would jump. */
 const path = (d: string) => ({ d, style: { d: `path("${d}")` } as any })
 
@@ -68,7 +74,21 @@ export function Chart({
   add: React.ReactNode
   openChapter: (id: string, aside: boolean) => void
 }) {
-  const { overview, order, places, act, toast, createChapter, chartBy, setChartBy, chartZoom, setChartZoom, chart } = useApp()
+  const {
+    overview,
+    order,
+    places,
+    act,
+    toast,
+    createChapter,
+    chartBy,
+    setChartBy,
+    chartSteps,
+    setChartSteps,
+    chartZoom,
+    setChartZoom,
+    chart,
+  } = useApp()
   const box = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState<{ from: string; to: Point; over: string | null } | null>(null)
@@ -126,6 +146,15 @@ export function Chart({
     const ys = c.chapters.filter((chapter) => !byBook || inBook.has(chapter.id)).map((chapter) => spots.get(chapter.id)!.y)
     return ys.length > 1 ? [{ key: c.id ?? '', colour: c.colour, x: x(column), from: ys[0], to: ys[ys.length - 1] }] : []
   })
+  // Two chapters in a row by the same character are on their own line already.
+  const steps =
+    byBook && chartSteps
+      ? order.chapterIds.slice(1).flatMap((id, i) => {
+          const a = spots.get(order.chapterIds[i]),
+            b = spots.get(id)
+          return a && b && a.column !== b.column ? [{ a, b, id: `step-${id}` }] : []
+        })
+      : []
   const width = 2 * SIDE + sum(widths) + gap
   const height = heightAt(size)
 
@@ -289,10 +318,22 @@ export function Chart({
             By book order
           </button>
         </div>
+        {byBook && (
+          <button
+            type="button"
+            className="steps-button"
+            aria-pressed={chartSteps}
+            title="A line from each chapter to the next one in the book"
+            onClick={() => setChartSteps(!chartSteps)}
+          >
+            <Icon name="steps" />
+            Reading order
+          </button>
+        )}
         {overview.orders.length > 1 && <OrderMenu />}
       </div>
       <div
-        className={`chart ${draft ? 'drawing' : ''} ${gap ? 'whole' : ''}`}
+        className={`chart ${draft ? 'drawing' : ''} ${gap ? 'whole' : ''} ${steps.length ? 'stepping' : ''}`}
         ref={box}
         style={
           {
@@ -338,6 +379,20 @@ export function Chart({
                       {...path(`M${SIDE},${(i + 0.5) * ROW} L${width - SIDE},${(i + 0.5) * ROW}`)}
                     />
                   ))}
+                {steps.map(({ a, b, id }) => (
+                  <g key={id} className={`step ${dot === a.chapter.id || dot === b.chapter.id ? 'lit' : ''}`}>
+                    <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={a.x} x2={b.x} y1={0} y2={0}>
+                      {[a, b].map((s, i) => (
+                        <stop
+                          key={i}
+                          offset={i}
+                          style={{ ...accent(columns[s.column].colour), stopColor: 'var(--accent-line, var(--soft))' }}
+                        />
+                      ))}
+                    </linearGradient>
+                    <path {...path(step(a, b))} stroke={`url(#${id})`} />
+                  </g>
+                ))}
                 {spines.map((s) => (
                   <g key={s.key} style={accent(s.colour)}>
                     <path className="spine" {...path(`M${s.x},${s.from} L${s.x},${s.to}`)} />

@@ -134,6 +134,17 @@ await drag('Bran, chapter 1', 'Cleo, chapter 3'); await page.waitForSelector('.n
 await page.click('.tabs button:text-is("Book")'); await page.click('.tabs button:text-is("Characters")'); assert.equal(await page.locator('.place').count(), inBook, 'remembered')
 await page.click('.switch button:text-is("By character")'); await wait(500); assert.deepEqual(await dots(), before)
 step('by book order: a row for each place, what is not in the book apart, the same lines')
+{ // From each chapter to the next in the book, unless both are the same character's
+  await page.click('.switch button:text-is("By book order")'); await wait(500)
+  const { chapters, orders } = await page.evaluate(() => window.braid.store('overview')), who = orders[0].chapterIds.map((id) => chapters.find((c) => c.id === id).characterId)
+  const steps = who.slice(1).filter((w, i) => w !== who[i]).length, shown = () => page.locator('.step').count()
+  assert.ok(steps > 0); assert.equal(await shown(), steps)
+  const dot = `[data-dot="${orders[0].chapterIds[0]}"]`
+  await page.hover(dot); assert.equal(await page.locator('.step.lit').count(), who[0] === who[1] ? 0 : 1); await page.mouse.move(2, 400)
+  await page.click('.steps-button'); assert.equal(await shown(), 0); await page.click('.steps-button'); assert.equal(await shown(), steps)
+  await page.click('.switch button:text-is("By character")'); assert.equal(await shown(), 0); await wait(400)
+}
+step('by book order: a curve from each chapter to the next, which can be hidden')
 await command(run, 'export'); await page.waitForSelector('.modal'); await page.keyboard.press('Escape')
 await page.click('.more[aria-label="New chapter for Dagny"]'); await page.waitForSelector('.tiptap')
 step('export and new chapter work from the tab')

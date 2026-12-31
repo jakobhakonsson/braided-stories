@@ -101,6 +101,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   }
   const handles = useRef(new Map<number, PaneHandle>())
   const [chartBy, setChartBy] = useState<'character' | 'book'>(settings.chartBy === 'book' ? 'book' : 'character')
+  const [chartSteps, setChartSteps] = useState(settings.chartSteps !== false)
 
   const order = overview.orders.find((o) => o.id === orderId) ?? overview.orders[0]
   const byId = useMemo(() => new Map(overview.chapters.map((c) => [c.id, c])), [overview])
@@ -455,6 +456,11 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     undoable,
     chooseOrder,
     chartBy,
+    chartSteps,
+    setChartSteps: (shown) => {
+      setChartSteps(shown)
+      void bridge.setSetting('chartSteps', shown)
+    },
     chart,
     chartZoom,
     setChartZoom: showChartAt,
