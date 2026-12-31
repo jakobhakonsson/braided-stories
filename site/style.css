@@ -57,7 +57,6 @@ nav a[href='#download'] { color: var(--brand); font-weight: 600; }
 .window, .overview { background: var(--page); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); gap: clamp(28px, 5vw, 80px); align-items: center; padding: clamp(64px, 8vw, 130px) 0 clamp(64px, 8vw, 130px) var(--gutter); }
 .text p { margin-top: 24px; }
 .window .shot, .overview .shot { border-radius: 12px 0 0 12px; }
-.window h2 { font-size: clamp(28px, 3vw, 42px); line-height: 1.1; } /* a long one */
 .window img, .overview img { width: 112%; max-width: none; }
 .chart { background: var(--side); padding: clamp(64px, 8vw, 130px) var(--gutter); }
 .chart .text { max-width: 1240px; margin: 0 auto clamp(28px, 4vw, 56px); display: grid; grid-template-columns: 1fr 1fr; gap: 16px clamp(24px, 5vw, 80px); align-items: end; }
