@@ -15,7 +15,9 @@ export const TopStrip = ({ project, version }: { project?: string; version: stri
           <span className="project-name">{project}</span> –{' '}
         </>
       )}
-      <span className="version">Braid {version}</span>
+      <span className="version">
+        <span className="brand">Braid</span> {version}
+      </span>
     </div>
   </div>
 )

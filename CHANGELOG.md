@@ -2,6 +2,10 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.18.1
+
+- Braid has a new logo: a b made of two ribbons. The name Braid is in its orange, and nothing else is.
+
 ## 0.18.0
 
 - Import buttons where you need them: under the chapters in the left panel, and at the top of

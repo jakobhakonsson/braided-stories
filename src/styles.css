@@ -10,6 +10,7 @@
   --soft: light-dark(#66666f, #9a9aa4);
   --quiet: light-dark(#75757f, #90909a); /* for what may be overlooked, still readable */
   --line: light-dark(#e4e4e8, #2e2e33);
+  --brand: light-dark(#b34813, #f08a52); /* only for the name Braid; the icon in build/ has its own orange */
   --hover: light-dark(#0000000a, #ffffff0d);
   --chosen: light-dark(#00000012, #ffffff17);
   --accent: var(--soft);
@@ -290,6 +291,7 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 .drag > div { position: absolute; left: 160px; right: 160px; line-height: calc(var(--top) - 1px); text-align: center; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .project-name { color: var(--ink); }
+.brand { color: var(--brand); }
 
 /* -- start page -- */
 .start { height: 100%; overflow: auto; }

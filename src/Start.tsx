@@ -172,7 +172,7 @@ export function Start({ initial, version, open }: { initial: Project[]; version:
           menuWasOpen.current = !!e.currentTarget.querySelector('.picker[data-open="true"]')
         }}
       >
-        <h1>Braid</h1>
+        <h1 className="brand">Braid</h1>
         {projects.length > 0 && (
           <ul>
             {projects.map((p, i) => (
