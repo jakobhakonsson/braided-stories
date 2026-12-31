@@ -586,7 +586,7 @@ ipcMain.handle('settings', () => ({
 }))
 ipcMain.handle('set-setting', (_event, key, value) => {
   if (OF_PROJECT.includes(key)) setProjectSetting(key, value)
-  else if (['sidebar', 'zoom', 'page', 'chartBy', 'comments'].includes(key)) setSetting(key, value)
+  else if (['sidebar', 'zoom', 'page', 'chartBy', 'chartZoom', 'comments'].includes(key)) setSetting(key, value)
   if (key === 'comments') buildMenu()
 })
 ipcMain.on('set-dark', (_event, dark) => setTheme(dark ? 'dark' : 'light'))

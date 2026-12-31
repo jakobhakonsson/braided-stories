@@ -96,6 +96,7 @@ jobs:
       - run: node test/comments.e2e.mjs
         if: ${{ !cancelled() }}
       - run: node test/characters.e2e.mjs
+      - run: node test/zoom.e2e.mjs
         if: ${{ !cancelled() }}
       - run: node test/split.e2e.mjs
         if: ${{ !cancelled() }}

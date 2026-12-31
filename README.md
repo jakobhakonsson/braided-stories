@@ -111,7 +111,7 @@ is synced by OneDrive, the backups are too.
 | Outline | Ctrl+Shift+B |
 | Characters | Ctrl+Shift+H |
 | Full screen | F11 |
-| Page zoom | Ctrl+mouse wheel, Ctrl+Plus, Ctrl+Minus, Ctrl+0 |
+| Zoom the page, or the chart in Characters | Ctrl+mouse wheel, Ctrl+Plus, Ctrl+Minus, Ctrl+0 |
 | Bold, italic, underline, strikethrough | Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+Shift+S |
 | Open in the other half | Ctrl+click in the sidebar |
 | Open a chapter on its own | Double-click in the sidebar |

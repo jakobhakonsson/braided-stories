@@ -106,10 +106,10 @@ function setUpMenus({ window, command, actions, hasProject, theme, commentsShown
           { label: 'Side by side', accelerator: 'F8', click: () => command('split') },
           { label: 'Full screen', accelerator: 'F11', click: actions.toggleFullScreen },
           { type: 'separator' },
-          { label: 'Larger page', accelerator: 'CmdOrCtrl+=', click: () => command('zoom-in') },
-          { label: 'Larger page', accelerator: 'CmdOrCtrl+Plus', visible: false, click: () => command('zoom-in') }, // the same for the other plus key
-          { label: 'Smaller page', accelerator: 'CmdOrCtrl+-', click: () => command('zoom-out') },
-          { label: 'Page at 100%', accelerator: 'CmdOrCtrl+0', click: () => command('zoom-reset') },
+          { label: 'Zoom in', accelerator: 'CmdOrCtrl+=', click: () => command('zoom-in') },
+          { label: 'Zoom in', accelerator: 'CmdOrCtrl+Plus', visible: false, click: () => command('zoom-in') }, // the same for the other plus key
+          { label: 'Zoom out', accelerator: 'CmdOrCtrl+-', click: () => command('zoom-out') },
+          { label: 'Zoom to 100%', accelerator: 'CmdOrCtrl+0', click: () => command('zoom-reset') },
           { type: 'separator' },
           { label: 'Show comments', type: 'checkbox', checked: commentsShown(), click: () => command('toggle-comments') },
           { label: 'Show or hide resolved comments', click: () => command('resolved-comments') },

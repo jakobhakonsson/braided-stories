@@ -19,6 +19,13 @@ export type Commenting = {
   add: () => void
 }
 
+export type ChartHandle = {
+  /** The zoom at which all of it is in view. */
+  fit: () => number
+  /** Before a change of zoom: this point stays where it is. Without one, the middle does; null goes to the start. */
+  hold: (point?: { x: number; y: number } | null) => void
+}
+
 export type App = {
   commenting: Commenting
   overview: Overview
@@ -36,6 +43,10 @@ export type App = {
   /** What the rows of the chart in the Characters tab stand for. */
   chartBy: 'character' | 'book'
   setChartBy: (by: 'character' | 'book') => void
+  chartZoom: number
+  setChartZoom: (zoom: number) => void
+  /** Set by the chart while it is on screen. */
+  chart: { current: ChartHandle | null }
   toast: (text: string, undo?: () => void) => void
   /** Put chapters in the book before another (null = last), or take them out. Together they keep their order. Both can be undone. */
   place: (ids: string[], before: string | null) => void

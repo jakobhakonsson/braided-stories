@@ -1,30 +1,51 @@
 // The chart in the Characters tab: a column per character, a dot per chapter, and lines
 // drawn by hand between chapters that belong together. A line is stored as two chapter
 // ids, not as two places in the chart, so it follows its chapters wherever they move.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { store, type Chapter, type Link } from './api'
 import { useApp } from './context'
+import { CHART_ZOOMS } from './format'
 import { OrderMenu } from './OrderMenu'
 import { Icon } from './ui'
 import { chaptersIn } from './views'
 
-const COLUMN = 172,
-  OPEN = 420,
-  DOT = 28 // pixels; DOT matches .dot in styles.css
+const OPEN = 420 // pixels: a character's card, at any zoom
+/** Shrinks slower than the rest, so that names fit for longer. */
+const columnAt = (z: number) => 44 + 128 * z
+/**
+ * How large everything is at a zoom. Not one scale for all of it: far out, names stay readable
+ * and dots stay large enough to hit, while the distances go on shrinking.
+ */
+function sizes(z: number, byBook: boolean) {
+  const row = (byBook ? 48 : 68) * z,
+    dot = Math.max(7, Math.round(28 * z)),
+    column = columnAt(z),
+    portrait = Math.max(24, 80 * z)
+  return {
+    ROW: row,
+    DOT: dot,
+    COLUMN: column,
+    PORTRAIT: portrait,
+    ADD: Math.max(column, 110), // the button for one more character has to fit its words
+    HEAD: portrait + 68, // with the name below it
+    STEP: Math.max(row, dot / 2 + 20), // from the last chapter of a column to the button for the next
+    SIDE: byBook ? 56 : 0, // room for the numbers, and the same on the right to stay centred
+  }
+}
 type Point = { x: number; y: number }
 /** `row` counts within the character. */
 type Spot = Point & { chapter: Chapter; column: number; row: number; name: string }
 
 /** The curve between two dots, and its middle, where the note goes. */
-function curve(a: Point, b: Point) {
+function curve(a: Point, b: Point, z: number) {
   if (a.x > b.x) [a, b] = [b, a]
   const across = b.x - a.x
   if (!across)
     return {
-      d: `M${a.x},${a.y} C${a.x + 64},${a.y} ${b.x + 64},${b.y} ${b.x},${b.y}`,
-      middle: { x: a.x + 48, y: (a.y + b.y) / 2 },
+      d: `M${a.x},${a.y} C${a.x + 64 * z},${a.y} ${b.x + 64 * z},${b.y} ${b.x},${b.y}`,
+      middle: { x: a.x + 48 * z, y: (a.y + b.y) / 2 },
     }
-  const sag = a.y === b.y && across > 1.8 * COLUMN ? 36 : 0 // pass below the dots in between
+  const sag = a.y === b.y && across > 1.8 * columnAt(z) ? 36 * z : 0 // pass below the dots in between
   return {
     d: `M${a.x},${a.y} C${a.x + across / 2},${a.y + sag} ${b.x - across / 2},${b.y + sag} ${b.x},${b.y}`,
     middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + sag * 0.75 },
@@ -46,7 +67,7 @@ export function Chart({
   add: React.ReactNode
   openChapter: (id: string, aside: boolean) => void
 }) {
-  const { overview, order, places, act, toast, createChapter, chartBy, setChartBy } = useApp()
+  const { overview, order, places, act, toast, createChapter, chartBy, setChartBy, chartZoom, setChartZoom, chart } = useApp()
   const box = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState<{ from: string; to: Point; over: string | null } | null>(null)
@@ -71,10 +92,11 @@ export function Chart({
   // By character, each column counts its own chapters. By book, a row is a place in the book, so
   // you see who is away for long; what is not in the book has an area of its own below that.
   const byBook = chartBy === 'book'
-  const ROW = byBook ? 48 : 68,
-    SIDE = byBook ? 56 : 0 // room for the numbers, and the same on the right to stay centred
+  const size = sizes(chartZoom, byBook)
+  const { ROW, DOT, COLUMN, ADD, SIDE } = size
   const inBook = new Map(order.chapterIds.map((id, i) => [id, i]))
-  const LOOSE = inBook.size * ROW + 60 // where that area starts
+  const looseAt = (row: number) => inBook.size * row + 60 // where that area starts
+  const LOOSE = looseAt(ROW)
   const widths = columns.map((c) =>
     c.id && c.id === openId ? Math.max(280, Math.min(OPEN, (box.current?.clientWidth ?? OPEN) - 24)) : COLUMN,
   )
@@ -82,29 +104,91 @@ export function Chart({
   const sum = (all: number[]) => all.reduce((a, b) => a + b, 0)
   const people = overview.characters.length
   const addAt = SIDE + sum(widths.slice(0, people))
-  const gap = columns.length > people ? COLUMN : 0
+  const gap = columns.length > people ? ADD : 0
   const x = (column: number) => SIDE + sum(widths.slice(0, column)) + (column >= people ? gap : 0) + widths[column] / 2
   const spots = new Map<string, Spot>()
-  const ends = columns.map((c, column) => {
-    // where the next chapter of this column would go
+  columns.forEach((c, column) => {
     let below = 0
     c.chapters.forEach((chapter, row) => {
       const at = inBook.get(chapter.id)
       const y = !byBook ? (row + 0.5) * ROW : at !== undefined ? (at + 0.5) * ROW : LOOSE + (below++ + 0.5) * ROW
       spots.set(chapter.id, { chapter, column, row, name: c.name, x: x(column), y })
     })
-    return byBook ? LOOSE + (below + 0.5) * ROW : (c.chapters.length + 0.5) * ROW
   })
+  /** Where the next chapter of a column would go. */
+  const endOf = (c: (typeof columns)[number], { ROW, STEP }: typeof size) =>
+    byBook
+      ? looseAt(ROW) + (c.chapters.filter((chapter) => !inBook.has(chapter.id)).length - 0.5) * ROW + STEP
+      : (c.chapters.length - 0.5) * ROW + STEP
+  const heightAt = (s: typeof size) => Math.max(0, ...columns.map((c) => endOf(c, s))) + Math.max(s.ROW / 2, 18)
   const spines = columns.flatMap((c, column) => {
     const ys = c.chapters.filter((chapter) => !byBook || inBook.has(chapter.id)).map((chapter) => spots.get(chapter.id)!.y)
     return ys.length > 1 ? [{ key: c.id ?? '', colour: c.colour, x: x(column), from: ys[0], to: ys[ys.length - 1] }] : []
   })
   const width = 2 * SIDE + sum(widths) + gap
-  const height = Math.max(0, ...ends) + ROW / 2
+  const height = heightAt(size)
+
+  // -- zoom ----------------------------------------------------------------
+  const held = useRef<{ x: number; y: number; across: number; down: number } | 'start' | null>(null)
+  const settle = useRef(0)
+  chart.current = {
+    fit: () => {
+      const { offsetWidth, offsetHeight } = box.current! // as if there were no scroll bars: there will not be
+      for (let z = 1; z > CHART_ZOOMS[0]; z -= 0.01) {
+        const s = sizes(z, byBook)
+        const wide = 64 + 2 * s.SIDE + columns.length * s.COLUMN + (gap ? s.ADD : 140) // the margins in styles.css
+        if (wide <= offsetWidth && 30 + s.HEAD + heightAt(s) + 40 <= offsetHeight) return z
+      }
+      return CHART_ZOOMS[0]
+    },
+    hold: (point) => {
+      if (!box.current || !body.current) return
+      if (point === null) box.current.scrollTo(0, 0)
+      const view = box.current.getBoundingClientRect(),
+        r = body.current.getBoundingClientRect()
+      const { x, y } = point ?? { x: view.x + view.width / 2, y: view.y + view.height / 2 }
+      held.current = point === null ? 'start' : { x, y, across: (x - r.x - SIDE) / COLUMN, down: (y - r.y) / ROW } // in columns and rows
+      box.current.dataset.zooming = '' // no smooth moves now: every turn of the wheel would run after the last
+      clearTimeout(settle.current)
+      settle.current = window.setTimeout(() => delete box.current?.dataset.zooming, 200)
+    },
+  }
+  useEffect(
+    () => () => {
+      chart.current = null
+    },
+    [],
+  )
+  const wheel = useRef<(e: WheelEvent) => void>(null!)
+  wheel.current = (e) => {
+    if (!e.ctrlKey) return
+    e.preventDefault() // or the chart scrolls as well
+    chart.current?.hold({ x: e.clientX, y: e.clientY })
+    setChartZoom(chartZoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))
+  }
+  const hasChart = columns.length > 0
+  useEffect(() => {
+    // Not React's onWheel: that one may not prevent the scrolling.
+    const at = box.current,
+      turn = (e: WheelEvent) => wheel.current(e)
+    at?.addEventListener('wheel', turn, { passive: false })
+    return () => at?.removeEventListener('wheel', turn)
+  }, [hasChart])
+  useLayoutEffect(() => {
+    const at = held.current
+    held.current = null
+    if (!at || !box.current || !body.current) return
+    if (at === 'start') {
+      box.current.scrollTo(0, 0)
+      return // nothing: newer Chromium answers scrollTo with a promise, which React would take for a clean-up
+    }
+    const r = body.current.getBoundingClientRect()
+    box.current.scrollBy(r.x + SIDE + at.across * COLUMN - at.x, r.y + at.down * ROW - at.y)
+  }, [chartZoom])
   const links = overview.links.flatMap((link) => {
     const a = spots.get(link.a),
       b = spots.get(link.b)
-    return a && b ? [{ link, a, b, ...curve(a, b) }] : []
+    return a && b ? [{ link, a, b, ...curve(a, b, chartZoom) }] : []
   })
 
   const connect = (from: string, to: string) => {
@@ -206,7 +290,19 @@ export function Chart({
         </div>
         <OrderMenu />
       </div>
-      <div className={`chart ${draft ? 'drawing' : ''} ${gap ? 'whole' : ''}`} ref={box}>
+      <div
+        className={`chart ${draft ? 'drawing' : ''} ${gap ? 'whole' : ''}`}
+        ref={box}
+        style={
+          {
+            '--dot': `${DOT}px`,
+            '--around': `${Math.max(0, Math.min(8, (ROW - DOT) / 2))}px`,
+            '--portrait': `${size.PORTRAIT}px`,
+            '--name': `${Math.max(11, Math.min(14, 14 * chartZoom))}px`,
+            '--pad': `${Math.max(1, Math.min(8, 8 * chartZoom))}px`,
+          } as any
+        }
+      >
         {!columns.length ? (
           <div className="add-first">{add}</div>
         ) : (
@@ -227,7 +323,7 @@ export function Chart({
                   )}
                 </div>
               ))}
-              <div className="add-next" style={{ left: addAt, width: COLUMN }}>
+              <div className="add-next" style={{ left: addAt, width: ADD }}>
                 {add}
               </div>
             </div>
@@ -268,11 +364,16 @@ export function Chart({
                     <path {...path(d)} />
                   </g>
                 ))}
-                {draft && from && <path className="draft" d={curve(from, target ?? draft.to).d} />}
+                {draft && from && <path className="draft" d={curve(from, target ?? draft.to, chartZoom).d} />}
               </svg>
               {byBook &&
                 order.chapterIds.map((id, i) => (
-                  <span key={id} className="place" style={{ top: i * ROW, lineHeight: `${ROW}px` }}>
+                  <span
+                    key={id}
+                    hidden={i % Math.ceil(15 / ROW) > 0}
+                    className="place"
+                    style={{ top: i * ROW, lineHeight: `${ROW}px` }}
+                  >
                     {i + 1}
                   </span>
                 ))}
@@ -305,7 +406,7 @@ export function Chart({
                     onFocus={() => setDot(chapter.id)}
                     onBlur={() => setDot(null)}
                   >
-                    {row + 1}
+                    {DOT >= 18 && row + 1}
                   </button>
                 )),
               )}
@@ -318,7 +419,7 @@ export function Chart({
                       className="icon-button more"
                       title={`New chapter for ${c.name}`}
                       aria-label={`New chapter for ${c.name}`}
-                      style={{ left: x(i) - 14, top: ends[i] - 14 }}
+                      style={{ left: x(i) - 14, top: endOf(c, size) - 14 }}
                       onClick={() => createChapter({ characterId: c.id, placed: false })}
                     >
                       <Icon name="plus" />

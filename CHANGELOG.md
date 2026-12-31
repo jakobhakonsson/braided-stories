@@ -8,6 +8,8 @@ Newest first. The part about a version is also the text on its download page.
   lists in the Outline and in the left panel, and in Deleted chapters. With a character filter on, only
   the chapters you see are selected.
 - Deleted chapters: restore several at once.
+- Characters: zoom the chart with Ctrl and the scroll wheel, with − and + at the bottom right, or show all
+  of it with "Fit". Names stay readable from far away.
 
 ## 0.18.1
 

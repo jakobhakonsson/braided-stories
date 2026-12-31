@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { bridge, type Chapter } from './api'
 import { useApp } from './context'
-import { stepZoom, ZOOMS } from './format'
+import { CHART_ZOOMS, ZOOMS } from './format'
 import { saveState } from './hub'
 import { Popover } from './Popover'
 import { Icon, IconButton, number, words } from './ui'
@@ -18,7 +18,10 @@ type Props = {
   fullScreen: boolean
   zoom: number
   setZoom: (zoom: number) => void
+  zoomBy: (step: 1 | -1) => void
   fitWidth: () => void
+  /** Only while the chart of the characters is on screen: then the zoom is about that. */
+  fitChart?: () => void
 }
 
 const sum = (chapters: Chapter[]) => chapters.reduce((n, c) => n + c.words, 0)
@@ -34,7 +37,7 @@ function counts({ chapter, view, shown }: Props, all: Chapter[]) {
 }
 
 export function StatusBar(props: Props) {
-  const { writing, fullScreen, zoom, setZoom, fitWidth } = props
+  const { writing, fullScreen, zoom, setZoom, zoomBy, fitWidth, fitChart } = props
   const { overview } = useApp()
   const saving = useSyncExternalStore(saveState.subscribe, saveState.get)
   const size = (close: () => void, name: string, choose: () => void, chosen = false) => (
@@ -65,18 +68,25 @@ export function StatusBar(props: Props) {
           <span className="saved">{saving === 'saved' ? 'Saved' : 'Saving…'}</span>
         </>
       )}
-      {writing && (
+      {(writing || fitChart) && (
         <span className="zoom">
-          <IconButton icon="minus" label="Smaller page (Ctrl+-)" onClick={() => setZoom(stepZoom(zoom, -1))} />
+          {fitChart && (
+            <button type="button" className="fit" title="Show the whole chart" onClick={fitChart}>
+              Fit
+            </button>
+          )}
+          <IconButton icon="minus" label="Zoom out (Ctrl+-)" onClick={() => zoomBy(-1)} />
           <Popover buttonClass="percent" label="Zoom" button={`${Math.round(zoom * 100)}%`}>
             {(close) => (
               <>
-                {size(close, 'Fit page width', fitWidth)}
-                {ZOOMS.map((z) => size(close, `${Math.round(z * 100)}%`, () => setZoom(z), z === zoom))}
+                {fitChart ? size(close, 'Fit the whole chart', fitChart) : size(close, 'Fit page width', fitWidth)}
+                {(fitChart ? CHART_ZOOMS : ZOOMS).map((z) =>
+                  size(close, `${Math.round(z * 100)}%`, () => setZoom(z), z === zoom),
+                )}
               </>
             )}
           </Popover>
-          <IconButton icon="plus" label="Larger page (Ctrl++)" onClick={() => setZoom(stepZoom(zoom, 1))} />
+          <IconButton icon="plus" label="Zoom in (Ctrl++)" onClick={() => zoomBy(1)} />
         </span>
       )}
       <IconButton

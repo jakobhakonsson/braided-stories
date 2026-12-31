@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor, JSONContent } from '@tiptap/react'
 import { bridge, store, type Character, type Overview, type Rearranged } from './api'
 import { drawComments, markForComment } from './comments'
-import { AppContext, type App as AppApi } from './context'
+import { AppContext, type App as AppApi, type ChartHandle } from './context'
 import {
   editorFor,
   load,
@@ -34,7 +34,7 @@ import type { ImportFile } from './importing'
 import { MenuBar, TopStrip, useDark } from './MenuBar'
 import { Pane, type Hold, type PaneHandle } from './Pane'
 import { Sidebar } from './Sidebar'
-import { clampZoom, pageStyle, stepZoom } from './format'
+import { CHART_ZOOMS, clampChartZoom, clampZoom, pageStyle, stepZoom } from './format'
 import { SplitDialog } from './SplitDialog'
 import { chapterLines, cut, join } from './splitting'
 import { StatusBar } from './StatusBar'
@@ -73,6 +73,13 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const [toastState, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
   const active = useRef<Editor | null>(null)
   const [editor, setEditor] = useState<Editor | null>(null) // the same one, for the toolbar
+  const chart = useRef<ChartHandle | null>(null)
+  const [chartZoom, setChartZoomState] = useState<number>(clampChartZoom(settings.chartZoom ?? 1))
+  const showChartAt = (z: number) => {
+    const next = clampChartZoom(z)
+    setChartZoomState(next)
+    void bridge.setSetting('chartZoom', next)
+  }
   const [zoom, setZoomState] = useState<number>(clampZoom(settings.zoom ?? 1))
   const [pageTheme, setPageTheme] = useState<'light' | 'dark' | null>(settings.page ?? null) // null: same as the rest of the app
   const appIsDark = useDark()
@@ -384,6 +391,9 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     toast,
     chooseOrder,
     chartBy,
+    chart,
+    chartZoom,
+    setChartZoom: showChartAt,
     setChartBy: (by) => {
       setChartBy(by)
       void bridge.setSetting('chartBy', by)
@@ -441,6 +451,20 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     void bridge.setSetting('zoom', next)
   }
   /** The page is 210 mm wide, which is 794 screen dots at 100%. */
+  const setChartZoom = (z: number) => {
+    chart.current?.hold()
+    showChartAt(z)
+  }
+  const fitChart = () => {
+    if (!chart.current) return
+    const z = chart.current.fit()
+    chart.current.hold(null)
+    showChartAt(z)
+  }
+  const inChart = focused.view.kind === 'characters'
+  /** One step, or without a direction back to 100%. For the page, or for the chart when that is on screen. */
+  const zoomBy = (step: 1 | -1 | 0) =>
+    inChart ? setChartZoom(step ? stepZoom(chartZoom, step, CHART_ZOOMS) : 1) : setZoom(step ? stepZoom(zoom, step) : 1)
   const fitWidth = () => setZoom(((handles.current.get(focused.key)?.root?.clientWidth ?? 842) - 48) / 794)
   // The list of chapters and the formatting are for writing. The outline and the chart show the same chapters themselves.
   const writing = panes.some((p) => !['board', 'characters'].includes(p.view.kind))
@@ -489,9 +513,9 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     'new-chapter': newChapter,
     'toggle-sidebar': toggleSidebar,
     'full-screen': setFullScreen,
-    'zoom-in': () => setZoom(stepZoom(zoom, 1)),
-    'zoom-out': () => setZoom(stepZoom(zoom, -1)),
-    'zoom-reset': () => setZoom(1),
+    'zoom-in': () => zoomBy(1),
+    'zoom-out': () => zoomBy(-1),
+    'zoom-reset': () => zoomBy(0),
     'page-theme': () => setPageDark(!pageIsDark),
     'page-follows': () => setPageTheme(null),
     split,
@@ -577,7 +601,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
         className={`app ${writing ? 'writing' : ''} ${cutting && hasText ? 'cutting' : ''} ${writing && sidebar && !fullScreen ? 'with-sidebar' : ''} ${fullScreen ? 'full' : ''} page-${pageIsDark ? 'dark' : 'light'}`}
         style={pageStyle(overview.format, zoom)}
         onWheel={(e) => {
-          if (e.ctrlKey) setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))
+          if (e.ctrlKey && !inChart) setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))
         }}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && fullScreen && !finding) bridge.toggleFullScreen()
@@ -676,8 +700,10 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
             shown={inView}
             writing={writing}
             fullScreen={fullScreen}
-            zoom={zoom}
-            setZoom={setZoom}
+            zoom={inChart ? chartZoom : zoom}
+            setZoom={inChart ? setChartZoom : setZoom}
+            zoomBy={zoomBy}
+            fitChart={inChart ? fitChart : undefined}
             fitWidth={fitWidth}
           />
         </main>

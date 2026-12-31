@@ -29,9 +29,10 @@ export const pageStyle = (format: Format, zoom: number) =>
   }) as React.CSSProperties
 
 export const ZOOMS = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
+/** The chart of the characters goes further out, to show a whole novel at once. */
+export const CHART_ZOOMS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.75, 0.9, 1, 1.25, 1.5]
+export const clampChartZoom = (z: number) => Math.min(1.5, Math.max(CHART_ZOOMS[0], Math.round(z * 100) / 100))
 export const clampZoom = (z: number) => Math.min(3, Math.max(0.5, Math.round(z * 100) / 100))
 /** The next step up or down from any zoom, including odd ones left by "fit width". */
-export const stepZoom = (z: number, direction: 1 | -1) =>
-  direction > 0
-    ? (ZOOMS.find((x) => x > z + 0.001) ?? clampZoom(z + 0.25))
-    : (ZOOMS.findLast((x) => x < z - 0.001) ?? clampZoom(z - 0.1))
+export const stepZoom = (z: number, direction: 1 | -1, steps = ZOOMS) =>
+  direction > 0 ? (steps.find((x) => x > z + 0.001) ?? z + 0.25) : (steps.findLast((x) => x < z - 0.001) ?? z - 0.1)
