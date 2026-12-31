@@ -1,16 +1,16 @@
 {
   "name": "braid",
   "productName": "Braid",
-  "version": "0.20.1",
+  "version": "0.20.2",
   "description": "A small, local writing app for novels with several point-of-view characters",
   "author": "Braid",
-  "license": "UNLICENSED",
+  "license": "GPL-3.0-only",
   "private": true,
   "main": "electron/main.js",
   "scripts": {
     "start": "vite build && electron .",
-    "build": "tsc --noEmit && vite build",
-    "test": "node --test test/bdic.test.js test/store.test.js test/splitting.test.js test/copies.test.js test/projects.test.js test/untrusted.test.js test/changelog.test.js test/proofreading.test.js test/searching.test.js",
+    "build": "tsc --noEmit && vite build && node build/notices.js",
+    "test": "node --test test/bdic.test.js test/store.test.js test/splitting.test.js test/copies.test.js test/projects.test.js test/untrusted.test.js test/changelog.test.js test/notices.test.js test/proofreading.test.js test/searching.test.js",
     "test:app": "vite build && node test/app.e2e.mjs && node test/arrange.e2e.mjs && node test/large.e2e.mjs && node test/inout.e2e.mjs && node test/board.e2e.mjs && node test/several.e2e.mjs && node test/format.e2e.mjs && node test/comments.e2e.mjs && node test/suggestions.e2e.mjs && node test/replace.e2e.mjs && node test/characters.e2e.mjs && node test/split.e2e.mjs && node test/spelling.e2e.mjs",
     "dist": "npm run build && electron-builder --win --x64 --publish never"
   },
@@ -44,7 +44,8 @@
     "files": [
       "electron/**",
       "dist/**",
-      "package.json"
+      "package.json",
+      "LICENSE"
     ],
     "electronLanguages": [
       "en-US"
@@ -68,7 +69,17 @@
       "provider": "github",
       "owner": "jakobhakonsson",
       "repo": "braided-stories"
-    }
+    },
+    "extraFiles": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.Braid.txt"
+      },
+      {
+        "from": "dist/third-party.txt",
+        "to": "LICENSES.others.txt"
+      }
+    ]
   },
   "dependencies": {
     "docx": "^9.22.0",
@@ -76,5 +87,9 @@
     "hunspell-wasm": "0.3.0",
     "jszip": "^3.10.2",
     "mammoth": "^1.13.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jakobhakonsson/braided-stories.git"
   }
 }

@@ -19,7 +19,7 @@ const random = (n) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n
 const WORDS = 'snow river door letter kitchen bell salt morning road north winter candle horse shadow window stone bread silence hand voice garden smoke iron sister water glass field crow lamp ash'.split(' ')
 const ODD = ['“You were supposed to be dead,” he said.', 'It’s—no, it was—over…', 'Æbler og øl på Åsen, sagde Søren.', 'Café, naïve, Zoë.', 'He paused.  Two spaces, as some of us type.', 'A non\u00a0breaking space.', 'Dr. No & <Sons> "straight" \'quotes\'', '1. Not a list', '- Not a list either', '😀 and 北京', 'x'.repeat(120)]
 const CHAPTERS = 12, PARAGRAPHS = 45
-const book = Object.fromEntries(['Anna', 'Bran', 'Cleo', 'Dagny', 'Eddie'].map((name) => [name, Array.from({ length: CHAPTERS }, (_c, c) => Array.from({ length: PARAGRAPHS }, (_p, p) => {
+const book = Object.fromEntries(['Anna', 'Bran', 'Cleo', 'Dagny', 'Eskil'].map((name) => [name, Array.from({ length: CHAPTERS }, (_c, c) => Array.from({ length: PARAGRAPHS }, (_p, p) => {
   const id = `${name[0]}${c}p${p}`
   if (p % 7 === 3) return `${id} ${ODD[random(ODD.length)]}`
   return `${id} ${Array.from({ length: 25 + random(45) }, () => WORDS[random(WORDS.length)]).join(' ')}.`
@@ -38,7 +38,7 @@ await wordFile('Anna', (c) => [new Paragraph({ text: `Anna’s title ${c + 1}`, 
 await wordFile('Bran', (c) => [new Paragraph(`Chapter ${c + 1}`)])
 await wordFile('Cleo', (c) => (c ? [new Paragraph({ children: [new PageBreak()] })] : []))
 await wordFile('Dagny', () => [])
-fs.writeFileSync(f('Eddie.txt'), book.Eddie.map((chapter, c) => `Chapter ${c + 1}\r\n\r\n${chapter.join('\r\n\r\n')}`).join('\r\n\r\n'))
+fs.writeFileSync(f('Eskil.txt'), book.Eskil.map((chapter, c) => `Chapter ${c + 1}\r\n\r\n${chapter.join('\r\n\r\n')}`).join('\r\n\r\n'))
 
 // -- what is in Braid now ------------------------------------------------------
 const textOf = (n) => n.text ?? (n.type === 'hardBreak' ? '\n' : (n.content ?? []).map(textOf).join(''))
@@ -52,17 +52,17 @@ let run = await start(data); let { page, app } = run
 const menu = (label) => app.evaluate(({ Menu }, l) => { for (const m of Menu.getApplicationMenu().items) for (const i of m.submenu.items) if (i.label === l) return void i.click() }, label)
 const nextOpen = (paths) => app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: p }) }, paths)
 
-await nextOpen(Object.keys(book).map((n) => f(n + (n === 'Eddie' ? '.txt' : '.docx')))); await menu('Import…')
+await nextOpen(Object.keys(book).map((n) => f(n + (n === 'Eskil' ? '.txt' : '.docx')))); await menu('Import…')
 await page.waitForSelector('.import-file:nth-of-type(5) li', { timeout: 30000 })
 assert.deepEqual(await page.$$eval('.import-file', (s) => s.map((x) => [x.querySelector('input').value, x.querySelector('select').value, x.querySelectorAll('li').length])),
-  [['Anna', 'headings', 12], ['Bran', 'chapterLines', 12], ['Cleo', 'pageBreaks', 12], ['Dagny', 'none', 1], ['Eddie', 'chapterLines', 12]])
+  [['Anna', 'headings', 12], ['Bran', 'chapterLines', 12], ['Cleo', 'pageBreaks', 12], ['Dagny', 'none', 1], ['Eskil', 'chapterLines', 12]])
 await page.click('.modal .primary'); await page.waitForSelector('.modal', { state: 'detached', timeout: 30000 }); await wait(800)
 await page.evaluate(() => 0)
 { // the empty chapter a new project starts with has made room
   assert.equal(all().length, 49)
 }
 everything('after the import')
-for (const name of ['Anna', 'Bran', 'Cleo', 'Eddie']) all().filter((c) => c.name === name).forEach((c, i) => same(blocks(c.content), book[name][i], `${name}, chapter ${i + 1}`))
+for (const name of ['Anna', 'Bran', 'Cleo', 'Eskil']) all().filter((c) => c.name === name).forEach((c, i) => same(blocks(c.content), book[name][i], `${name}, chapter ${i + 1}`))
 step('five files in, 49 chapters, every paragraph is there, in its place')
 
 // -- the scissors on Dagny's one long text ----------------------------------------

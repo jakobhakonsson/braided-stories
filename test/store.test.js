@@ -36,13 +36,13 @@ test('the first line of a chapter skips what is empty, and stays short', () => {
   store.saveContent(id, doc('word '.repeat(500)))
   assert.equal(store.glance([id])[id].line.length, 400)
   // A heading that says what the card says already
-  const pretty = store.createCharacter('Miss Pretty'); store.updateChapter(id, { characterId: pretty, title: 'The heist' })
-  for (const heading of ['1. Miss Pretty', 'Miss Pretty', 'Chapter 3', 'IV', '12', 'Chapter Two: The heist', 'miss pretty']) {
-    store.saveContent(id, doc(heading, 'She was not like most.')); assert.equal(store.glance([id])[id].line, 'She was not like most.', heading)
+  const pretty = store.createCharacter('Aunt Maud'); store.updateChapter(id, { characterId: pretty, title: 'The ferry' })
+  for (const heading of ['1. Aunt Maud', 'Aunt Maud', 'Chapter 3', 'IV', '12', 'Chapter Two: The ferry', 'aunt maud']) {
+    store.saveContent(id, doc(heading, 'The rain had stopped.')); assert.equal(store.glance([id])[id].line, 'The rain had stopped.', heading)
   }
-  store.saveContent(id, doc('Miss Pretty was late.', 'Again.')); assert.equal(store.glance([id])[id].line, 'Miss Pretty was late. Again.')
+  store.saveContent(id, doc('Aunt Maud was late.', 'Again.')); assert.equal(store.glance([id])[id].line, 'Aunt Maud was late. Again.')
   store.saveContent(id, doc('I was late.')); assert.equal(store.glance([id])[id].line, 'I was late.')
-  store.saveContent(id, doc('Miss Pretty')); assert.equal(store.glance([id])[id].line, 'Miss Pretty', 'when there is nothing else')
+  store.saveContent(id, doc('Aunt Maud')); assert.equal(store.glance([id])[id].line, 'Aunt Maud', 'when there is nothing else')
 })
 
 test('older versions: every five minutes, and before any large deletion', () => {

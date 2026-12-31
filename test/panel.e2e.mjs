@@ -5,10 +5,10 @@ import path from 'node:path'
 import { newFolder, quit, start, wait } from './harness.mjs'
 const { Store } = createRequire(import.meta.url)('../electron/store.js')
 const data = newFolder(), store = new Store(path.join(data, 'novel.db'), { create: true })
-const order = store.overview().orders[0].id, first = store.overview().chapters[0].id, eddie = store.createCharacter('Eddie')
+const order = store.overview().orders[0].id, first = store.overview().chapters[0].id, eskil = store.createCharacter('Eskil')
 for (let i = 1; i < 9; i++) store.createCharacter(`Person ${i}`)
 const text = (t) => ({ type: 'doc', content: [{ type: 'paragraph', content: t ? [{ type: 'text', text: t }] : [] }] })
-const make = (t, orderId, title = '') => { const id = store.createChapter({ characterId: eddie, orderId, title }); store.saveContent(id, text(t)); return id }
+const make = (t, orderId, title = '') => { const id = store.createChapter({ characterId: eskil, orderId, title }); store.saveContent(id, text(t)); return id }
 for (let i = 0; i < 20; i++) make(`In the book, number ${i}.`, order)
 const loose = Array.from({ length: 12 }, (_x, i) => make(i ? `Beginning number ${i}, which goes on for a while.` : '', null, i === 1 ? 'The storm' : ''))
 store.deleteChapter(first); store.close()

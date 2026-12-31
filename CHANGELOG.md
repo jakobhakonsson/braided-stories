@@ -2,6 +2,11 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.20.2
+
+- Braid is open source, under the GNU General Public License, version 3: anyone may use, study, change and
+  share it. The licenses of Braid and of everything it is made with are installed beside it.
+
 ## 0.20.1
 
 - Misspelled words are underlined in any look. The line used to disappear when you made existing text

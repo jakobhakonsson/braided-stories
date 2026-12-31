@@ -5,7 +5,7 @@ import path from 'node:path'
 import { command, newFolder, quit, start, wait } from './harness.mjs'
 const { Store } = createRequire(import.meta.url)('../electron/store.js')
 const data = newFolder(), store = new Store(path.join(data, 'novel.db'), { create: true })
-const order = store.overview().orders[0].id, names = ['Eddie', 'Margarethe', 'Bran', 'Cleo', 'Dagny Holm', 'Åse', 'Simon and Ruth', 'Gudrun', 'Henrik', 'The Overseer']
+const order = store.overview().orders[0].id, names = ['Eskil', 'Margarethe', 'Bran', 'Cleo', 'Dagny Holm', 'Åse', 'Tove and Birk', 'Gudrun', 'Henrik', 'The Innkeeper']
 const people = names.map((n) => store.createCharacter(n)), first = store.overview().chapters[0].id
 const made = Array.from({ length: 60 }, (_x, i) => store.createChapter({ characterId: people[(i * 7) % 10], orderId: i < 50 ? order : null, title: `Chapter ${i}` }))
 store.deleteChapter(first); store.createLink(made[0], made[14], 'They meet'); store.createLink(made[3], made[25]); store.close()
@@ -31,7 +31,7 @@ console.log('✓ Ctrl and the wheel zoom around the pointer, and − and + work'
 // Everything still works from further out
 await page.click('.switch button:text-is("By character")'); await wait(300); await page.click('.fit'); await wait(300)
 const [a, b] = [await middle(1), await middle(4)]; await page.mouse.move(...a); await page.mouse.down(); await page.mouse.move(...b, { steps: 6 }); await page.mouse.up(); await page.waitForSelector('.note-editor'); assert.equal(await page.locator('.link').count(), 3); await page.keyboard.press('Escape')
-await page.click('.person:has-text("Eddie")'); await page.waitForSelector('.profile'); await wait(400); assert.equal(await page.$eval('.head.open', (h) => h.offsetWidth), 420); await shot('14-open'); await page.keyboard.press('Escape')
+await page.click('.person:has-text("Eskil")'); await page.waitForSelector('.profile'); await wait(400); assert.equal(await page.$eval('.head.open', (h) => h.offsetWidth), 420); await shot('14-open'); await page.keyboard.press('Escape')
 // In the outline, the same people as a filter: names in full, on as many rows as that takes
 await page.click('.tabs button:text-is("Outline")'); await page.waitForSelector('.totals'); await page.waitForFunction(() => /characters with spaces/.test(document.querySelector('.totals').textContent)); assert.match(await page.textContent('.totals'), /^50 chapters · 0 words · 0 characters with spaces$/)
 assert.deepEqual(await page.$$eval('.filter span', (all) => all.filter((s) => s.scrollWidth > s.clientWidth).map((s) => s.textContent)), []); assert.ok((await page.locator('.filter').boundingBox()).height > 50); await shot('14-outline'); await page.click('.tabs button:text-is("Characters")'); await page.waitForSelector('.dot')
