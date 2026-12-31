@@ -97,12 +97,12 @@ export function Board({
             <button
               key={o.id}
               type="button"
+              style={accent(overview.characters.find((c) => c.id === o.id)?.colour)}
               aria-pressed={on.includes(o.id)}
               title={o.name}
               aria-label={`${o.name}, ${o.count}`}
               onClick={() => choose(on.includes(o.id) ? on.filter((id) => id !== o.id) : [...on, o.id])}
             >
-              <Badge id={o.id} />
               <span>{o.name}</span>
               <small>{o.count}</small>
             </button>

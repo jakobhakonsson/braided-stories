@@ -88,6 +88,9 @@ for (const mode of ['light', 'dark']) {
       const back = getComputedStyle(card).backgroundColor, own = getComputedStyle(badge)
       if (own.backgroundColor === 'rgba(0, 0, 0, 0)') throw new Error('no circle in ' + name)
       all.push([contrast(getComputedStyle(chip).color, back), name], [contrast(own.color, own.backgroundColor) + 1.5, name + ' letter'])
+      const tag = document.querySelectorAll('.filter button')[1], normal = tag.getAttribute('style'); for (const [k, v] of Object.entries(style)) tag.style.setProperty(k, v)
+      for (const on of ['false', 'true']) { tag.setAttribute('aria-pressed', on); const t = getComputedStyle(tag); all.push([contrast(t.color, t.backgroundColor), name + (on === 'true' ? ' chosen tag' : ' tag')]) }
+      tag.setAttribute('aria-pressed', 'false'); tag.setAttribute('style', normal)
       if (contrast(own.backgroundColor, back) < 1.3 && /rgba\(0, 0, 0, 0\)/.test(own.boxShadow)) all.push([0, name + ' cannot be seen'])
     }
     card.setAttribute('style', was); badge.setAttribute('style', inner); delete card.dataset.selected

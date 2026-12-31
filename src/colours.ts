@@ -39,6 +39,7 @@ const WHITE = parse('#ffffff'),
 // The backgrounds that are hardest to read on, see styles.css: the desk in light mode, a selected card in dark mode.
 const LIGHT = parse('#e4e7ee'),
   DARK = parse('#2b313f')
+const DUSK = parse('#1d1d21') // under the tags in dark mode, a little lighter than the desk, so that a black one shows
 /** Hardly different from a card, a selected card, or the desk under them. */
 const lost = (colour: RGB, backgrounds: string[]) => backgrounds.some((b) => contrast(colour, parse(b)) < 1.4)
 
@@ -54,7 +55,7 @@ function readable(colour: RGB, background: RGB, towards: RGB, start: number) {
 const known = new Map<string, CSSProperties>()
 /**
  * The CSS variables for everything in a character's colour: `--accent` is exactly that colour, `--on-accent`
- * is for letters on it and `--accent-text` for text in it. `--accent-rim` is a thin outline, only there when
+ * is for letters on it (`--on-accent-small` for whole words, which need more contrast) and `--accent-text` for text in it. `--accent-rim` is a thin outline, only there when
  * the colour would vanish in the background, and `--accent-line` is for thin lines, which cannot have one.
  */
 export function accent(colour: string | null | undefined): CSSProperties | undefined {
@@ -63,9 +64,14 @@ export function accent(colour: string | null | undefined): CSSProperties | undef
     const c = parse(colour)
     const [onLight, onDark] = [readable(c, LIGHT, BLACK, 0.15), readable(c, DARK, WHITE, 0.3)]
     const [lostOnLight, lostOnDark] = [lost(c, ['#ffffff', '#e4e7ee']), lost(c, ['#26262a', '#0f0f11', '#2b313f'])]
+    // A tag: a pale tint, or a dark one in dark mode, with the name in the same colour.
+    const [pale, deep] = [mix(WHITE, c, 0.2), mix(DUSK, c, 0.26)]
     known.set(colour, {
       '--accent': colour,
       '--on-accent': contrast(c, WHITE) >= 3 ? '#fff' : '#1b1b1f',
+      '--on-accent-small': contrast(c, WHITE) >= 4.5 ? '#fff' : '#000',
+      '--tag': `light-dark(${css(pale)}, ${css(deep)})`,
+      '--tag-text': `light-dark(${readable(c, pale, BLACK, 0.2)}, ${readable(c, deep, WHITE, 0.3)})`,
       '--accent-text': `light-dark(${onLight}, ${onDark})`,
       '--accent-rim': `light-dark(${lostOnLight ? '#0000004d' : 'transparent'}, ${lostOnDark ? '#ffffff66' : 'transparent'})`,
       '--accent-line': `light-dark(${lostOnLight ? onLight : colour}, ${lostOnDark ? onDark : colour})`,
