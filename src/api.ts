@@ -112,6 +112,8 @@ type Store = {
       chapters: { id: string; content: JSONContent }[]
     },
   ): number
+  /** Answers with how they were, for undoing it the same way. */
+  replaceTexts(chapters: { id: string; content: JSONContent }[]): { id: string; content: JSONContent }[]
   decide(ids: string[], decided: Suggestion['decided']): void
   /** Answers with what undoAccept needs. */
   acceptIn(chapters: { id: string; content: JSONContent }[], ids: string[]): object

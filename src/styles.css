@@ -523,9 +523,29 @@ button.person:hover, button.add-character:hover { background: var(--hover); }
 .popover input { width: 100%; background: none; border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; margin-top: 3px; outline-offset: 0; }
 .option input { margin: 0; }
 
-.find { position: absolute; z-index: 5; top: calc(var(--head) + 6px); right: 20px; display: flex; align-items: center; gap: 2px; background: var(--raised); border: 1px solid var(--edge); border-radius: 9px; padding: 4px; box-shadow: 0 6px 24px #00000026; }
-.find input { width: 190px; border: 0; background: none; outline: 0; padding: 4px 8px; }
-.find .count { color: var(--soft); min-width: 60px; text-align: right; padding-right: 6px; font-variant-numeric: tabular-nums; }
+.find { position: absolute; z-index: 5; top: calc(var(--head) + 6px); right: 20px; width: 440px; max-width: calc(100% - 40px); background: var(--raised); border: 1px solid var(--edge); border-radius: 9px; padding: 4px; box-shadow: 0 6px 24px #00000026; }
+.find .line { display: flex; align-items: center; gap: 2px; }
+.find .line input { flex: 1; min-width: 0; border: 0; background: none; outline: 0; padding: 4px 8px; }
+.find .count { color: var(--soft); min-width: 60px; text-align: right; padding-right: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.find .step { flex: none; border-radius: 6px; padding: 5px 9px; }
+.find .step:hover:enabled { background: var(--hover); }
+.find .step:disabled { color: var(--soft); opacity: .6; }
+.find.unfolded { padding: 10px 12px 12px; }
+.find.unfolded .line { gap: 4px; margin-bottom: 8px; }
+.find.unfolded .line input { border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; }
+.find.unfolded .line input:focus { border-color: var(--soft); }
+.find.unfolded .count { display: none; }
+.find .line:nth-child(2) { padding-left: 34px; }
+.find .scope { padding-left: 34px; justify-content: space-between; gap: 12px; }
+.find .scope .hint { font-variant-numeric: tabular-nums; text-align: right; }
+.find .options { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 8px 22px; padding: 6px 0 0 34px; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 2px; }
+.find .scope select { border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; background: var(--raised); color: inherit; font: inherit; }
+.find .options label { display: flex; white-space: nowrap; align-items: center; gap: 8px; }
+.find .link { justify-self: start; text-decoration: underline; color: var(--soft); }
+.find dl { margin: 10px 0 0; padding-left: 34px; color: var(--soft); }
+.find dl div { display: flex; gap: 12px; padding: 2px 0; }
+.find dt { width: 96px; flex: none; color: var(--ink); font-family: Consolas, monospace; }
+.find dd { margin: 0; }
 
 .modal { outline: 0; background: var(--raised); color: var(--ink); border: 1px solid var(--edge); border-radius: 12px; padding: 0; width: min(460px, 92vw); max-height: 84vh; box-shadow: 0 20px 60px #0000004d; }
 .modal[open] { display: flex; flex-direction: column; }

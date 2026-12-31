@@ -503,3 +503,21 @@ test('fast enough to look again at every letter you type', () => {
   assert.ok(each < 60, `${each} ms, with ${suggestions.length} suggestions`)
   console.log(`# ${each.toFixed(1)} ms with ${suggestions.length} suggestions in 6,000 words`)
 })
+
+test('replacing a word everywhere leaves suggestions about other words where they belong', () => {
+  const S = P.flatten(node(lines('Anna saw the light, and Anna ran.', 'Bran saw Anna go out.')))
+  const F = P.flatten(node(lines('Anna saw the lamp, and Anna ran.', 'Bran saw Eva go out.')))
+  const suggestions = P.differences(S.text, F.text, true).map((c, i) => ({
+    id: String(i),
+    from: c.from,
+    to: c.to,
+    runs: P.runsBetween(F, c.at, c.until),
+    decided: null,
+  }))
+  const states = (...now) => P.locate(S, P.flatten(node(lines(...now))), suggestions).map((p) => p.state)
+  assert.deepEqual(states('Anna saw the light, and Anna ran.', 'Bran saw Anna go out.'), ['open', 'open'])
+  // "Bran" to "Bo", next to both
+  assert.deepEqual(states('Anna saw the light, and Anna ran.', 'Bo saw Anna go out.'), ['open', 'open'])
+  // "Anna" to "Maja": the first still fits, the second is about a word that is gone
+  assert.deepEqual(states('Maja saw the light, and Maja ran.', 'Bran saw Maja go out.'), ['open', 'lost'])
+})

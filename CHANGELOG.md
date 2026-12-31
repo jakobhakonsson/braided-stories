@@ -2,6 +2,15 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.20.0
+
+- Find and replace, with Ctrl+H, or the arrow in the Find box. Replace one at a time, or all of them.
+- Options: match case, whole words only, ignore accents, and regular expressions with a short help.
+- Choose where to look: this chapter, the whole book, or all chapters, also those not in the book.
+- Replacing all is undone with one Ctrl+Z, and every chapter keeps an older version from before.
+- Ctrl+F starts with the words you have selected, and Esc closes it from anywhere in the text.
+- Older versions of a chapter are now opened with Ctrl+Alt+H.
+
 ## 0.19.0
 
 - Let others suggest changes: File, "Export for suggestions…" makes a Word file, with a message to send

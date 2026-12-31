@@ -17,6 +17,7 @@ import {
 } from '@tiptap/extension-typography'
 import { CommentMark } from './comments'
 import { isMirrored } from './hub'
+import { matchesIn, type Search } from './searching'
 
 const SmartPunctuation = Extension.create({
   name: 'smartPunctuation',
@@ -24,34 +25,22 @@ const SmartPunctuation = Extension.create({
 })
 
 // -- find --------------------------------------------------------------------
+// What is searched for (searching.ts) is the same in all open chapters, and drawn in each.
 const findKey = new PluginKey<DecorationSet>('find')
-let pattern: RegExp | null = null
-
-export function setQuery(query: string) {
-  const source = query
-    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    .replace(/['‘’]/g, "['‘’]")
-    .replace(/["“”]/g, '["“”]')
-  pattern = query ? new RegExp(source, 'giu') : null
-}
-
-export function findMatches(doc: Node) {
-  const found: { from: number; to: number }[] = []
-  if (!pattern) return found
-  doc.descendants((node, pos) => {
-    if (!node.isTextblock) return
-    const text = node.textBetween(0, node.content.size, undefined, '\ufffc')
-    for (const match of text.matchAll(pattern!))
-      found.push({ from: pos + 1 + match.index, to: pos + 1 + match.index + match[0].length })
-  })
-  return found
+let search: Search | null = null
+let whenTyped = () => {}
+export const setSearch = (next: Search | null, onTyped = () => {}) => {
+  search = next
+  whenTyped = onTyped
 }
 
 const highlight = (doc: Node) =>
-  DecorationSet.create(
-    doc,
-    findMatches(doc).map((m) => Decoration.inline(m.from, m.to, { class: 'found' })),
-  )
+  search
+    ? DecorationSet.create(
+        doc,
+        matchesIn(search, doc).map((m) => Decoration.inline(m.from, m.to, { class: 'found' })),
+      )
+    : DecorationSet.empty
 export const refreshFind = findKey
 
 const Find = Extension.create({
@@ -61,7 +50,10 @@ const Find = Extension.create({
       key: findKey,
       state: {
         init: (_config, state) => highlight(state.doc),
-        apply: (tr, old) => (tr.docChanged || tr.getMeta(findKey) ? highlight(tr.doc) : old),
+        apply: (tr, old) => {
+          if (tr.docChanged) whenTyped()
+          return tr.docChanged || tr.getMeta(findKey) ? highlight(tr.doc) : old
+        },
       },
       props: { decorations: (state) => findKey.getState(state) },
     }),

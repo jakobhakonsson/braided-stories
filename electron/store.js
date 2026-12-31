@@ -704,6 +704,14 @@ class Store {
       id,
     )
   }
+  /** Changes several texts, all or none. Answers with how they were, which is also what undoes it. */
+  replaceTexts(chapters) {
+    return this.write(() => {
+      const before = chapters.map(({ id }) => ({ id, content: this.content(id) }))
+      for (const c of chapters) this.replaceContent(c.id, c.content)
+      return before
+    })
+  }
   /** `decided` is 'accepted', 'rejected', or null to open them again. */
   decide(ids, decided) {
     this.write(() => {
@@ -714,15 +722,14 @@ class Store {
   /** Stores chapters with many suggestions put in at once. Answers with how it was, for `undoAccept`. */
   acceptIn(chapters, ids) {
     return this.write(() => {
-      const before = chapters.map(({ id }) => ({ id, content: this.content(id) }))
-      for (const c of chapters) this.replaceContent(c.id, c.content)
+      const before = this.replaceTexts(chapters)
       this.decide(ids, 'accepted')
       return { chapters: before, ids }
     })
   }
   undoAccept({ chapters, ids }) {
     this.write(() => {
-      for (const c of chapters) this.replaceContent(c.id, c.content)
+      this.replaceTexts(chapters)
       this.decide(ids, null)
     })
   }

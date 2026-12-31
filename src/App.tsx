@@ -30,7 +30,7 @@ import {
 } from './hub'
 import { BinDialog, DeleteCharacterDialog, VersionsDialog } from './Dialogs'
 import { ExportDialog } from './ExportDialog'
-import { FindBar } from './FindBar'
+import { FindBar, type Finding } from './FindBar'
 import { ImportDialog } from './ImportDialog'
 import type { ImportFile } from './importing'
 import { MenuBar, TopStrip, useDark } from './MenuBar'
@@ -78,7 +78,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const [forProof, setForProof] = useState(false) // the export dialog, opened to send a text to a proofreader
   const [proof, setProof] = useState<Proof | null>(null)
   const exportSettings = useRef(settings.export)
-  const [finding, setFinding] = useState(false)
+  const [finding, setFinding] = useState<Finding | null>(null)
   const [toastState, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
   const active = useRef<Editor | null>(null)
   const [editor, setEditor] = useState<Editor | null>(null) // the same one, for the toolbar
@@ -192,7 +192,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     setPanes((all) => all.map((p) => (p.key === key ? { ...p, ...fields } : p)))
   const show = (key: number, view: View) => {
     change(key, { view, current: view.kind === 'chapter' ? view.id : null })
-    setFinding(false)
+    setFinding(null)
   }
   /** Scroll once the document has been drawn with the new chapter in it. */
   const scrollSoon = (key: number, id: string, focus = false, hold?: Hold) =>
@@ -312,6 +312,25 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     setStarting(false)
     suggesting.step(1)
   }, [starting, suggesting.open.length])
+  /** Changes the text of several chapters at once. How they were is kept as an older version of each. */
+  const replaceAll: Parameters<typeof FindBar>[0]['onReplaceAll'] = (ids, change) =>
+    act(async () => {
+      let total = 0
+      const before = await rearrange(ids, async () => {
+        const changed = []
+        for (const id of ids) {
+          const { content, count } = await change(await store.content(id))
+          total += count
+          changed.push({ id, content })
+        }
+        return store.replaceTexts(changed)
+      })
+      undoable(
+        `Replaced ${total.toLocaleString('en')}${ids.length > 1 ? ` in ${ids.length} chapters` : ''}`,
+        () => rearrange(ids, () => store.replaceTexts(before)),
+        true,
+      )
+    })
   const undoRearranged = (ids: string[], before: Rearranged) => () => rearrange(ids, () => store.undoRearrange(before))
   const nameOwner = (id: string) => places.get(id)?.owner ?? undefined
   /** Cuts a chapter before the blocks in `at`. `many`: from the dialog, so it stays where you are. `held`: with the scissors, so the page does not move under the pointer. */
@@ -580,9 +599,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       setShowResolved(!showResolved)
       toast(showResolved ? 'Resolved comments are hidden' : 'Showing resolved comments')
     },
-    find: () => {
-      if (!['board', 'characters'].includes(focused.view.kind)) setFinding(true)
-    },
+    find: () => find(false),
+    replace: () => find(true),
     'comment-here': (at) => {
       // on what is selected, or else on the word that was clicked
       const found = textAt(at)
@@ -630,12 +648,31 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     redo: () => active.current?.commands.redo(),
     toast: (text) => toast(text),
   }
+  /** Opens Find with what is selected, if that is a word or a few. */
+  function find(unfold: boolean) {
+    if (['board', 'characters'].includes(focused.view.kind)) return
+    const from = active.current?.isDestroyed || (finding && !active.current?.isFocused) ? null : active.current
+    const chosen = from?.state.selection
+    const text =
+      chosen && chosen.$from.sameParent(chosen.$to) && chosen.to - chosen.from < 100
+        ? from.state.doc.textBetween(chosen.from, chosen.to)
+        : ''
+    setFinding({ n: (finding?.n ?? 0) + 1, unfold, text })
+  }
   // Listening starts once, but the commands must see the state of now, not of then.
   const latest = useRef(commands)
   latest.current = commands
   useEffect(() => bridge.onCommand((name, value) => latest.current[name]?.(value)), [])
 
   const inView = chaptersIn(focused.view, overview, order)
+  // Where Find can look. "This chapter" is the one you are in when you choose it.
+  const here = chapter ?? inView[0]
+  const scopes = [
+    { kind: 'chapter', name: 'This chapter', ids: here ? [here.id] : [] },
+    ...(focused.view.kind === 'character' ? [{ kind: 'character', name: 'This character', ids: inView.map((c) => c.id) }] : []),
+    { kind: 'book', name: 'The whole book', ids: order.chapterIds },
+    { kind: 'all', name: 'All chapters', ids: [...order.chapterIds, ...unplaced(overview, order).map((c) => c.id)] },
+  ]
   const hasText = panes.some(
     (p) => ['book', 'character', 'chapter'].includes(p.view.kind) && chaptersIn(p.view, overview, order).length > 0,
   )
@@ -660,7 +697,9 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
           if (e.ctrlKey && !inChart) setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Escape' && fullScreen && !finding) bridge.toggleFullScreen()
+          if (e.key !== 'Escape') return
+          if (finding) setFinding(null)
+          else if (fullScreen) bridge.toggleFullScreen()
         }}
       >
         <TopStrip project={settings.project.name} version={settings.version} />
@@ -713,11 +752,23 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
           {finding && (
             <FindBar
               key={focused.key}
-              chapterIds={inView.map((c) => c.id)}
+              finding={finding}
+              scopes={scopes}
+              usual={scopes.findIndex((s) => s.kind === focused.view.kind)}
               pane={() => handles.current.get(focused.key)?.root}
-              reveal={(id) => handles.current.get(focused.key)?.scrollTo(id)}
+              reveal={(id) => {
+                if (inView.some((c) => c.id === id)) return handles.current.get(focused.key)?.scrollTo(id)
+                goTo(id, false)
+                setFinding(finding) // going to another chapter would close it
+              }}
+              onEditor={(next) => {
+                active.current = next
+                setEditor(next)
+              }}
+              onUndo={commands.undo}
+              onReplaceAll={replaceAll}
               onClose={() => {
-                setFinding(false)
+                setFinding(null)
                 active.current?.commands.focus()
               }}
             />

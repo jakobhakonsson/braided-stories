@@ -66,6 +66,7 @@ Every file opens with a few lines on what it is for. In this order, each one bui
 | `lists.tsx` | The three lists of the left panel: their heights, and folding them away |
 | `Characters.tsx`, `Chart.tsx` | The Characters tab: profiles, a dot per chapter, and the lines between them |
 | `comments.ts`, `CommentLayer.tsx` | Comments: a mark in the text, the words in the database |
+| `searching.ts`, `searching.worker.ts`, `FindBar.tsx` | Find and replace. Regular expressions run in the worker, so a slow one cannot freeze Braid. |
 | `proofText.ts` | Compares two texts, first by paragraph and then by word |
 | `proofWord.ts` | Reads a Word file that comes back, with who changed what |
 | `proofreading.ts` | Turns that into suggestions, and finds their place in the text as it is now |
@@ -107,7 +108,8 @@ is synced by OneDrive, the backups are too.
 | New chapter | Ctrl+N |
 | Save (Braid also does this by itself) | Ctrl+S |
 | Find in what is on screen | Ctrl+F |
-| Older versions of this chapter | Ctrl+H |
+| Find and replace | Ctrl+H |
+| Older versions of this chapter | Ctrl+Alt+H |
 | Comment on the selected text | Ctrl+Shift+M |
 | Start a new chapter at the cursor | Ctrl+Enter |
 | Select several chapters | Ctrl+click, Shift+click, Ctrl+A |

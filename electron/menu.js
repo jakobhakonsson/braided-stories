@@ -89,6 +89,7 @@ function setUpMenus({ window, command, actions, hasProject, theme, commentsShown
           { role: 'pasteAndMatchStyle', label: 'Paste without formatting' },
           { type: 'separator' },
           { label: 'Find', accelerator: 'CmdOrCtrl+F', click: () => command('find') },
+          { label: 'Find and replace', accelerator: 'CmdOrCtrl+H', click: () => command('replace') },
           { label: 'Comment', accelerator: 'CmdOrCtrl+Shift+M', click: () => command('comment') },
           {
             label: 'Split chapter at the cursor',
@@ -123,7 +124,7 @@ function setUpMenus({ window, command, actions, hasProject, theme, commentsShown
             click: () => command('toggle-suggestions'),
           },
           { type: 'separator' },
-          { label: 'Older versions of this chapter', accelerator: 'CmdOrCtrl+H', click: () => command('versions') },
+          { label: 'Older versions of this chapter', accelerator: 'CmdOrCtrl+Alt+H', click: () => command('versions') },
           { label: 'Deleted chapters', click: () => command('bin') },
           { type: 'separator' },
           ...[

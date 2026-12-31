@@ -611,6 +611,7 @@ const ALLOWED = new Set([
   'takeProof',
   'decide',
   'acceptIn',
+  'replaceTexts',
   'undoAccept',
   'splitChapter',
   'joinChapters',
