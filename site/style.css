@@ -34,7 +34,7 @@ nav a { padding: 10px 0; white-space: nowrap; text-decoration: none; }
 nav a:hover { text-decoration: underline; }
 
 /* -- the first page: little on it, and much room -- */
-.hero { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 56px clamp(24px, 4vw, 64px); align-items: center; padding: clamp(72px, 15vh, 190px) var(--gutter) clamp(72px, 14vh, 170px); }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) clamp(200px, 26vw, 330px); gap: 40px clamp(24px, 4vw, 64px); align-items: center; padding: clamp(72px, 15vh, 190px) var(--gutter) clamp(72px, 14vh, 170px); }
 .hero h1 + p { margin: clamp(26px, 3vw, 40px) 0 clamp(30px, 3.4vw, 44px); max-width: 33em; font-size: clamp(18px, 1.45vw, 20px); color: var(--soft); }
 figure { margin: 0; }
 figcaption { margin-top: 12px; font-size: 12px; color: #75757f; }
@@ -124,15 +124,16 @@ details p { max-width: 36em; padding-bottom: 22px; }
 footer { border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px clamp(24px, 4vw, 64px); padding: 40px var(--gutter) 56px; font-size: 15px; color: var(--soft); }
 
 @media (max-width: 860px) {
-  .hero, .intro, .overview, .chart .text, .night .text, .proof, .privacy, .questions, .steps, footer, .pages { grid-template-columns: minmax(0, 1fr); }
+  .intro, .overview, .chart .text, .night .text, .proof, .privacy, .questions, .steps, footer, .pages { grid-template-columns: minmax(0, 1fr); }
   .also dl, .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .how ol { grid-template-columns: minmax(0, 1fr); }
   .how li { border-top: 0; border-left: 3px solid var(--ink); padding: 0 0 32px 26px; } .how li::before { top: 8px; left: -10px; } .how li:last-child { padding-bottom: 0; }
   .overview .text { padding-right: var(--gutter); }
   .proof .text { order: -1; }
-  .hero figure, .privacy figure { width: 280px; justify-self: start; }
+  .privacy figure { width: 280px; justify-self: start; }
 }
 @media (max-width: 560px) {
+  .hero { grid-template-columns: minmax(0, 1fr); } .hero figure { width: 200px; }
   header { flex-wrap: wrap; } nav { width: 100%; justify-content: space-between; font-size: 15px; } .why ul { grid-template-columns: minmax(0, 1fr); }
   .also dl { grid-template-columns: minmax(0, 1fr); }
   /* A whole window would be too small to read, so a phone shows its left part */
