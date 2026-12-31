@@ -44,7 +44,6 @@ nav a[href='#download'] { color: var(--brand); font-weight: 600; }
 .shot { overflow: hidden; border-radius: 12px; background: var(--side); box-shadow: 0 0 0 1px #00000018, 0 30px 60px -20px #1d1d2140; }
 .shot img { width: 100%; }
 .window { padding: 0 var(--gutter) clamp(64px, 9vw, 140px); }
-.window .shot { max-width: 1240px; margin: auto; }
 
 /* -- why -- */
 .why { background: var(--side); padding: clamp(64px, 9vw, 140px) var(--gutter); }
@@ -61,9 +60,9 @@ nav a[href='#download'] { color: var(--brand); font-weight: 600; }
 .overview .shot { border-radius: 12px 0 0 12px; }
 .overview img { width: 112%; max-width: none; }
 .chart { background: var(--side); padding: clamp(64px, 8vw, 130px) var(--gutter); }
-.chart .text { max-width: 1240px; margin: 0 auto clamp(28px, 4vw, 56px); display: grid; grid-template-columns: 1fr 1fr; gap: 16px clamp(24px, 5vw, 80px); align-items: end; }
-.chart .text p { margin: 0; font-size: 19px; }
-.chart .shot { max-width: 1240px; margin: auto; }
+.window .text, .chart .text { max-width: 1240px; margin: 0 auto clamp(28px, 4vw, 56px); display: grid; grid-template-columns: 1fr 1fr; gap: 16px clamp(24px, 5vw, 80px); align-items: end; }
+.window .text p, .chart .text p { margin: 0; font-size: 19px; }
+.window .shot, .chart .shot { max-width: 1240px; margin: auto; }
 .proof { background: var(--page); display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 80px); align-items: center; padding: clamp(64px, 8vw, 130px) var(--gutter); }
 
 .facts { list-style: none; margin: 0 var(--gutter); padding: 0 0 clamp(64px, 8vw, 120px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px clamp(20px, 3vw, 48px); color: var(--soft); font-size: 16px; }
@@ -98,7 +97,7 @@ details p { max-width: 36em; padding-bottom: 22px; }
 footer { border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px clamp(24px, 4vw, 64px); padding: 40px var(--gutter) 56px; font-size: 15px; color: var(--soft); }
 
 @media (max-width: 860px) {
-  .overview, .chart .text, .night .text, .proof, .privacy, .questions, .steps, footer { grid-template-columns: minmax(0, 1fr); }
+  .overview, .window .text, .chart .text, .night .text, .proof, .privacy, .questions, .steps, footer { grid-template-columns: minmax(0, 1fr); }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .how ol { grid-template-columns: minmax(0, 1fr); }
   .how li { border-top: 0; border-left: 3px solid var(--accent); padding: 0 0 32px 26px; } .how li::before { top: 8px; left: -10px; } .how li:last-child { padding-bottom: 0; }
