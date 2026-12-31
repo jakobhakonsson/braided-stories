@@ -34,7 +34,8 @@ test('the first line of a chapter skips what is empty, and stays short', () => {
   assert.equal(store.glance([id])[id].line, 'He paused. Then he ran.')
   assert.equal(store.glance([id])[id].characters, 5 + 11 + 12, 'as Word counts: with spaces, without the ends of paragraphs')
   store.saveContent(id, doc('word '.repeat(500)))
-  assert.equal(store.glance([id])[id].line.length, 400)
+  assert.match(store.glance([id])[id].line, /^(word ){79}word…$/)
+  store.saveContent(id, doc('word '.repeat(80).trim())); assert.ok(store.glance([id])[id].line.endsWith('word word'), 'nothing left out, so no …')
   // A heading that says what the card says already
   const pretty = store.createCharacter('Aunt Maud'); store.updateChapter(id, { characterId: pretty, title: 'The ferry' })
   for (const heading of ['1. Aunt Maud', 'Aunt Maud', 'Chapter 3', 'IV', '12', 'Chapter Two: The ferry', 'aunt maud']) {

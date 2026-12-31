@@ -19,8 +19,9 @@ assert.deepEqual(await cards(0), [0, 1, 2, 3, 4, 5]); assert.deepEqual(await car
 const notes = ['Anna leaves before dawn and tells nobody.', 'Bran finds the second door and does not open it.', 'The letter arrives. Cleo burns it unread.']
 const isOpen = () => page.$$eval('.card.unfolded', (c) => c.map((x) => x.dataset.card)).then((l) => l.map((id) => ids.indexOf(id)))
 const toggle = async (i) => { await page.click(card(i), { position: { x: 8, y: 14 } }); await wait(60) } // beside the fields
+const write = async (i) => { await page.hover(card(i)); await page.click(`${card(i)} [aria-label="Chapter menu"]`); await page.click('.row-menu button:has-text("Write a summary")'); await page.waitForFunction(() => document.activeElement.className === 'synopsis') }
 assert.equal(await page.locator('.card textarea').count(), 0, 'one line for each chapter')
-for (const i of [0, 1, 2]) { await toggle(i); assert.deepEqual(await isOpen(), [i], 'one at a time'); await page.fill(`${card(i)} .synopsis`, notes[i]) }
+for (const i of [0, 1, 2]) { await toggle(i); assert.deepEqual(await isOpen(), [i], 'one at a time'); assert.equal(await page.locator(`${card(i)} .synopsis`).count(), 0, 'no empty field'); await write(i); await page.keyboard.type(notes[i]) }
 await toggle(2); assert.deepEqual(await isOpen(), [], 'a second click folds it')
 await page.waitForTimeout(200)
 assert.equal(query(data, 'SELECT synopsis FROM chapters WHERE id = ?', ids[1])[0].synopsis, notes[1])
@@ -101,8 +102,12 @@ step('names in the character’s colour are readable')
 await toggle(3); const line = page.locator(`${card(3)} .summary p`); await line.waitFor()
 const begins = await line.textContent(), begin = query(data, 'SELECT content FROM chapters WHERE id = ?', ids[3])[0].content
 assert.ok(JSON.parse(begin).content[0].content[0].text.startsWith(begins.slice(0, 40)), begins)
-assert.equal(await page.inputValue(`${card(3)} .synopsis`), ''); assert.equal(query(data, 'SELECT synopsis FROM chapters WHERE id = ?', ids[3])[0].synopsis, '', 'the first line is not saved as a summary')
+assert.ok(begins.length <= 400); assert.equal(await page.locator(`${card(3)} .synopsis`).count(), 0, 'no empty line for a summary'); assert.equal(query(data, 'SELECT synopsis FROM chapters WHERE id = ?', ids[3])[0].synopsis, '', 'the first line is not saved as a summary')
 await shot(page, '4-unfolded'); await toggle(1); await page.waitForSelector(`${card(1)} .synopsis`); assert.equal(await page.locator(`${card(1)} .summary p`).count(), 0, 'a summary replaces it'); await toggle(1)
+{ // Left empty, the field goes away again. A summary you empty stays until you leave it.
+  await write(3); assert.deepEqual(await isOpen(), [3], 'from a folded card too'); await page.keyboard.press('Escape'); await wait(60); assert.deepEqual(await isOpen(), []); await toggle(3); assert.equal(await page.locator(`${card(3)} .synopsis`).count(), 0)
+  await write(3); await page.keyboard.type('Brief.'); await page.keyboard.press('Control+a'); await page.keyboard.press('Delete'); assert.equal(await page.locator(`${card(3)} .synopsis`).count(), 1); await page.focus(card(3)); await wait(60); assert.equal(await page.locator(`${card(3)} .synopsis`).count(), 0); await toggle(3)
+}
 step('an unfolded card shows the summary, or else how the chapter begins')
 
 const grab = { sourcePosition: { x: 8, y: 14 } }

@@ -166,6 +166,15 @@ function lost(old, now) {
 const blockIds = (json) => [...json.matchAll(/"id":"([\w-]+)"/g)].map((m) => m[1])
 const countWords = (text) => (text.match(/[\p{L}\p{N}]+(?:['’\-.,][\p{L}\p{N}]+)*/gu) || []).length
 
+/** At most this many letters, cut after a whole word, with "…" when there was more. */
+const shorten = (text, most) =>
+  text.length <= most
+    ? text
+    : text
+        .slice(0, most)
+        .replace(/(?<=\S)\s+\S*$/, '')
+        .replace(/[\s,;:.–—-]+$/, '') + '…'
+
 class Store {
   /** Only `create` may start a new novel. Otherwise a missing or empty file is an error: an empty book would look as if everything was lost. */
   constructor(file, { now = Date.now, create = false } = {}) {
@@ -335,7 +344,7 @@ class Store {
         if (line.length > 400) break
       }
       // Counted like "Characters (with spaces)" in Word: the ends of paragraphs are not characters.
-      found[id] = { line: (line || heading).slice(0, 400), characters: plainText(doc).replaceAll('\n', '').length }
+      found[id] = { line: shorten(line || heading, 400), characters: plainText(doc).replaceAll('\n', '').length }
     }
     return found
   }

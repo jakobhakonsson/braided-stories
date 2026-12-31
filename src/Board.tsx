@@ -197,6 +197,12 @@ function Card({
   const synopsis = useRef<HTMLTextAreaElement>(null)
   const [typing, setTyping] = useState(false) // a card you are typing in must not start a drag when you select text
   const [text, setText] = useState(chapter.synopsis)
+  // The field for the summary is there when it has text, or while you write one.
+  const [writing, setWriting] = useState(false)
+  useEffect(() => {
+    if (!unfolded) setWriting(false)
+    else if (writing) synopsis.current?.focus()
+  }, [unfolded, writing])
   useEffect(() => {
     if (!typing) setText(chapter.synopsis)
   }, [chapter.synopsis, typing])
@@ -269,7 +275,7 @@ function Card({
               value={chapter.characterId}
               onChange={(characterId) => void act(() => store.updateChapter(chapter.id, { characterId }))}
             />
-            <TitleField chapter={chapter} onEnter={() => synopsis.current?.focus()} />
+            <TitleField chapter={chapter} onEnter={() => (synopsis.current ?? card.current)?.focus()} />
           </>
         ) : (
           <>
@@ -283,29 +289,44 @@ function Card({
             label={`Open ${label} (Ctrl+click: to the side)`}
             onClick={(e) => open(chapter.id, !!e?.ctrlKey)}
           />
-          <RowMenu id={chapter.id} placed={n !== null} />
+          <RowMenu
+            id={chapter.id}
+            placed={n !== null}
+            writeSummary={
+              text
+                ? undefined
+                : () => {
+                    unfold(chapter.id)
+                    setWriting(true)
+                  }
+            }
+          />
         </span>
         <small title={words(chapter.words)}>{number(chapter.words)}</small>
       </header>
       {unfolded && (
         <div className="summary">
-          <textarea
-            ref={synopsis}
-            className="synopsis"
-            rows={1}
-            value={text}
-            placeholder="What happens here?"
-            aria-label={`Summary of ${label}`}
-            onChange={(e) => {
-              setText(e.target.value)
-              const synopsis = e.target.value
-              keep(
-                `summary ${chapter.id}`,
-                () => store.updateChapter(chapter.id, { synopsis }),
-                withChapter(chapter.id, { synopsis }),
-              )
-            }}
-          />
+          {(text || writing) && (
+            <textarea
+              ref={synopsis}
+              className="synopsis"
+              rows={1}
+              onFocus={() => setWriting(true)}
+              onBlur={() => setWriting(false)}
+              value={text}
+              placeholder="What happens here?"
+              aria-label={`Summary of ${label}`}
+              onChange={(e) => {
+                setText(e.target.value)
+                const synopsis = e.target.value
+                keep(
+                  `summary ${chapter.id}`,
+                  () => store.updateChapter(chapter.id, { synopsis }),
+                  withChapter(chapter.id, { synopsis }),
+                )
+              }}
+            />
+          )}
           {/* Until there is a summary: how the chapter begins. That is never saved as if you wrote it. */}
           {!text && <p>{firstLine}</p>}
         </div>

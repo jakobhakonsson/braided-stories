@@ -21,7 +21,7 @@ assert.deepEqual(await picked(), [6, 8]); assert.equal(await page.evaluate(() =>
 await page.click(`${card(6)} .chip`, { modifiers: ['Control'] }); assert.deepEqual(await picked(), [8])
 await page.keyboard.press('Escape'); assert.deepEqual(await picked(), [])
 await page.click(card(1), { modifiers: ['Control'], position: grab.sourcePosition }); await page.click(card(4), { modifiers: ['Shift'], position: grab.sourcePosition }); assert.deepEqual(await picked(), [1, 2, 3, 4])
-await page.click(`${card(2)} .chip`); await page.click(`${card(2)} .synopsis`, { force: true }); assert.deepEqual(await picked(), []); await page.keyboard.type('Still typing here'); assert.equal(await page.inputValue(`${card(2)} .synopsis`), 'Still typing here')
+await page.click(`${card(2)} .chip`); await page.click(`${card(2)} [aria-label="Chapter menu"]`); await page.click('.row-menu button:has-text("Write a summary")'); assert.deepEqual(await picked(), []); await page.keyboard.type('Still typing here'); assert.equal(await page.inputValue(`${card(2)} .synopsis`), 'Still typing here')
 await page.keyboard.press('Control+a'); assert.deepEqual(await picked(), []); await page.keyboard.press('Escape')
 await page.click('.column:last-child', { position: { x: 100, y: 500 } }); await page.keyboard.press('Control+a'); assert.deepEqual(await picked(), [6, 7, 8])
 step('Ctrl, Shift, Ctrl+A and Esc pick chapters; a click in the text still edits it')

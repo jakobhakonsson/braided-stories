@@ -7,7 +7,7 @@ import { DeleteOption } from './CharacterPicker'
 import { useApp } from './context'
 import { SelectList } from './SelectAll'
 import { Divider, Fold, useOpenOnHold, type ListName, type Lists } from './lists'
-import { useGlance } from './glance'
+import { shorten, useGlance } from './glance'
 import { dragSource, scrollBeside, useDropList } from './drag'
 import { useSelectable } from './selection'
 import { Popover } from './Popover'
@@ -66,7 +66,7 @@ export function Sidebar({ view, current, hidden, lists, open, goTo }: Props) {
   ) => {
     const c = byId.get(id)!
     const { label, note, owner } = places.get(id)!
-    const begins = owner && !note ? firstLine(id)?.slice(0, 160) : ''
+    const begins = owner && !note ? shorten(firstLine(id) ?? '', 160) : ''
     const at = ids.indexOf(id)
     const keys = (e: KeyboardEvent) => {
       if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
@@ -206,7 +206,7 @@ export function Sidebar({ view, current, hidden, lists, open, goTo }: Props) {
   )
 }
 
-export function RowMenu({ id, placed }: { id: string; placed: boolean }) {
+export function RowMenu({ id, placed, writeSummary }: { id: string; placed: boolean; writeSummary?: () => void }) {
   const {
     place,
     unplace,
@@ -247,6 +247,7 @@ export function RowMenu({ id, placed }: { id: string; placed: boolean }) {
                 () => place(ids, null),
                 close,
               )}
+          {writeSummary && !several && item('pencil', 'Write a summary', writeSummary, close)}
           {item('split', 'Open to the side', () => openAside(id), close)}
           {onto && item('up', `Join onto the end of ${onto}`, () => join(id), close)}
           {item('bin', several ? 'Delete only this one' : 'Delete', () => deleteChapter(id), close)}

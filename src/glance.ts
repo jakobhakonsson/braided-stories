@@ -7,6 +7,15 @@ type Glance = { line: string; characters: number }
 /** And when each was read. Kept here, so nothing flickers when you come back to a view. */
 const known = new Map<string, Glance & { at: number }>()
 
+/** At most this many letters, cut after a whole word, with "…" when there was more. */
+export const shorten = (text: string, most: number) =>
+  text.length <= most
+    ? text
+    : text
+        .slice(0, most)
+        .replace(/\s+\S*$/, '')
+        .replace(/[\s,;:.–—-]+$/, '') + '…'
+
 /** Only the chapters that changed since the last time are read again. */
 export function useGlance(chapters: Chapter[]) {
   const [, redraw] = useState(0)

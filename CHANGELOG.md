@@ -8,6 +8,8 @@ Newest first. The part about a version is also the text on its download page.
   a place of its own instead of covering the list.
 - The text about the scissors is one line between the toolbar and the page.
 - An empty book has two buttons: "Write new chapter" and "Import document".
+- Outline: the first lines of a chapter end in "…" after a whole word. The empty "What happens here?" line is gone: choose
+  "Write a summary" in the "⋯" menu instead.
 - In the import window, a chapter without text says "Only a title" instead of "0 words".
 
 ## 0.22.0

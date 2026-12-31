@@ -391,7 +391,8 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 .synopsis { display: block; width: 100%; margin: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; resize: none; overflow: hidden; field-sizing: content; font: inherit; font-size: 14px; line-height: 1.5; }
 .synopsis::placeholder { color: var(--soft); }
 .summary { position: relative; margin: 2px 0 0 32px; }
-.summary p { margin: 6px 0 0; color: var(--soft); font-size: 14px; line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.summary p { margin: 0; } .synopsis + p { margin-top: 6px; }
+.summary p { color: var(--soft); font-size: 14px; line-height: 1.5; }
 .new-card { position: relative; }
 .new-card button { width: 100%; height: 40px; border: 1px dashed color-mix(in oklab, var(--soft) 55%, transparent); border-radius: 8px; color: var(--soft); display: flex; align-items: center; justify-content: center; gap: 8px; }
 .new-card button:hover { color: var(--ink); border-color: var(--soft); }
