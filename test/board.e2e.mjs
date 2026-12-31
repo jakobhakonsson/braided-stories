@@ -13,7 +13,7 @@ const run = await start(data); const { page } = run
 const cards = (k) => page.$$eval(`.cards >> nth=${k} >> .card`, (c) => c.map((x) => x.dataset.card)).then((l) => l.map((id) => ids.indexOf(id)))
 const card = (i) => `.card[data-card="${ids[i]}"]`
 
-await page.click('.tabs button:text-is("Outline")')
+await page.click('.tabs button:text-is("Chapter Overview")')
 await page.waitForSelector('.card')
 assert.deepEqual(await cards(0), [0, 1, 2, 3, 4, 5]); assert.deepEqual(await cards(1), [6, 7, 8])
 const notes = ['Anna leaves before dawn and tells nobody.', 'Bran finds the second door and does not open it.', 'The letter arrives. Cleo burns it unread.']
@@ -151,10 +151,10 @@ step('open a card here or to the side; new cards')
 if (await page.locator('.pane').count() > 1) { await page.locator('.pane [aria-label^=Close]').last().click(); await wait(200) }
 const shown = async (view, expected) => { await page.click(`.tabs button:text-is("${view}")`); await wait(200); assert.equal(await page.locator('.toolbar').count(), expected, view) }
 await shown('Book', 1); assert.equal(await page.locator('.format-bar').count(), 1)
-await shown('Outline', 0); assert.equal(await page.locator('.format-bar').count(), 0); assert.equal(await page.$eval('.sidebar', (s) => s.getBoundingClientRect().width), 0)
+await shown('Chapter Overview', 0); assert.equal(await page.locator('.format-bar').count(), 0); assert.equal(await page.$eval('.sidebar', (s) => s.getBoundingClientRect().width), 0)
 await page.click('.column .order'); await page.click('.orders:popover-open .option .main, .popover .option .main'); await page.keyboard.press('Escape')
  await shown('POV Characters', 0); await shown('Book', 1)
-await page.click('.tabs button:text-is("Outline")', { modifiers: ['Control'] }); await wait(200)
+await page.click('.tabs button:text-is("Chapter Overview")', { modifiers: ['Control'] }); await wait(200)
 assert.equal(await page.locator('.toolbar').count(), 1)
 step('the toolbar is there for text, also side by side, and gone on the outline and chart')
 assert.deepEqual(run.problems, [])

@@ -81,7 +81,7 @@ everything('after the scissors')
 step('eleven cuts with the scissors, each in the right place')
 
 // -- into the book, and around in it ---------------------------------------------
-await menu('Outline'); await page.waitForSelector('.board')
+await menu('Chapter Overview'); await page.waitForSelector('.board')
 const bookOrder = () => query(data, 'SELECT chapter_id AS id FROM order_items JOIN chapters ON chapters.id = chapter_id WHERE deleted_at IS NULL ORDER BY position').map((r) => r.id)
 const starting = bookOrder()
 await page.click('.column:last-child', { position: { x: 100, y: 500 } }); await page.keyboard.press('Control+a')
@@ -185,7 +185,7 @@ step('after a crash everything is there, up to the last words, and in a new back
 
 const before = print(), textBefore = all().flatMap((c) => blocks(c.content)) // as it is in the backup made at this start
 // Somebody deletes a third of the book, and then wants it all back
-await menu('Outline'); await page.waitForSelector('.board'); await wait(300)
+await menu('Chapter Overview'); await page.waitForSelector('.board'); await wait(300)
 await page.click(card(wanted[2]), { modifiers: ['Control'], position: grip.sourcePosition }); await page.click(card(wanted[21]), { modifiers: ['Shift'], position: grip.sourcePosition })
 await page.click('.selection-bar button:has-text("Take out")'); for (let i = 0; i < 50 && bookOrder().length > wanted.length - 20; i++) await wait(100)
 assert.equal(bookOrder().length, wanted.length - 20)

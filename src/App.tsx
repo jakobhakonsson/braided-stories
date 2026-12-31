@@ -728,13 +728,14 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     (p) => ['book', 'character', 'chapter'].includes(p.view.kind) && chaptersIn(p.view, overview, order).length > 0,
   )
 
-  const tab = (name: string, view: View, kinds: string[]) => (
+  const tab = (icon: string, name: string, view: View, kinds: string[]) => (
     <button
       type="button"
       aria-current={kinds.includes(focused.view.kind)}
       title="Ctrl+click: to the side"
       onClick={(e) => open(view, e.ctrlKey)}
     >
+      <Icon name={icon} />
       {name}
     </button>
   )
@@ -758,9 +759,9 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
         <div className="bar">
           <IconButton icon="back" label="All projects (Ctrl+Shift+P)" onClick={() => bridge.showProjects()} />
           <nav className="tabs" aria-label="Views">
-            {tab('Book', { kind: 'book' }, ['book', 'chapter'])}
-            {tab('Outline', { kind: 'board' }, ['board'])}
-            {tab('POV Characters', { kind: 'characters' }, ['characters', 'character'])}
+            {tab('book', 'Book', { kind: 'book' }, ['book', 'chapter'])}
+            {tab('bullets', 'Chapter Overview', { kind: 'board' }, ['board'])}
+            {tab('people', 'POV Characters', { kind: 'characters' }, ['characters', 'character'])}
           </nav>
           <button
             type="button"

@@ -9,7 +9,7 @@ Braid is a free open-source word editor designed for writing novels featuring se
 ## Key features
 
 - **Two views of one text.** Read the whole book, or only one character's chapters. Change a chapter in one view and it changes in both.
-- **Outline.** Drag chapters into order, and keep the ones you're unsure about outside the book.
+- **Chapter Overview.** Drag chapters into order, and keep the ones you're unsure about outside the book.
 - **Character chart.** See where each character appears in the story.
 - **Scissors.** Import your Word documents and cut long ones into chapters.
 - **Suggestions from others.** Send a Word file to a proofreader, then accept or reject their changes one by one.

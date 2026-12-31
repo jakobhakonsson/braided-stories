@@ -4,6 +4,10 @@ Newest first. The part about a version is also the text on its download page.
 
 ## 0.22.3
 
+- The Outline tab is now called "Chapter Overview".
+- Book, Chapter Overview and POV Characters look like tabs, each with an icon.
+- First page: "Braid" is centered above your projects.
+- First page: "Change", after the folder of a project, chooses another save folder.
 - POV Characters, "By character": drag a character left or right there too. The order is the same one as "Custom" under
   "By book order".
 

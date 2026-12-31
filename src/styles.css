@@ -77,10 +77,15 @@ em { font-style: italic; }
 .bar, .format-bar { position: fixed; z-index: 5; top: var(--top); left: 0; right: 0; height: var(--bar); display: flex; align-items: center; gap: 2px; padding: 0 8px; background: var(--side); border-bottom: 1px solid var(--line); -webkit-app-region: no-drag; }
 .format-bar { z-index: 4; top: calc(var(--top) + var(--bar)); }
 .full .bar, .full .format-bar { display: none; }
-.tabs { display: flex; gap: 2px; margin: 0 auto 0 4px; }
-.tabs button { height: 28px; padding: 0 10px; border-radius: 6px; font-weight: 600; color: var(--soft); }
-.tabs button:hover { background: var(--hover); color: var(--ink); }
-.tabs button[aria-current='true'] { background: var(--chosen); color: var(--ink); }
+/* Like tabs on folders: the open one has the colour of what is below it, and no line in between. */
+.bar { --open: var(--desk); background: color-mix(in oklab, var(--ink) 9%, var(--side)); }
+.writing .bar { --open: var(--side); }
+.tabs { align-self: stretch; display: flex; gap: 4px; margin: 0 auto -1px 6px; padding-top: 5px; }
+.tabs button { display: flex; align-items: center; gap: 7px; padding: 0 14px 0 11px; border: 1px solid transparent; border-radius: 8px 8px 0 0; font-weight: 600; white-space: nowrap; color: color-mix(in oklab, var(--soft) 65%, var(--ink)); background: color-mix(in oklab, var(--ink) 5%, transparent); border-bottom-color: var(--line); }
+.tabs button:hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 10%, transparent); }
+.tabs button[aria-current='true'] { color: var(--ink); background: var(--open); border-color: var(--edge) var(--edge) var(--open); }
+.tabs button:focus-visible { outline-offset: -3px; }
+@media (max-width: 660px) { .tabs svg { display: none; } .tabs button { padding: 0 9px; } } /* the names come first */
 .export { -webkit-app-region: no-drag; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 6px; font-weight: 600; }
 .export:hover { background: var(--hover); }
 .sidebar { background: var(--side); border-right: 1px solid var(--line); overflow: hidden; padding-top: var(--head); display: flex; flex-direction: column; min-width: 0; }
@@ -435,10 +440,10 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 .plait .strand-2 { stroke: light-dark(#45818e, #76a5af); }
 .plait .strand-3 { stroke: light-dark(#674ea7, #8e7cc3); }
 .plait .gap { stroke: var(--desk); } /* the gap where a line goes under another */
-.start h1 { font: 600 34px/1.2 'Literata Variable', Georgia, serif; margin: 0 0 32px; }
+.start h1 { font: 600 34px/1.2 'Literata Variable', Georgia, serif; margin: 0 0 32px; text-align: center; }
 .start ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
 .start li { position: relative; padding: 22px 24px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line); cursor: pointer; transition: border-color .12s, background .12s; }
-.start li:hover:not(:has(.picker:hover, .trouble:hover, form)) { border-color: var(--quiet); background: color-mix(in oklab, var(--raised), var(--ink) 4%); }
+.start li:hover:not(:has(.picker:hover, .trouble:hover, .change:hover, form)) { border-color: var(--quiet); background: color-mix(in oklab, var(--raised), var(--ink) 4%); }
 .start li:has(form) { cursor: default; }
 .start li:has(.project:focus-visible) { outline: 2px solid var(--quiet); outline-offset: -1px; }
 .start .project:focus-visible { outline: none; }
@@ -451,6 +456,10 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 .project b { font-size: 18px; line-height: 1.3; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project small { font-size: 13px; }
 .path { display: flex; margin: 16px 0 0; font-size: 12px; line-height: 1.6; white-space: nowrap; color: var(--quiet); }
+.saved-in { display: flex; align-items: baseline; gap: 10px; margin-top: 16px; }
+.saved-in .path { min-width: 0; margin: 0; }
+.change { flex: none; padding: 2px 4px; margin: -2px -4px; border-radius: 4px; font-size: 12px; color: var(--quiet); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in oklab, currentColor 35%, transparent); }
+.change:hover:not(:disabled) { color: var(--ink); text-decoration-color: currentColor; }
 .path .lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .path .tail { flex: 0 0 auto; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .trouble { display: flex; align-items: baseline; gap: 16px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.5; cursor: default; }

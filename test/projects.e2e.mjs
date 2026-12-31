@@ -66,7 +66,8 @@ await pick(null); await change(); assert.equal(await first.locator('.path').getA
 const file = path.join(cloud, 'a file'); fs.writeFileSync(file, ''); await pick(file); await change() // a folder Braid cannot write to
 assert.match(await page.textContent('.start main > .problem'), /cannot save in .* nothing was changed/); assert.equal(await first.locator('.path').getAttribute('title'), path.join(data, 'Word files', 'Winter')); fs.rmSync(file)
 const older = fs.readdirSync(path.join(data, 'Backups', 'Winter')).filter((f) => f.endsWith('.braid'))
-await pick(cloud); await change(); assert.equal(await page.locator('.start main > .problem').count(), 0)
+await pick(cloud); await first.locator('.change').click(); await wait(300); await page.waitForFunction(() => !document.querySelector('.project').disabled, null, { timeout: 20000 }) // the small button on the card does the same
+assert.equal(await page.locator('.start').count(), 1, 'and does not open the project'); assert.equal(await page.locator('.start main > .problem').count(), 0)
 assert.equal(await first.locator('.path').getAttribute('title'), here()); assert.equal(await first.locator('.path').textContent(), here())
 { const [head, tail, all] = await first.locator('.path').evaluate((p) => [p.querySelector('.lead'), p.querySelector('.tail'), p].map((e) => [e.clientWidth, e.scrollWidth, e.clientHeight])); assert.ok(head[1] > head[0] && tail[1] <= tail[0] && all[2] < 24, `shortened in the middle, on one line: ${[head, tail, all]}`) }
 assert.deepEqual(fs.readdirSync(here()).sort(), ['Backups', 'Word files']); assert.ok(older.length && older.every((f) => fs.existsSync(here('Backups', f)) && fs.existsSync(path.join(data, 'Backups', 'Winter', f))), 'copied, not moved')

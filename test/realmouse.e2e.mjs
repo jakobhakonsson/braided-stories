@@ -36,7 +36,7 @@ await click('.project-name'); check('a click in the empty part closes it', await
 await command(run, 'update', { version: '99.0.0' }); await page.waitForSelector('.drag .update')
 await page.evaluate(() => window.addEventListener('click', (e) => { if (e.target.closest('.update')) { e.stopPropagation(); window.updateClicked = true } }, true))
 await click('.update'); check('the update button', await page.evaluate(() => window.updateClicked === true))
-await click('.menubar button:text-is("View")'); await click('.entry:has-text("Outline")'); check('a menu item', await page.locator('.board').count() === 1)
+await click('.menubar button:text-is("View")'); await click('.entry:has-text("Chapter Overview")'); check('a menu item', await page.locator('.board').count() === 1)
 await click('.menubar button:text-is("View")'); await click('.menubar button:text-is("View")'); check('a second click closes it', await page.locator('.menu').count() === 0)
 await click('.tabs button:text-is("Book")')
 if (await page.locator('.toolbar').count()) {

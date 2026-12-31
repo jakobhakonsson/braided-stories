@@ -206,7 +206,7 @@ export function Start({
               <li
                 key={p.id}
                 onClick={(e) => {
-                  if (busy || renaming === p.id || (e.target as Element).closest('.picker, .trouble')) return
+                  if (busy || renaming === p.id || (e.target as Element).closest('.picker, .trouble, .change')) return
                   if (e.detail && menuWasOpen.current) return // that click only closed a menu
                   void act(() => open(p.id))
                 }}
@@ -242,7 +242,19 @@ export function Start({
                 {copying === p.id ? (
                   <p className="path">Copying your files…</p>
                 ) : (
-                  <Path path={p.folders.home ?? p.folders.words} />
+                  <div className="saved-in">
+                    <Path path={p.folders.home ?? p.folders.words} />
+                    <button
+                      type="button"
+                      className="change"
+                      disabled={busy}
+                      title="Choose another folder for the backups and Word files of this project"
+                      aria-label={`Change the save folder of ${p.name}`}
+                      onClick={() => void change(p.id)}
+                    >
+                      Change
+                    </button>
+                  </div>
                 )}
                 {p.problem && (
                   <div className={`trouble ${p.serious ? 'problem' : ''}`} role="status">

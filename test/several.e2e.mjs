@@ -15,7 +15,7 @@ const grab = { sourcePosition: { x: 8, y: 14 } }
 const settled = async (k, want) => { for (let i = 0; i < 40 && String(await cards(k)) !== String(want); i++) await wait(50); assert.deepEqual(await cards(k), want) }
 const undo = async () => { await page.click('.toast button'); await settled(0, [0, 1, 2, 3, 4, 5]); await settled(1, [6, 7, 8]) }
 
-await page.click('.tabs button:text-is("Outline")'); await page.waitForSelector('.card')
+await page.click('.tabs button:text-is("Chapter Overview")'); await page.waitForSelector('.card')
 await page.click(`${card(6)} small`, { modifiers: ['Control'] }); await page.click(`${card(8)} .chip`, { modifiers: ['Control'] })
 assert.deepEqual(await picked(), [6, 8]); assert.equal(await page.evaluate(() => document.activeElement === document.body), true); assert.equal(await page.locator('.popover:popover-open').count(), 0)
 await page.click(`${card(6)} .chip`, { modifiers: ['Control'] }); assert.deepEqual(await picked(), [8])

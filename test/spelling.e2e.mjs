@@ -48,7 +48,7 @@ assert.equal(await misspelled(run, 'wrongg'), 'wrongg')
   await k.press('Control+i'); await k.type('And mispelled'); await wait(300); await becomes(run, ['writed']); await k.type(' twice.'); await becomes(run, ['writed', 'mispelled'])
   for (const key of ['Control+b', 'Control+i', 'Control+u', 'Control+Shift+s']) { await k.press('Control+a'); await k.press(key); await wait(150); assert.deepEqual([...new Set((await underlined(run)).join('').match(/writed|mispelled/g))], ['writed', 'mispelled'], key) }
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/18-spelling.png' })
-  await page.click('.tabs button:text-is("Outline")'); await page.waitForSelector('.card'); await page.click('.tabs button:text-is("Book")'); await page.waitForSelector('.tiptap')
+  await page.click('.tabs button:text-is("Chapter Overview")'); await page.waitForSelector('.card'); await page.click('.tabs button:text-is("Book")'); await page.waitForSelector('.tiptap')
   await becomes(run, ['writed', 'mispelled']) // nobody has clicked in it yet
   await page.click('.tiptap'); await k.press('Control+a'); await k.type('Zoltanna’s hat, Zoltanna. It’s 3rd, dont you see. '); await becomes(run, ['Zoltanna’s', 'Zoltanna', 'dont'])
   await rightClick(run, page.locator('.misspelled').nth(1))

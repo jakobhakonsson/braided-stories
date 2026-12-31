@@ -63,7 +63,7 @@ Every file opens with a few lines on what it is for. In this order, each one bui
 | `editing.ts` | What a chapter may contain, and finding words in it |
 | `Toolbar.tsx`, `format.ts` | Formatting, and the font, size and spacing of the whole book |
 | `Sidebar.tsx`, `OrderMenu.tsx` | The lists on the left, and the menu with other orders of the book |
-| `Board.tsx` | The outline |
+| `Board.tsx` | The Chapter Overview tab |
 | `lists.tsx` | The three lists of the left panel: their heights, and folding them away |
 | `Characters.tsx`, `Chart.tsx` | The POV Characters tab: profiles, a dot per chapter, and the lines between them |
 | `comments.ts`, `CommentLayer.tsx` | Comments: a mark in the text, the words in the database |
@@ -126,8 +126,8 @@ is synced by OneDrive, the backups are too.
 | Let others suggest changes | File, Export for suggestions… and Open file with suggestions… |
 | Sidebar | F9 |
 | Side by side | F8 |
-| Outline | Ctrl+Shift+B |
-| Unfold a chapter in the outline, go to the next | Enter, arrow up and down |
+| Chapter Overview | Ctrl+Shift+B |
+| Unfold a chapter in the Chapter Overview, go to the next | Enter, arrow up and down |
 | POV Characters | Ctrl+Shift+H |
 | Full screen | F11 |
 | Zoom the page, or the chart in POV Characters | Ctrl+mouse wheel, Ctrl+Plus, Ctrl+Minus, Ctrl+0 |

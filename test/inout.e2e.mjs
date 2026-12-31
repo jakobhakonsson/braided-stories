@@ -107,7 +107,7 @@ step('our own Word file can be imported again')
 // The two buttons, each suggesting the list it stands in
 await page.click('.new button:has-text("Import")'); await page.waitForSelector('.import-file li')
 assert.equal(await page.isChecked('.modal footer input'), true); await page.keyboard.press('Escape')
-await menu('Outline'); await page.waitForSelector('.board'); await shot(page, '3-import-buttons')
+await menu('Chapter Overview'); await page.waitForSelector('.board'); await shot(page, '3-import-buttons')
 await page.click('.column:last-child .import'); await page.waitForSelector('.import-file li')
 assert.equal(await page.isChecked('.modal footer input'), false); await page.keyboard.press('Escape')
 step('import from under the chapters and from "Not in the book"')
