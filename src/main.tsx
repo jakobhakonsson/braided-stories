@@ -21,6 +21,7 @@ async function begin() {
     <Start
       version={version}
       initial={await bridge.projects()}
+      naming={await bridge.naming()}
       open={async (id) => {
         if (await bridge.openProject(id)) await showProject()
       }}

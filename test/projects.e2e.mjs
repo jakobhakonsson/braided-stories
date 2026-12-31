@@ -35,6 +35,11 @@ console.log('✓ Braid opens the project used last')
 
 await page.click('[aria-label^="All projects"]'); await page.waitForSelector('.start')
 assert.match(await page.evaluate(() => document.activeElement.textContent), /Second book/)
+const fromMenu = () => app.evaluate(({ Menu }) => Menu.getApplicationMenu().items[0].submenu.items[0].click())
+await page.click('.project'); await page.waitForSelector('.app'); await page.click('.tiptap'); await page.keyboard.type('Before a new one. '); await fromMenu()
+await page.waitForFunction(() => document.activeElement.matches('.new-project input')); assert.ok(query(data, 'SELECT content FROM chapters').some((r) => r.content.includes('Before a new one.')))
+await page.keyboard.press('Escape'); await page.waitForFunction(() => document.activeElement.matches('.project')); await fromMenu(); await page.waitForSelector('.new-project input'); await page.keyboard.press('Escape')
+console.log('✓ File, New project: saves, then asks for a title')
 const first = page.locator('.start li').first()
 const more = async (text) => { await first.locator('.row-menu > button').click(); await first.locator('.popover button', { hasText: text }).click() }
 await first.locator('.row-menu > button').click(); await first.locator('.path').click(); await wait(300) // a click beside the menu only closes it

@@ -1,5 +1,4 @@
 // The first page: your projects.
-import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { bridge, type Project } from './api'
 import { NameForm } from './CharacterPicker'
@@ -81,17 +80,19 @@ function ProjectMenu({
 /** A button that turns into a field for the title. */
 function NewProject({
   busy,
-  start,
+  naming,
+  setNaming,
   create,
 }: {
   busy: boolean
-  start: React.Ref<HTMLButtonElement>
+  naming: boolean
+  setNaming: (naming: boolean) => void
   create: (name: string) => void
 }) {
-  const [name, setName] = useState<string | null>(null)
-  if (name === null)
+  const [name, setName] = useState('')
+  if (!naming)
     return (
-      <button type="button" ref={start} className="new-project" disabled={busy} onClick={() => setName('')}>
+      <button type="button" className="new-project" disabled={busy} onClick={() => setNaming(true)}>
         <Icon name="plus" />
         New project
       </button>
@@ -104,7 +105,9 @@ function NewProject({
         if (!busy) create(name.trim() || 'Untitled') // it can be renamed later
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') setName(null)
+        if (e.key !== 'Escape') return
+        setName('')
+        setNaming(false)
       }}
     >
       <input
@@ -123,7 +126,18 @@ function NewProject({
   )
 }
 
-export function Start({ initial, version, open }: { initial: Project[]; version: string; open: (id: string) => Promise<void> }) {
+export function Start({
+  initial,
+  naming: namingAtFirst,
+  version,
+  open,
+}: {
+  initial: Project[]
+  naming: boolean
+  version: string
+  open: (id: string) => Promise<void>
+}) {
+  const [naming, setNaming] = useState(namingAtFirst)
   const [projects, setProjects] = useState(initial)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [problem, setProblem] = useState('')
@@ -136,15 +150,17 @@ export function Start({ initial, version, open }: { initial: Project[]; version:
     () =>
       bridge.onCommand((command) => {
         if (command === 'save-folder') setCopying(asked.current)
+        if (command === 'new-project') setNaming(true)
         if (command === 'projects') void bridge.projects().then(setProjects)
       }),
     [],
   ) // a folder was chosen, now the files are copied
   const first = useRef<HTMLButtonElement>(null)
-  const fresh = useRef<HTMLButtonElement>(null)
+  const page = useRef<HTMLElement>(null)
+  // The keyboard starts at the last project, or without one at the button. The field for a title takes it itself.
   useEffect(() => {
-    ;(first.current ?? fresh.current)?.focus()
-  }, [])
+    if (!naming) (first.current ?? page.current?.querySelector<HTMLElement>('.new-project'))?.focus()
+  }, [naming])
   const act = async (work: () => Promise<unknown>) => {
     setBusy(true)
     setProblem('')
@@ -168,6 +184,7 @@ export function Start({ initial, version, open }: { initial: Project[]; version:
       <TopStrip version={version} />
       <MenuBar />
       <main
+        ref={page}
         onMouseDownCapture={(e) => {
           menuWasOpen.current = !!e.currentTarget.querySelector('.picker[data-open="true"]')
         }}
@@ -239,7 +256,12 @@ export function Start({ initial, version, open }: { initial: Project[]; version:
             ))}
           </ul>
         )}
-        <NewProject busy={busy} start={fresh} create={(name) => void act(async () => open(await bridge.createProject(name)))} />
+        <NewProject
+          busy={busy}
+          naming={naming}
+          setNaming={setNaming}
+          create={(name) => void act(async () => open(await bridge.createProject(name)))}
+        />
         <p className="save-note">
           Note: Braid saves your files locally. We recommend choosing a save folder that syncs to the cloud, for example to
           OneDrive, so you won't lose your project in case something happens to your computer.

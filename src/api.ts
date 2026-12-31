@@ -116,6 +116,8 @@ type Bridge = {
   projects(): Promise<Project[]>
   tryFiles(id: string): Promise<void>
   /** Opens the project used last, but only when Braid has just started. */
+  /** Whether the start page was opened to make a new project. */
+  naming(): Promise<boolean>
   openRecent(): Promise<void>
   /** False when it could not be opened and the person chose to leave it. */
   openProject(id: string): Promise<boolean>

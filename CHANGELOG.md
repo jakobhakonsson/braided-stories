@@ -5,6 +5,7 @@ Newest first. The part about a version is also the text on its download page.
 ## 0.18.1
 
 - Braid has a new logo: a b made of two ribbons. The name Braid is in its orange, and nothing else is.
+- File menu: "New project…" saves the open book and goes to the first page, ready for a title.
 
 ## 0.18.0
 

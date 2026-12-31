@@ -431,6 +431,19 @@ async function showProjects() {
     win.focus()
   }
 }
+/** The start page is the one place where projects are made, so this goes there, with the field for the title open. */
+let naming = false
+async function newProject() {
+  if (!store) return command('new-project')
+  naming = true
+  await showProjects()
+  if (store) naming = false // the last words could not be saved, so the project stays open
+}
+ipcMain.handle('naming', () => {
+  const now = naming
+  naming = false
+  return now
+})
 // Braid opens where you left off. After that, the arrow back leads to the start page.
 let started = false
 ipcMain.handle('open-recent', async () => {
@@ -631,6 +644,7 @@ const { buildMenu, contextMenu } = setUpMenus({
   theme: () => settings.theme,
   actions: {
     showProjects,
+    newProject,
     restoreBackup,
     setTheme,
     toggleFullScreen,

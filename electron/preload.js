@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('braid', {
   store: (method, ...args) => ipcRenderer.invoke('store', method, args),
   projects: () => ipcRenderer.invoke('projects'),
   tryFiles: (id) => ipcRenderer.invoke('try-files', id),
+  naming: () => ipcRenderer.invoke('naming'),
   openRecent: () => ipcRenderer.invoke('open-recent'),
   openProject: (id) => ipcRenderer.invoke('open-project', id),
   createProject: (name) => ipcRenderer.invoke('create-project', name),

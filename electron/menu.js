@@ -53,6 +53,7 @@ function setUpMenus({ window, command, actions, hasProject, theme }) {
       {
         label: 'File',
         submenu: [
+          { label: 'New project…', click: actions.newProject },
           { label: 'All projects', accelerator: 'CmdOrCtrl+Shift+P', click: actions.showProjects },
           { type: 'separator' },
           { label: 'New chapter', accelerator: 'CmdOrCtrl+N', click: () => command('new-chapter') },
@@ -128,7 +129,7 @@ function setUpMenus({ window, command, actions, hasProject, theme }) {
       { label: 'Spelling', submenu: languageItems() },
     ]
     // On the start page, only what makes sense without a book.
-    const general = /^(Check for updates|Quit|Full screen|App colours)/
+    const general = /^(New project|Check for updates|Quit|Full screen|App colours)/
     if (!hasProject())
       for (const menu of template)
         for (const item of menu.submenu) if (item.label && !item.always && !general.test(item.label)) item.enabled = false
