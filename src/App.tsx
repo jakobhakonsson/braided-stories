@@ -8,7 +8,7 @@
 //
 // From top to bottom: the state, doing things, comments, splitting and joining, what the other
 // parts may use (`api`), what the menus can ask for (`commands`), and at the end the page itself.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor, JSONContent } from '@tiptap/react'
 import { bridge, store, type Overview, type Rearranged } from './api'
 import { drawComments, markForComment } from './comments'
@@ -31,7 +31,7 @@ import { ExportDialog } from './ExportDialog'
 import { FindBar } from './FindBar'
 import { ImportDialog } from './ImportDialog'
 import type { ImportFile } from './importing'
-import { MenuBar, TopStrip } from './MenuBar'
+import { MenuBar, TopStrip, useDark } from './MenuBar'
 import { Pane, type Hold, type PaneHandle } from './Pane'
 import { Sidebar } from './Sidebar'
 import { clampZoom, pageStyle, stepZoom } from './format'
@@ -50,13 +50,6 @@ import { chaptersIn, exists, unplaced, places as namePlaces, type View } from '.
 type PaneState = { key: number; view: View; current: string | null }
 let paneKeys = 0
 const pane = (view: View): PaneState => ({ key: ++paneKeys, view, current: view.kind === 'chapter' ? view.id : null })
-
-const darkQuery = matchMedia('(prefers-color-scheme: dark)')
-const isDark = () => darkQuery.matches
-const watchDark = (fn: () => void) => {
-  darkQuery.addEventListener('change', fn)
-  return () => darkQuery.removeEventListener('change', fn)
-}
 
 export function App({ initial, settings }: { initial: Overview; settings: Record<string, any> }) {
   // What is stored
@@ -82,7 +75,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const [editor, setEditor] = useState<Editor | null>(null) // the same one, for the toolbar
   const [zoom, setZoomState] = useState<number>(clampZoom(settings.zoom ?? 1))
   const [pageTheme, setPageTheme] = useState<'light' | 'dark' | null>(settings.page ?? null) // null: same as the rest of the app
-  const appIsDark = useSyncExternalStore(watchDark, isDark)
+  const appIsDark = useDark()
   const pageIsDark = pageTheme ? pageTheme === 'dark' : appIsDark
   const setPageDark = (dark: boolean) => {
     const next = dark ? 'dark' : 'light'
@@ -463,6 +456,8 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     'zoom-in': () => setZoom(stepZoom(zoom, 1)),
     'zoom-out': () => setZoom(stepZoom(zoom, -1)),
     'zoom-reset': () => setZoom(1),
+    'page-theme': () => setPageDark(!pageIsDark),
+    'page-follows': () => setPageTheme(null),
     split,
     comment,
     'resolved-comments': () => {
@@ -566,16 +561,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
           <div className="format-bar">
             <IconButton icon="sidebar" label="Sidebar (F9)" onClick={toggleSidebar} />
             <IconButton icon="split" label="Side by side (F8)" onClick={split} />
-            {hasText && (
-              <Toolbar
-                editor={editor}
-                dark={pageIsDark}
-                setDark={setPageDark}
-                comment={comment}
-                cutting={cutting}
-                setCutting={setCutting}
-              />
-            )}
+            {hasText && <Toolbar editor={editor} comment={comment} cutting={cutting} setCutting={setCutting} />}
           </div>
         )}
         <Sidebar

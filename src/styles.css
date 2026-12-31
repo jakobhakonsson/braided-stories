@@ -51,6 +51,11 @@ em { font-style: italic; }
 .menubar > div { position: relative; }
 .menubar > div > button { height: 26px; padding: 0 9px; border-radius: 5px; font-size: 13px; }
 .menubar > div > button:hover, .menubar > div > button[aria-expanded='true'] { background: var(--hover); }
+.dark-switch { width: 36px; height: 20px; margin-left: 10px; padding: 1px; border-radius: 10px; background: color-mix(in oklab, var(--quiet) 28%, transparent); }
+.dark-switch:hover { background: color-mix(in oklab, var(--quiet) 45%, transparent); }
+.dark-switch span { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: light-dark(#fff, #101012); color: var(--ink); box-shadow: 0 1px 2px #0003; transition: translate .15s; }
+.dark-switch[aria-checked='true'] span { translate: 16px; }
+.dark-switch svg { width: 12px; height: 12px; }
 .menu { position: absolute; top: 30px; left: 0; min-width: 240px; max-height: calc(100vh - 60px); overflow-y: auto; padding: 5px; border-radius: 9px; background: var(--raised); border: 1px solid var(--edge); box-shadow: 0 10px 34px #0004; }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 8px; }
 .entry { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 5px; text-align: left; white-space: nowrap; font-size: 13px; }
@@ -289,30 +294,34 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 /* -- start page -- */
 .start { height: 100%; overflow: auto; }
 .start main { container: none; display: block; width: min(560px, 100% - 48px); height: auto; margin: 0 auto; padding: 16vh 0 60px; background: none; }
-.start li:has(.project:focus-visible) { outline: 2px solid var(--ink); outline-offset: 1px; }
+.start h1 { font: 600 34px/1.2 'Literata Variable', Georgia, serif; margin: 0 0 32px; }
+.start ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+.start li { position: relative; padding: 22px 24px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line); cursor: pointer; transition: border-color .12s, background .12s; }
+.start li:hover:not(:has(.picker:hover, .trouble:hover, form)) { border-color: var(--quiet); background: color-mix(in oklab, var(--raised), var(--ink) 4%); }
+.start li:has(form) { cursor: default; }
+.start li:has(.project:focus-visible) { outline: 2px solid var(--quiet); outline-offset: -1px; }
 .start .project:focus-visible { outline: none; }
-.start h1 { font: 600 34px/1.2 'Literata Variable', Georgia, serif; margin: 0 0 28px; }
-.start ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 20px; }
-.start li { border-radius: 10px; background: var(--raised); border: 1px solid var(--line); }
-.start .top { display: flex; align-items: center; gap: 2px; padding-right: 8px; }
-.start .top > .icon-button { opacity: 0; }
-.start li:hover .icon-button, .start .icon-button:focus-visible { opacity: 1; }
-.start li > form { padding: 14px 10px; }
-.places { padding: 0 18px 12px; font-size: 12px; color: var(--quiet); }
-.path { display: flex; margin: 0; line-height: 1.6; white-space: nowrap; }
-.path .what { flex: none; width: 66px; }
+.start li > form { margin: -6px -8px 0; }
+.start li > .row-menu { position: absolute; top: 16px; right: 16px; cursor: default; }
+.start .row-menu .icon-button { background: none; }
+.start .row-menu .icon-button:hover { background: var(--hover); }
+.start .popover { position-area: bottom span-left; }
+.project { display: grid; gap: 6px; width: 100%; padding-right: 36px; text-align: left; cursor: inherit; }
+.project b { font-size: 18px; line-height: 1.3; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project small { font-size: 13px; }
+.path { display: flex; margin: 16px 0 0; font-size: 12px; line-height: 1.6; white-space: nowrap; color: var(--quiet); }
 .path .lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .path .tail { flex: 0 0 auto; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
-.links { display: flex; gap: 12px; margin-top: 2px; }
-.links button { font-size: 12px; border-radius: 3px; }
-.links button:hover:not(:disabled) { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.places .problem { margin: 6px 0 0; font-size: 12.5px; }
-.save-note { margin: 0 0 24px; padding: 0 18px; color: var(--soft); line-height: 1.5; }
-.project { flex: 1; min-width: 0; text-align: left; padding: 14px 18px 8px; border-radius: 10px; display: grid; gap: 3px; }
-.project b { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.start main > form { display: flex; gap: 8px; }
-.start main > form input { flex: 1; min-width: 0; background: var(--page); border: 1px solid var(--line); border-radius: 7px; padding: 9px 12px; }
-.start .primary { display: flex; align-items: center; gap: 7px; }
+.trouble { display: flex; align-items: baseline; gap: 16px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.5; cursor: default; }
+.trouble p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.trouble button { flex: none; color: var(--ink); font-weight: 600; border-radius: 3px; }
+.trouble button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+.new-project { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 0 24px; border-radius: 12px; border: 1px dashed color-mix(in oklab, var(--quiet) 60%, transparent); font-weight: 600; text-align: left; }
+button.new-project:hover:not(:disabled) { border-color: var(--quiet); background: var(--hover); }
+form.new-project { padding-right: 12px; border-style: solid; background: var(--page); }
+form.new-project:focus-within { border-color: var(--quiet); }
+.new-project input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font-size: 15px; font-weight: 400; }
+.save-note { margin: 24px 0; padding: 0 24px; color: var(--soft); line-height: 1.6; }
 .update-row { margin-top: 28px; }
 
 /* -- splitting -- */

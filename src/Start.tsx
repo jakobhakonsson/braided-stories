@@ -1,9 +1,11 @@
 // The first page: your projects.
+import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { bridge, type Project } from './api'
 import { NameForm } from './CharacterPicker'
 import { MenuBar, TopStrip } from './MenuBar'
-import { Icon, IconButton, number } from './ui'
+import { Popover } from './Popover'
+import { Icon, number } from './ui'
 import { UpdateButton } from './UpdateButton'
 
 const when = (at: number) => {
@@ -18,24 +20,117 @@ const when = (at: number) => {
 }
 
 /** Where a project's files are, written out. A long path is shortened in the middle. */
-function Path({ name, path }: { name?: string; path: string }) {
+function Path({ path }: { path: string }) {
   const cut = path.split(/[\\/]/).slice(-2).join('/').length + 1 // the last two folders say most
   return (
     <p className="path" title={path}>
-      {name && <span className="what">{name}</span>}
       <span className="lead">{path.slice(0, -cut)}</span>
       <span className="tail">{path.slice(-cut)}</span>
     </p>
   )
 }
 
+/** What you can do with a project besides opening it. */
+function ProjectMenu({
+  project: p,
+  rename,
+  change,
+  remove,
+}: Record<'rename' | 'change' | 'remove', () => void> & { project: Project }) {
+  return (
+    <Popover className="row-menu" buttonClass="icon-button" label={`More for ${p.name}`} button={<Icon name="menu" />}>
+      {(close) => {
+        const item = (icon: string, text: string, run: () => void, hint?: string) => (
+          <div className="option">
+            <button
+              type="button"
+              className="main"
+              title={hint}
+              onClick={() => {
+                close()
+                run()
+              }}
+            >
+              <Icon name={icon} />
+              <span>{text}</span>
+            </button>
+          </div>
+        )
+        const show = (which: 'home' | 'backups' | 'words') => () => void bridge.openProjectFolder(p.id, which)
+        return (
+          <>
+            {p.folders.home ? (
+              item('open', 'Open folder', show('home'), p.folders.home)
+            ) : (
+              <>
+                {item('open', 'Open Word files', show('words'), p.folders.words)}
+                {item('open', 'Open backups', show('backups'), p.folders.backups)}
+              </>
+            )}
+            {item('import', 'Change folder…', change, 'Choose one folder for the backups and Word files of this project')}
+            <hr />
+            {item('pencil', 'Rename', rename)}
+            {item('bin', 'Delete', remove)}
+          </>
+        )
+      }}
+    </Popover>
+  )
+}
+
+/** A button that turns into a field for the title. */
+function NewProject({
+  busy,
+  start,
+  create,
+}: {
+  busy: boolean
+  start: React.Ref<HTMLButtonElement>
+  create: (name: string) => void
+}) {
+  const [name, setName] = useState<string | null>(null)
+  if (name === null)
+    return (
+      <button type="button" ref={start} className="new-project" disabled={busy} onClick={() => setName('')}>
+        <Icon name="plus" />
+        New project
+      </button>
+    )
+  return (
+    <form
+      className="new-project"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!busy) create(name.trim() || 'Untitled') // it can be renamed later
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') setName(null)
+      }}
+    >
+      <input
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Title of your book"
+        aria-label="Title of the new project"
+        spellCheck={false}
+        maxLength={120}
+      />
+      <button type="submit" className="primary">
+        Create
+      </button>
+    </form>
+  )
+}
+
 export function Start({ initial, version, open }: { initial: Project[]; version: string; open: (id: string) => Promise<void> }) {
   const [projects, setProjects] = useState(initial)
-  const [name, setName] = useState('')
   const [renaming, setRenaming] = useState<string | null>(null)
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
   const [copying, setCopying] = useState<string | null>(null)
+  const [trying, setTrying] = useState<string | null>(null)
+  const menuWasOpen = useRef(false)
   const asked = useRef<string | null>(null)
   useEffect(
     () =>
@@ -46,9 +141,9 @@ export function Start({ initial, version, open }: { initial: Project[]; version:
     [],
   ) // a folder was chosen, now the files are copied
   const first = useRef<HTMLButtonElement>(null)
-  const field = useRef<HTMLInputElement>(null)
+  const fresh = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    ;(first.current ?? field.current)?.focus()
+    ;(first.current ?? fresh.current)?.focus()
   }, [])
   const act = async (work: () => Promise<unknown>) => {
     setBusy(true)
@@ -72,12 +167,24 @@ export function Start({ initial, version, open }: { initial: Project[]; version:
     <div className="start">
       <TopStrip version={version} />
       <MenuBar />
-      <main>
+      <main
+        onMouseDownCapture={(e) => {
+          menuWasOpen.current = !!e.currentTarget.querySelector('.picker[data-open="true"]')
+        }}
+      >
         <h1>Braid</h1>
         {projects.length > 0 && (
           <ul>
             {projects.map((p, i) => (
-              <li key={p.id}>
+              // The whole card opens the project. For the keyboard and screen readers, the button in it does.
+              <li
+                key={p.id}
+                onClick={(e) => {
+                  if (busy || renaming === p.id || (e.target as Element).closest('.picker, .trouble')) return
+                  if (e.detail && menuWasOpen.current) return // that click only closed a menu
+                  void act(() => open(p.id))
+                }}
+              >
                 {renaming === p.id ? (
                   <NameForm
                     name={p.name}
@@ -85,14 +192,8 @@ export function Start({ initial, version, open }: { initial: Project[]; version:
                     save={(next) => act(() => bridge.renameProject(p.id, next))}
                   />
                 ) : (
-                  <div className="top">
-                    <button
-                      type="button"
-                      ref={i ? undefined : first}
-                      className="project"
-                      disabled={busy}
-                      onClick={() => void act(() => open(p.id))}
-                    >
+                  <>
+                    <button type="button" ref={i ? undefined : first} className="project" disabled={busy}>
                       <b>{p.name}</b>
                       <small>
                         {[
@@ -104,78 +205,45 @@ export function Start({ initial, version, open }: { initial: Project[]; version:
                           .join(' · ')}
                       </small>
                     </button>
-                    <IconButton icon="pencil" label={`Rename ${p.name}`} onClick={() => setRenaming(p.id)} />
-                    <IconButton
-                      icon="bin"
-                      label={`Delete ${p.name}`}
-                      onClick={() => void act(() => bridge.deleteProject(p.id))}
+                    <ProjectMenu
+                      project={p}
+                      rename={() => setRenaming(p.id)}
+                      change={() => void change(p.id)}
+                      remove={() => void act(() => bridge.deleteProject(p.id))}
                     />
-                  </div>
+                  </>
                 )}
-                <div className="places">
-                  {p.folders.home ? (
-                    <Path path={p.folders.home} />
-                  ) : (
-                    <>
-                      <Path name="Backups" path={p.folders.backups} />
-                      <Path name="Word files" path={p.folders.words} />
-                    </>
-                  )}
-                  <div className="links">
-                    {(p.folders.home
-                      ? ([['home', 'Open folder']] as const)
-                      : ([
-                          ['backups', 'Open backups'],
-                          ['words', 'Open Word files'],
-                        ] as const)
-                    ).map(([which, label]) => (
-                      <button key={which} type="button" onClick={() => void bridge.openProjectFolder(p.id, which)}>
-                        {label}
-                      </button>
-                    ))}
+                {copying === p.id ? (
+                  <p className="path">Copying your files…</p>
+                ) : (
+                  <Path path={p.folders.home ?? p.folders.words} />
+                )}
+                {p.problem && (
+                  <div className={`trouble ${p.serious ? 'problem' : ''}`} role="status">
+                    <p>{p.problem}</p>
                     <button
                       type="button"
-                      disabled={busy}
-                      title="Choose one folder for the backups and Word files of this project"
-                      onClick={() => void change(p.id)}
+                      disabled={trying !== null}
+                      onClick={async () => {
+                        setTrying(p.id)
+                        await bridge.tryFiles(p.id).catch(() => {}) // the card says how it went
+                        setProjects(await bridge.projects())
+                        setTrying(null)
+                      }}
                     >
-                      {copying === p.id ? 'Copying your files…' : 'Change folder'}
+                      {trying === p.id ? 'Trying…' : 'Try again'}
                     </button>
                   </div>
-                  {p.problem && (
-                    <p className="problem" role="alert">
-                      {p.problem}
-                    </p>
-                  )}
-                </div>
+                )}
               </li>
             ))}
           </ul>
         )}
+        <NewProject busy={busy} start={fresh} create={(name) => void act(async () => open(await bridge.createProject(name)))} />
         <p className="save-note">
           Note: Braid saves your files locally. We recommend choosing a save folder that syncs to the cloud, for example to
           OneDrive, so you won't lose your project in case something happens to your computer.
         </p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (name.trim()) void act(async () => open(await bridge.createProject(name)))
-          }}
-        >
-          <input
-            ref={field}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={projects.length ? 'Name of a new project' : 'What is your book called?'}
-            aria-label="Name of a new project"
-            spellCheck={false}
-            maxLength={120}
-          />
-          <button type="submit" className="primary" disabled={busy || !name.trim()}>
-            <Icon name="plus" />
-            New project
-          </button>
-        </form>
         {problem && (
           <p className="problem" role="alert">
             {problem}

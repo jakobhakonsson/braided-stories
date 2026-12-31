@@ -22,7 +22,7 @@ export async function start(data, ...extra) {
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()) })
   await page.waitForSelector('.app, .start')
   if (await page.locator('.start').count()) { // nothing here yet
-    await page.fill('.start input', 'My novel'); await page.keyboard.press('Enter')
+    await page.click('.new-project'); await page.fill('.new-project input', 'My novel'); await page.keyboard.press('Enter')
     await page.waitForSelector('.app')
   }
   if (process.env.SHOTS) process.on('uncaughtExceptionMonitor', () => console.log('page problems:', problems))

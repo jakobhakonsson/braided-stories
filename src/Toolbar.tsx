@@ -22,8 +22,6 @@ const ALIGN: [string, string, string][] = [
 
 export function Toolbar({
   editor,
-  dark,
-  setDark,
   comment,
   cutting,
   setCutting,
@@ -32,8 +30,6 @@ export function Toolbar({
   setCutting: (on: boolean) => void
   comment: () => void
   editor: Editor | null
-  dark: boolean
-  setDark: (dark: boolean) => void
 }) {
   const on = useEditorState({
     editor,
@@ -124,7 +120,6 @@ export function Toolbar({
       {button('Scissors: split a long text into chapters', cutting, () => setCutting(!cutting), <Icon name="scissors" />, false)}
       <hr />
       <BookText />
-      {button(dark ? 'Light page' : 'Dark page', undefined, () => setDark(!dark), <Icon name={dark ? 'sun' : 'moon'} />, false)}
     </div>
   )
 }

@@ -9,6 +9,12 @@ Newest first. The part about a version is also the text on its download page.
 - A calmer Outline: a chapter without a summary shows its first line instead of a question, and an
   empty title stays hidden until you point at the card. Click the first line to write a summary.
 - Characters: the button to add someone is a round + beside the last character.
+- A calmer first page: a click anywhere on a project opens it, and the rest is in its menu.
+  "New project" is a button that turns into a field for the title.
+- Light and dark: a switch in the top bar, after Spelling, for the whole app. A choice for the page
+  only, or matching Windows, is in the View menu.
+- Word files that could not be written are tried again when Braid starts, even if you do not open
+  the project. If it still fails, the project says which file and why, and has "Try again".
 
 ## 0.17.2
 

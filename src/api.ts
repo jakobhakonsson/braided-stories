@@ -43,6 +43,7 @@ export type Project = {
   chapters: number | null
   folders: Folders
   problem: string | null
+  serious: boolean
 }
 /** `home` holds both, once a save folder was chosen. */
 export type Folders = { home?: string; backups: string; words: string }
@@ -113,6 +114,7 @@ type Store = {
 type Bridge = {
   store(method: string, ...args: unknown[]): Promise<any>
   projects(): Promise<Project[]>
+  tryFiles(id: string): Promise<void>
   /** Opens the project used last, but only when Braid has just started. */
   openRecent(): Promise<void>
   /** False when it could not be opened and the person chose to leave it. */
@@ -130,6 +132,7 @@ type Bridge = {
   /** Resolves to the file name, or null if the save dialog was cancelled. */
   importFiles(placed: boolean): void
   exportBook(options: object): Promise<string | null>
+  setDark(dark: boolean): void
   menus(): Promise<TopMenu[]>
   runMenu(menu: number, index: number): void
   toggleFullScreen(): void

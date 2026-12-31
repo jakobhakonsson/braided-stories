@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('braid', {
   store: (method, ...args) => ipcRenderer.invoke('store', method, args),
   projects: () => ipcRenderer.invoke('projects'),
+  tryFiles: (id) => ipcRenderer.invoke('try-files', id),
   openRecent: () => ipcRenderer.invoke('open-recent'),
   openProject: (id) => ipcRenderer.invoke('open-project', id),
   createProject: (name) => ipcRenderer.invoke('create-project', name),
@@ -19,6 +20,7 @@ contextBridge.exposeInMainWorld('braid', {
   /** Asks for files, and shows them in the import window. `placed`: suggest putting them in the book. */
   importFiles: (placed) => ipcRenderer.send('import', placed),
   exportBook: (options) => ipcRenderer.invoke('export', options),
+  setDark: (dark) => ipcRenderer.send('set-dark', dark),
   update: () => ipcRenderer.send('update'),
   menus: () => ipcRenderer.invoke('menus'),
   runMenu: (menu, index) => ipcRenderer.send('run-menu', menu, index),

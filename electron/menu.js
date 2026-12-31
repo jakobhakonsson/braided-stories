@@ -122,6 +122,7 @@ function setUpMenus({ window, command, actions, hasProject, theme }) {
             checked: theme() === value,
             click: () => actions.setTheme(value),
           })),
+          { label: 'Light or dark for the page only', click: () => command('page-theme') },
         ],
       },
       { label: 'Spelling', submenu: languageItems() },

@@ -1,6 +1,6 @@
 // File, Edit, View and Spelling in the top bar. The menus themselves live in the main
 // process (electron/main.js), which also handles their shortcuts; this only draws them.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { bridge, type MenuEntry, type TopMenu } from './api'
 import { Icon } from './ui'
 
@@ -19,6 +19,38 @@ export const TopStrip = ({ project, version }: { project?: string; version: stri
     </div>
   </div>
 )
+
+const darkQuery = matchMedia('(prefers-color-scheme: dark)')
+/** Whether the app is dark now: as chosen in Braid, or else as Windows is. */
+export const useDark = () =>
+  useSyncExternalStore(
+    (changed) => {
+      darkQuery.addEventListener('change', changed)
+      return () => darkQuery.removeEventListener('change', changed)
+    },
+    () => darkQuery.matches,
+  )
+
+/** Light or dark for the whole app. "Match Windows" is in the View menu. */
+function DarkSwitch() {
+  const dark = useDark()
+  const label = dark ? 'Switch to light' : 'Switch to dark'
+  return (
+    <button
+      type="button"
+      role="menuitemcheckbox"
+      className="dark-switch"
+      aria-label="Dark mode"
+      aria-checked={dark}
+      title={label}
+      onClick={() => bridge.setDark(!dark)}
+    >
+      <span>
+        <Icon name={dark ? 'moon' : 'sun'} />
+      </span>
+    </button>
+  )
+}
 
 export function MenuBar() {
   const [menus, setMenus] = useState<TopMenu[]>([])
@@ -187,6 +219,7 @@ export function MenuBar() {
           )}
         </div>
       ))}
+      {menus.length > 0 && <DarkSwitch />}
     </div>
   )
 }

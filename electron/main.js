@@ -220,17 +220,21 @@ async function copyFiles(id) {
     problem = `The Word files could not be updated: ${error.message}`
     why = error.message
   }
-  const since = projects.read(id).wordBehind
+  const { wordBehind: since, wordProblem } = projects.read(id)
   if (!problem) {
     behind.delete(id)
     told.delete(id)
     if (since) {
-      projects.write(id, { wordBehind: undefined })
+      projects.write(id, { wordBehind: undefined, wordProblem: undefined })
+      command('projects')
       note('Word files: up to date again')
     }
     return null
   }
-  if (!since) projects.write(id, { wordBehind: Date.now() })
+  if (!since || wordProblem !== problem) {
+    projects.write(id, { wordBehind: since ?? Date.now(), wordProblem: problem })
+    command('projects')
+  }
   if (!behind.has(id)) note(`Word files: ${why}`)
   behind.add(id)
   clearTimeout(copyAgain)
@@ -243,6 +247,26 @@ async function copyFiles(id) {
     command('toast', `${problem} Your text is safe in Braid, and it keeps trying.`)
   }
   return problem
+}
+/** Files that could not be written before Braid was closed are tried again, also for a project nobody opens. */
+function catchUp() {
+  for (const { id } of projects.list())
+    try {
+      if (projects.read(id).wordBehind) void copyToWord(id)
+    } catch {
+      /* its card says nothing then */
+    }
+}
+/** For "Try again" on a project's card. The card shows how it went. */
+async function tryFiles(id) {
+  const found = projects.list().find((p) => p.id === id)
+  if (!found || store) return
+  if (projects.read(id).backupProblem)
+    await help('backup', projects.database(id), { dir: foldersFor(found).backups, force: true }).then(
+      () => noteBackup(id, null),
+      (error) => noteBackup(id, error.message),
+    )
+  await copyToWord(id)
 }
 /**
  * For closing Braid: the last backup and Word files, but a folder that does not answer holds
@@ -429,14 +453,16 @@ ipcMain.handle('projects', () =>
       ...p,
       folders: foldersFor(p),
       problem: about.backupProblem
-        ? `The last backup could not be written here. ${about.backupProblem}`
+        ? `The last backup could not be written. ${about.backupProblem}`
         : late
-          ? 'The Word files here could not be updated lately. Braid keeps trying.'
+          ? `${about.wordProblem?.replace(/([^.])$/, '$1.') ?? 'The Word files could not be updated the last time.'} Your text is safe in Braid.`
           : null,
+      serious: !!about.backupProblem, // Word files are only copies
     }
   }),
 )
 ipcMain.handle('choose-save-folder', (_event, id) => chooseSaveFolder(id))
+ipcMain.handle('try-files', (_event, id) => tryFiles(id))
 ipcMain.handle('open-project-folder', (_event, id, which) => {
   const found = projects.list().find((p) => p.id === id)
   if (found && ['home', 'backups', 'words'].includes(which)) return openFolder(foldersFor(found)[which])
@@ -548,6 +574,7 @@ ipcMain.handle('set-setting', (_event, key, value) => {
   if (OF_PROJECT.includes(key)) setProjectSetting(key, value)
   else if (['sidebar', 'zoom', 'page', 'chartBy'].includes(key)) setSetting(key, value)
 })
+ipcMain.on('set-dark', (_event, dark) => setTheme(dark ? 'dark' : 'light'))
 ipcMain.on('toggle-full-screen', toggleFullScreen)
 ipcMain.on('save-failed', (_event, failed) => {
   saveIsFailing = failed
@@ -590,6 +617,8 @@ function askWindowToSave() {
 function setTheme(theme) {
   setSetting('theme', theme)
   nativeTheme.themeSource = theme
+  setSetting('page', null) // the page follows, until it is chosen on its own again
+  command('page-follows')
 }
 function toggleFullScreen() {
   win.setFullScreen(!win.isFullScreen())
@@ -833,6 +862,7 @@ if (!app.requestSingleInstanceLock()) {
         if (process.platform !== 'darwin') win?.setTitleBarOverlay?.(titleBar())
       })
       watchForFreezes()
+      setTimeout(catchUp, 3000) // after the start, which should not wait for it
       setInterval(() => {
         if (!saveIsFailing) {
           void backup()
