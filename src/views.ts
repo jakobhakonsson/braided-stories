@@ -48,7 +48,7 @@ export function places(o: Overview, order: Order) {
   }
   for (const c of [...o.chapters, ...o.bin])
     if (!found.has(c.id)) {
-      const owner = o.characters.find((x) => x.id === c.characterId)?.name ?? null // only for those in the bin
+      const owner = [...o.characters, ...o.gone].find((x) => x.id === c.characterId)?.name ?? null // only for those in the bin
       found.set(c.id, {
         label: owner ?? (c.title.trim() || 'Untitled'),
         note: owner ? noteFrom(c.title, owner) : '',

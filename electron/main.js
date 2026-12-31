@@ -566,6 +566,7 @@ const ALLOWED = new Set([
   'updateCharacter',
   'picture',
   'deleteCharacter',
+  'undoDeleteCharacter',
   'arrange',
   'undoArrange',
   'createOrder',

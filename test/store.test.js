@@ -93,12 +93,29 @@ test('a deleted chapter comes back in the same place', () => {
   assert.deepEqual(store.overview().orders[0].chapterIds, [a, b, c])
 })
 
-test('deleting a character keeps the chapters', () => {
+test('a deleted character takes its chapters along, and comes back with them', () => {
   const { store } = setup()
+  const order = store.overview().orders[0].id, other = store.overview().chapters[0].id
   const anna = store.createCharacter('Anna')
-  const id = store.createChapter({ characterId: anna })
-  store.deleteCharacter(anna)
-  assert.equal(store.overview().chapters.find((c) => c.id === id).characterId, null)
+  store.updateCharacter(anna, { description: 'A smith' })
+  const [one, two] = [1, 2].map(() => store.createChapter({ characterId: anna, orderId: order }))
+  const binned = store.createChapter({ characterId: anna }); store.deleteChapter(binned)
+  const before = store.overview()
+  const went = store.deleteCharacter(anna)
+  assert.deepEqual(went.sort(), [one, two].sort()) // not the one that was in the bin already
+  let now = store.overview()
+  assert.deepEqual([now.characters, now.chapters.map((c) => c.id), now.bin.length, now.gone.map((c) => c.name)], [[], [other], 3, ['Anna']])
+  assert.deepEqual(now.orders[0].chapterIds, [other])
+  store.undoDeleteCharacter(anna, went)
+  assert.deepEqual(store.overview(), before)
+
+  store.deleteCharacter(anna); store.restoreChapter(two); now = store.overview() // one chapter is enough
+  assert.deepEqual([now.characters.map((c) => c.description), now.chapters.map((c) => c.id), now.orders[0].chapterIds], [['A smith'], [other, two], [other, two]])
+
+  store.deleteCharacter(anna) // imported again meanwhile: the old chapters belong to the new Anna
+  const [id] = store.importChapters([{ character: 'anna', chapters: [{ title: '', content: doc('new') }] }]); store.restoreChapter(one); now = store.overview()
+  assert.equal(now.characters.length, 1); assert.notEqual(now.characters[0].id, anna)
+  assert.deepEqual([one, id].map((c) => now.chapters.find((x) => x.id === c).characterId), [now.characters[0].id, now.characters[0].id])
 })
 
 test('garbage is refused and a failed write changes nothing', () => {
@@ -183,7 +200,7 @@ test('words are counted across languages', () => {
 test('a novel from the version before comments opens, and a copy is kept', () => {
   const { store, file } = setup()
   store.saveContent(store.overview().chapters[0].id, doc('older novel'))
-  store.db.exec('DROP TABLE comments; DROP TABLE links; ALTER TABLE characters DROP COLUMN description; ALTER TABLE characters DROP COLUMN picture; ALTER TABLE characters DROP COLUMN picture_at; PRAGMA user_version = 1')
+  store.db.exec('DROP TABLE comments; DROP TABLE links; ALTER TABLE characters DROP COLUMN description; ALTER TABLE characters DROP COLUMN picture; ALTER TABLE characters DROP COLUMN picture_at; ALTER TABLE characters DROP COLUMN deleted_at; PRAGMA user_version = 1')
   store.close()
   const now = new Store(file)
   assert.equal(now.overview().chapters[0].words, 2)

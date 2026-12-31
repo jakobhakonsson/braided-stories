@@ -84,15 +84,34 @@ export function CharacterList({ value, onChoose }: { value: string | null; onCho
   )
 }
 
+/** In every menu that belongs to a character. */
+export function DeleteOption({ character, close }: { character: Character; close: () => void }) {
+  const { deleteCharacter } = useApp()
+  return (
+    <div className="option">
+      <button
+        type="button"
+        className="main"
+        onClick={() => {
+          close()
+          deleteCharacter(character.id)
+        }}
+      >
+        <Icon name="bin" />
+        <span>Delete character…</span>
+      </button>
+    </div>
+  )
+}
+
 function Rename({ character, done }: { character: Character; done: () => void }) {
-  const { overview, act } = useApp()
-  const used = overview.chapters.concat(overview.bin).some((c) => c.characterId === character.id)
+  const { act, deleteCharacter } = useApp()
   return (
     <NameForm
       name={character.name}
       done={done}
       save={(name) => act(() => store.renameCharacter(character.id, name))}
-      remove={used ? undefined : { label: 'Delete character', run: () => act(() => store.deleteCharacter(character.id)) }}
+      remove={{ label: `Delete ${character.name}…`, run: () => deleteCharacter(character.id) }}
     />
   )
 }

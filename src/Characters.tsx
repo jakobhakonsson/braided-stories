@@ -4,6 +4,8 @@ import { store, type Character } from './api'
 import { initials } from './Badge'
 import { Chart } from './Chart'
 import { useApp } from './context'
+import { DeleteOption } from './CharacterPicker'
+import { Popover } from './Popover'
 import { Icon, IconButton } from './ui'
 
 const LARGEST = 640 // pixels; plenty for how it is shown, and keeps the novel's file small
@@ -289,6 +291,9 @@ export function Profile({ character, children }: { character: Character; childre
           }}
         />
       </div>
+      <Popover className="row-menu" buttonClass="icon-button" label={`More for ${character.name}`} button={<Icon name="menu" />}>
+        {(close) => <DeleteOption character={character} close={close} />}
+      </Popover>
       {children}
     </section>
   )

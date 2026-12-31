@@ -10,7 +10,7 @@
 // parts may use (`api`), what the menus can ask for (`commands`), and at the end the page itself.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor, JSONContent } from '@tiptap/react'
-import { bridge, store, type Overview, type Rearranged } from './api'
+import { bridge, store, type Character, type Overview, type Rearranged } from './api'
 import { drawComments, markForComment } from './comments'
 import { AppContext, type App as AppApi } from './context'
 import {
@@ -26,7 +26,7 @@ import {
   submitComments,
   show as showText,
 } from './hub'
-import { BinDialog, VersionsDialog } from './Dialogs'
+import { BinDialog, DeleteCharacterDialog, VersionsDialog } from './Dialogs'
 import { ExportDialog } from './ExportDialog'
 import { FindBar } from './FindBar'
 import { ImportDialog } from './ImportDialog'
@@ -310,6 +310,22 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     })
   }
 
+  // -- deleting a character ----------------------------------------------------
+  const [leavingId, setLeavingCharacter] = useState<string | null>(null) // the one the question is about
+  const leavingCharacter = overview.characters.find((c) => c.id === leavingId)
+  const deleteCharacter = ({ id, name }: Character) =>
+    void act(async () => {
+      setLeavingCharacter(null)
+      await saveAll()
+      const chapters = await store.deleteCharacter(id)
+      undoable(
+        chapters.length
+          ? `Deleted ${name} and ${chapters.length} ${chapters.length === 1 ? 'chapter' : 'chapters'}`
+          : `Deleted ${name}`,
+        () => store.undoDeleteCharacter(id, chapters),
+      )
+    })
+
   /** Puts chapters somewhere in the book, or among those that are not in it. Behind every drag, button and shortcut. */
   const move = (ids: string[], before: string | null, placed: boolean) => {
     const loose = unplaced(overview, order).map((c) => c.id),
@@ -410,6 +426,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
         )
         undoable(`Deleted “${nameOf(id)}”`, () => store.restoreChapter(id))
       }),
+    deleteCharacter: setLeavingCharacter,
   }
 
   const newChapter = () => {
@@ -670,6 +687,13 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
           <SelectionBar />
         )}
         {dialog === 'versions' && chapter && <VersionsDialog chapter={chapter} onClose={() => setDialog(null)} />}
+        {leavingCharacter && (
+          <DeleteCharacterDialog
+            character={leavingCharacter}
+            onClose={() => setLeavingCharacter(null)}
+            onDelete={() => deleteCharacter(leavingCharacter)}
+          />
+        )}
         {dialog === 'bin' && <BinDialog onClose={() => setDialog(null)} onRestored={() => {}} />}
         {splitting && (
           <SplitDialog

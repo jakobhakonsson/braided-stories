@@ -2,6 +2,12 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.18.1
+
+- You can delete a character: in the "⋯" menu beside the name in the left panel, and on the character's
+  own card. Braid says how many chapters go along, and asks you to type the name. They stay under View, Deleted
+  chapters, and restoring one brings back the character too, with picture and description.
+
 ## 0.18.0
 
 - Braid has a new logo: a b made of two ribbons. The name Braid is in its orange, and nothing else is.

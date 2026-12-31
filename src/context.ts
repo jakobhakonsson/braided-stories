@@ -55,6 +55,8 @@ export type App = {
   /** Starts a new chapter at the cursor. */
   splitHere: (editor: Editor) => void
   deleteChapter: (id: string) => void
+  /** Asks first. */
+  deleteCharacter: (id: string) => void
 }
 export const AppContext = createContext<App>(null as any)
 export const useApp = () => useContext(AppContext)

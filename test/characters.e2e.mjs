@@ -130,6 +130,27 @@ run = await start(data); page = run.page
 await page.waitForSelector('.profile img'); assert.match(await page.inputValue('.profile .description'), /^A smith/)
 await page.hover('.profile .portrait'); await page.click('.profile [aria-label="Remove picture"]'); await page.waitForSelector('.profile .no-picture')
 step('it is all there after a restart, and a picture can be removed')
+// Deleting a character: asked first, its chapters go along, and all of it comes back
+await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'light' })
+await page.click('.tabs button:text-is("Book")')
+const people = () => page.$$eval('.people .row b', (all) => all.map((b) => b.textContent)), rows = () => page.locator('.sidebar .list:not([aria-label=Characters]) > .row').count()
+const names = await people(), chapters = await rows(), gone = names.at(-1), its = Number(await page.textContent('.people .row:last-child small'))
+const ask = async () => { await page.hover('.people .row:last-child'); await page.click('.people .row:last-child .row-menu > button'); await page.click('.popover button:has-text("Delete character")'); await page.waitForSelector('.question') }
+assert.ok(its > 0); await ask(); await shot(page, '8-delete')
+assert.equal(await page.textContent('.question .primary'), `Delete ${gone} and ${its} ${its === 1 ? 'chapter' : 'chapters'}`)
+assert.ok(await page.isDisabled('.question .primary')); await page.keyboard.type(gone.slice(0, 2)); await page.keyboard.press('Enter'); await wait(150); assert.ok(await page.isDisabled('.question .primary'), 'only the whole name')
+await page.click('.question footer button:first-child'); await page.waitForSelector('.question', { state: 'detached' }); assert.deepEqual(await people(), names)
+await ask(); await page.keyboard.type(` ${gone.toUpperCase()} `); await page.keyboard.press('Enter'); await page.waitForFunction((n) => document.querySelectorAll('.people .row').length === n, names.length - 1)
+assert.equal(await rows(), chapters - its)
+await page.click('.toast button'); await page.waitForFunction((n) => document.querySelectorAll('.people .row').length === n, names.length); assert.equal(await rows(), chapters)
+await page.click('.people .row:last-child .main'); await page.waitForSelector('.profile'); await page.click('.profile > .row-menu > button'); await shot(page, '8-more'); await page.click('.popover button:has-text("Delete character")'); await page.waitForSelector('.question'); await page.keyboard.type(gone); await page.click('.question .primary')
+await page.waitForSelector('.profile', { state: 'detached' }); await page.waitForSelector('.section') // the book, as they have no page any more
+await command(run, 'bin'); await page.waitForSelector('.bin li'); await page.locator('.bin li', { hasText: gone }).first().locator('button').click(); await page.waitForFunction((n) => document.querySelectorAll('.people .row').length === n, names.length); await page.keyboard.press('Escape')
+assert.equal(await rows(), chapters - its + 1)
+await page.click('.tabs button:text-is("Characters")'); await page.click('.add-character'); await page.keyboard.type('Nobody yet'); await page.keyboard.press('Enter'); await page.waitForSelector('.profile'); await page.click('.profile > .row-menu > button'); await page.click('.popover button:has-text("Delete character")')
+await page.waitForSelector('.question'); assert.equal(await page.locator('.question input').count(), 0, 'without chapters there is nothing to type'); await page.click('.question .primary'); await page.waitForFunction(() => !document.querySelector('.people')?.textContent.includes('Nobody yet'))
+step('delete a character with its chapters, undo it, or bring it back with one of them')
+
 assert.deepEqual(run.problems, [])
 await quit(run)
 console.log('Characters passed')

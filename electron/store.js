@@ -9,7 +9,7 @@ const { DatabaseSync } = require('node:sqlite')
 const { randomUUID } = require('node:crypto')
 
 const APPLICATION_ID = 0x42524144 // "BRAD": marks a file as one of ours
-const SCHEMA_VERSION = 4
+const SCHEMA_VERSION = 5
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -83,6 +83,10 @@ const MIGRATIONS = [
     note TEXT NOT NULL DEFAULT '',
     CHECK (a < b), UNIQUE (a, b)
   );
+  `,
+  // 5: a deleted character is kept, like a deleted chapter, so that both can come back together.
+  `
+  ALTER TABLE characters ADD COLUMN deleted_at INTEGER;
   `,
 ]
 
@@ -198,7 +202,10 @@ class Store {
     const chapter = `SELECT id, character_id AS characterId, title, synopsis, words, updated_at AS updatedAt FROM chapters`
     return {
       format: this.format(),
-      characters: this.all('SELECT id, name, colour, description, picture_at AS pictureAt FROM characters ORDER BY rank'),
+      characters: this.all(
+        'SELECT id, name, colour, description, picture_at AS pictureAt FROM characters WHERE deleted_at IS NULL ORDER BY rank',
+      ),
+      gone: this.all('SELECT id, name FROM characters WHERE deleted_at IS NOT NULL'), // deleted, but their chapters in the bin say whose they are
       chapters: this.all(`${chapter} WHERE deleted_at IS NULL ORDER BY rank`),
       bin: this.all(`${chapter} WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC`),
       comments: this.all(
@@ -300,7 +307,7 @@ class Store {
       if (blank) this.deleteChapter(blank)
       for (const { character, chapters } of files) {
         const name = character?.trim()
-        const known = name && this.all('SELECT id, name FROM characters').find((c) => c.name.toLowerCase() === name.toLowerCase())
+        const known = name && this.namesake(name)
         const characterId = known ? known.id : name ? this.createCharacter(name) : null
         for (const { title, content, comments = [] } of chapters) {
           const id = this.createChapter({ characterId, title, content, orderId })
@@ -470,7 +477,18 @@ class Store {
     this.write(() => this.run('UPDATE chapters SET deleted_at = ? WHERE id = ?', this.now(), id))
   }
   restoreChapter(id) {
-    this.write(() => this.run('UPDATE chapters SET deleted_at = NULL WHERE id = ?', id))
+    this.write(() => {
+      this.run('UPDATE chapters SET deleted_at = NULL WHERE id = ?', id)
+      const owner = this.one(
+        'SELECT characters.id, name FROM chapters JOIN characters ON characters.id = character_id WHERE chapters.id = ? AND characters.deleted_at IS NOT NULL',
+        id,
+      )
+      if (!owner) return
+      // Their character comes back too, unless there is a new one by that name: then the chapter is theirs.
+      const now = this.namesake(owner.name)
+      if (now) this.run('UPDATE chapters SET character_id = ? WHERE id = ?', now.id, id)
+      else this.run('UPDATE characters SET deleted_at = NULL WHERE id = ?', owner.id)
+    })
   }
 
   // -- older versions ------------------------------------------------------
@@ -562,7 +580,7 @@ class Store {
   }
   /** The first colour nobody has, or when all are taken, the one the fewest have. */
   freeColour() {
-    const used = this.all('SELECT colour FROM characters').map((c) => c.colour)
+    const used = this.all('SELECT colour FROM characters WHERE deleted_at IS NULL').map((c) => c.colour)
     const times = (colour) => used.filter((u) => u === colour).length
     return COLOURS.reduce((best, colour) => (times(colour) < times(best) ? colour : best))
   }
@@ -591,9 +609,26 @@ class Store {
   picture(id) {
     return this.one('SELECT picture FROM characters WHERE id = ?', id)?.picture ?? null
   }
-  /** Their chapters stay; they just no longer belong to anyone. */
+  /** The character that goes by this name, if there is one. */
+  namesake(name) {
+    return this.all('SELECT id, name FROM characters WHERE deleted_at IS NULL').find(
+      (c) => c.name.toLowerCase() === name.toLowerCase(),
+    )
+  }
+  /** Their chapters go to the bin with them. Answers with those chapters, for undoing it. */
   deleteCharacter(id) {
-    this.write(() => this.run('DELETE FROM characters WHERE id = ?', id))
+    return this.write(() => {
+      const theirs = this.all('SELECT id FROM chapters WHERE character_id = ? AND deleted_at IS NULL', id).map((c) => c.id)
+      theirs.forEach((chapter) => this.deleteChapter(chapter))
+      this.run('UPDATE characters SET deleted_at = ? WHERE id = ?', this.now(), id)
+      return theirs
+    })
+  }
+  undoDeleteCharacter(id, chapters) {
+    this.write(() => {
+      this.run('UPDATE characters SET deleted_at = NULL WHERE id = ?', id)
+      chapters.forEach((chapter) => this.restoreChapter(chapter))
+    })
   }
 
   // -- book orders ---------------------------------------------------------

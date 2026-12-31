@@ -3,6 +3,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { bridge } from './api'
 import { Badge } from './Badge'
 import { OrderMenu } from './OrderMenu'
+import { DeleteOption } from './CharacterPicker'
 import { useApp } from './context'
 import { dragSource, useDropList } from './drag'
 import { useSelectable } from './selection'
@@ -128,6 +129,14 @@ export function Sidebar({ view, current, hidden, open, goTo }: Props) {
                   </span>
                   <small>{overview.chapters.filter((x) => x.characterId === c.id).length}</small>
                 </button>
+                <Popover
+                  className="row-menu"
+                  buttonClass="icon-button"
+                  label={`More for ${c.name}`}
+                  button={<Icon name="menu" />}
+                >
+                  {(close) => <DeleteOption character={c} close={close} />}
+                </Popover>
               </li>
             ))}
           </ul>

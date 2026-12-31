@@ -57,6 +57,8 @@ export type Overview = {
   comments: Comment[]
   format: Format
   characters: Character[]
+  /** Deleted characters, for the names of their deleted chapters. */
+  gone: { id: string; name: string }[]
   chapters: Chapter[]
   bin: Chapter[]
   orders: Order[]
@@ -103,7 +105,9 @@ type Store = {
   updateCharacter(id: string, fields: { name?: string; description?: string; picture?: string | null }): void
   picture(id: string): string | null
   renameCharacter(id: string, name: string): void
-  deleteCharacter(id: string): void
+  /** Answers with the chapters that went with it. */
+  deleteCharacter(id: string): string[]
+  undoDeleteCharacter(id: string, chapters: string[]): void
   arrange(orderId: string, ids: string[], placed: boolean, beforeId: string | null): Arrangement | null
   undoArrange(orderId: string, was: Arrangement): void
   createOrder(name: string, copyFrom?: string | null): string
