@@ -244,6 +244,22 @@ class Store {
     if (!row) throw new Error('That chapter no longer exists.')
     return JSON.parse(row.content)
   }
+  /** How these chapters begin, as one line of text for each. Enough to fill a card in the outline, not more. */
+  firstLines(ids) {
+    const lines = {}
+    for (const id of ids) {
+      const row = this.one('SELECT content FROM chapters WHERE id = ?', id)
+      if (!row) continue
+      let line = ''
+      for (const block of JSON.parse(row.content).content ?? []) {
+        const text = plainText(block).replace(/\s+/g, ' ').trim()
+        if (/[\p{L}\p{N}]/u.test(text)) line += (line && ' ') + text // so no empty lines, and no "* * *"
+        if (line.length > 240) break
+      }
+      lines[id] = line.slice(0, 240)
+    }
+    return lines
+  }
 
   // -- chapters ------------------------------------------------------------
   /** With an orderId the chapter is placed in that book: after `afterId`, or last. */

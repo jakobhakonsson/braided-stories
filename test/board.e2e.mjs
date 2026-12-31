@@ -24,7 +24,7 @@ const box = (i) => page.locator(card(i)).boundingBox()
 const [first, second, empty] = [await box(0), await box(1), await box(3)]
 assert.ok(second.y > first.y + first.height && second.x === first.x, 'one below the other')
 await page.fill(`${card(1)} .synopsis`, notes[1] + ' ' + 'He hears someone breathing behind it. '.repeat(9))
-const long = await box(1); assert.ok(long.height > second.height + 40, 'grows')
+const long = await box(1); assert.ok(long.height > second.height + 40, `grows: ${second.height} to ${long.height}`)
 assert.ok(await page.$eval(`${card(1)} .synopsis`, (t) => t.scrollHeight <= t.clientHeight), 'all of it is visible')
 await shot(page, '4-board')
 await page.fill(`${card(1)} .synopsis`, notes[1]); assert.equal((await box(1)).height, second.height)
@@ -52,6 +52,22 @@ for (const mode of ['light', 'dark']) {
 }
 await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark' }); await shot(page, '4-board-dark'); await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'light' })
 step('names in the character’s colour are readable')
+
+// Without a summary, a card shows how its chapter begins; and an empty title keeps out of the way
+const summary = page.locator(`${card(3)} .synopsis`), title = page.locator(`${card(3)} .title`)
+const line = page.locator(`${card(3)} .summary p`); await line.waitFor()
+const begins = await line.textContent(), begin = query(data, 'SELECT content FROM chapters WHERE id = ?', ids[3])[0].content
+assert.ok(JSON.parse(begin).content[0].content[0].text.startsWith(begins.slice(0, 40)), begins)
+assert.equal((await box(3)).height, second.height, 'one line, however long the text')
+assert.ok(await page.evaluate(() => [...document.querySelectorAll('.card')].every((c) => c.getBoundingClientRect().right <= c.closest('.column').getBoundingClientRect().right)), 'and no wider than its column')
+await summary.click(); assert.equal(await summary.getAttribute('placeholder'), 'What happens here?'); assert.equal(await summary.inputValue(), '')
+assert.equal(await line.count(), 0); await page.keyboard.press('Tab'); assert.equal(await line.textContent(), begins)
+assert.equal(query(data, 'SELECT synopsis FROM chapters WHERE id = ?', ids[3])[0].synopsis, '', 'the first line is not saved as a summary')
+const was = await title.inputValue(); await title.fill(''); await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement.blur())
+const faint = () => title.evaluate((t) => getComputedStyle(t, '::placeholder').opacity)
+await page.mouse.move(700, 60); assert.equal(await faint(), '0'); await shot(page, '4-first-lines'); await title.hover(); assert.equal(await faint(), '1')
+await page.mouse.move(700, 60); await title.focus(); assert.equal(await faint(), '1', 'with the keyboard, too'); await title.fill(was); await wait(200)
+step('the first line instead of a question, and no empty titles')
 
 const grab = { sourcePosition: { x: 8, y: 34 } }
 assert.ok((await box(6)).x > first.x + first.width, 'what is not in the book is in a column on the right')

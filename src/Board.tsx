@@ -14,6 +14,29 @@ import { useSelectable } from './selection'
 import { Icon, IconButton, words } from './ui'
 import { unplaced, withChapter } from './views'
 
+/** How each chapter begins, and when it was read. Kept here, so the outline does not flicker when you come back to it. */
+const known = new Map<string, { at: number; line: string }>()
+
+/** The first line of every chapter. Only those that changed since the last time are read again. */
+function useFirstLines(chapters: Chapter[]) {
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    let gone = false
+    const stale = chapters.filter((c) => known.get(c.id)?.at !== c.updatedAt)
+    if (!stale.length) return
+    const read = async () => {
+      const lines = await store.firstLines(stale.map((c) => c.id))
+      for (const c of stale) known.set(c.id, { at: c.updatedAt, line: lines[c.id] ?? '' })
+      if (!gone) redraw((n) => n + 1)
+    }
+    read().catch((error) => console.error('First lines:', error)) // the outline works without them
+    return () => {
+      gone = true
+    }
+  }, [chapters])
+  return (id: string) => known.get(id)?.line
+}
+
 export function Board({
   current,
   onCurrent,
@@ -25,6 +48,7 @@ export function Board({
 }) {
   const { overview, order, byId, place, unplace, createChapter, filter, setFilter, selection } = useApp()
   const all = unplaced(overview, order)
+  const firstLine = useFirstLines(overview.chapters)
   const owners = [
     ...overview.characters.map((c) => ({ id: c.id as string | null, name: c.name })),
     { id: null, name: 'No character' },
@@ -93,6 +117,7 @@ export function Board({
           <Card
             key={id}
             chapter={byId.get(id)!}
+            firstLine={firstLine(id)}
             list={ids}
             n={inBook ? i + 1 : null}
             mark={list.mark(id)}
@@ -130,6 +155,7 @@ export function Board({
 
 function Card({
   chapter,
+  firstLine,
   list,
   n,
   mark,
@@ -138,6 +164,8 @@ function Card({
   open,
 }: {
   chapter: Chapter
+  /** Not there yet while it is being read. */
+  firstLine: string | undefined
   list: string[]
   n: number | null
   mark: string
@@ -151,6 +179,7 @@ function Card({
   const synopsis = useRef<HTMLTextAreaElement>(null)
   const [typing, setTyping] = useState(false) // a card you are typing in must not start a drag when you select text
   const [text, setText] = useState(chapter.synopsis)
+  const [writing, setWriting] = useState(false) // the summary, that is
   useEffect(() => {
     if (!typing) setText(chapter.synopsis)
   }, [chapter.synopsis, typing])
@@ -190,23 +219,29 @@ function Card({
         />
         <RowMenu id={chapter.id} placed={n !== null} />
       </header>
-      <textarea
-        ref={synopsis}
-        className="synopsis"
-        rows={1}
-        value={text}
-        placeholder="What happens here?"
-        aria-label={`Summary of ${label}`}
-        onChange={(e) => {
-          setText(e.target.value)
-          const synopsis = e.target.value
-          keep(
-            `summary ${chapter.id}`,
-            () => store.updateChapter(chapter.id, { synopsis }),
-            withChapter(chapter.id, { synopsis }),
-          )
-        }}
-      />
+      <div className="summary">
+        <textarea
+          ref={synopsis}
+          className="synopsis"
+          rows={1}
+          value={text}
+          placeholder={writing ? 'What happens here?' : ''}
+          onFocus={() => setWriting(true)}
+          onBlur={() => setWriting(false)}
+          aria-label={`Summary of ${label}`}
+          onChange={(e) => {
+            setText(e.target.value)
+            const synopsis = e.target.value
+            keep(
+              `summary ${chapter.id}`,
+              () => store.updateChapter(chapter.id, { synopsis }),
+              withChapter(chapter.id, { synopsis }),
+            )
+          }}
+        />
+        {/* Until there is a summary, the card shows how the chapter begins. That is never saved as if you wrote it. */}
+        {!text && !writing && <p>{firstLine === '' ? 'Nothing written yet' : firstLine}</p>}
+      </div>
     </li>
   )
 }

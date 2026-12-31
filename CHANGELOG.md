@@ -6,6 +6,8 @@ Newest first. The part about a version is also the text on its download page.
 
 - Import buttons where you need them: under the chapters in the left panel, and at the top of
   "Not in the book" in the Outline. The first suggests adding the chapters to the book.
+- A calmer Outline: a chapter without a summary shows its first line instead of a question, and an
+  empty title stays hidden until you point at the card. Click the first line to write a summary.
 
 ## 0.17.2
 

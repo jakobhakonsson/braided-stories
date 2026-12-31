@@ -502,6 +502,7 @@ ipcMain.handle('delete-project', async (_event, id) => {
 const ALLOWED = new Set([
   'overview',
   'content',
+  'firstLines',
   'createChapter',
   'importChapters',
   'updateChapter',

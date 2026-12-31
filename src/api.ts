@@ -65,6 +65,7 @@ export type Version = { id: string; words: number; at: number }
 type Store = {
   overview(): Overview
   content(id: string): JSONContent
+  firstLines(ids: string[]): Record<string, string>
   createChapter(options: {
     characterId?: string | null
     title?: string
