@@ -472,7 +472,7 @@ export function Chart({
         }
       >
         {!columns.length ? (
-          <EmptyPage art="characters" title="Who is in your story?" text="Add a character, and Braid shows their chapters here.">
+          <EmptyPage page="characters" title="Who is in your story?" text="Add a character, and Braid shows their chapters here.">
             {add}
           </EmptyPage>
         ) : (

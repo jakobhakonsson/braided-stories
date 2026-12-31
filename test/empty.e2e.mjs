@@ -25,6 +25,15 @@ await page.click('.tabs button:text-is("Outline")'); await page.waitForSelector(
 await run.app.evaluate(({ dialog }) => { globalThis.asked = 0; dialog.showOpenDialog = async () => { globalThis.asked++; return { canceled: true, filePaths: [] } } })
 await page.click('.empty-page button:text-is("Import document")'); await wait(300); assert.equal(await run.app.evaluate(() => globalThis.asked), 1, 'import from the empty page')
 await page.click('.empty-page .primary'); await page.waitForSelector('.tiptap'); assert.equal((await chapters(page)).length, 1, 'the blank chapter opens, no second one')
+{ // Each page has a drawing of its own, which stays while you go from tab to tab. The next time it is another one.
+  const drawing = async (tab) => { await page.click(`.tabs button:text-is("${tab}")`); await page.waitForSelector('.empty-page svg'); return page.$eval('.empty-page .art', (a) => a.innerHTML) }
+  let before = [await drawing('Outline'), await drawing('Characters')]
+  for (let i = 0; i < 6; i++) {
+    assert.notEqual(before[0], before[1]); assert.equal(await drawing('Outline'), before[0], 'it stays')
+    await page.reload(); await page.waitForSelector('.tabs'); const now = [await drawing('Outline'), await drawing('Characters')]
+    assert.notEqual(now[0], before[0]); assert.notEqual(now[1], before[1]); before = now
+  }
+}
 await page.click('.dark-switch'); await page.click('.tabs button:text-is("Characters")'); await page.waitForSelector('.empty-page'); assert.ok((await page.locator('.empty-page .art svg').boundingBox()).width > 100); await shot(page, '4')
 await page.click('.empty-page .add-character'); await shot(page, '5'); await page.keyboard.press('Escape'); await page.waitForSelector('button.add-character')
 await page.click('.tabs button:text-is("Book")'); await page.waitForSelector('.tiptap'); assert.equal(await page.locator('.empty-page').count(), 0)

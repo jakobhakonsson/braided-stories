@@ -151,7 +151,7 @@ export function Board({
   if (blank || !only)
     return (
       <EmptyPage
-        art="outline"
+        page="outline"
         title="Ready to get started?"
         text="Click to start writing from scratch, or import a document you have already written."
       >

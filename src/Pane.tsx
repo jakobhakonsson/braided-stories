@@ -204,7 +204,7 @@ export function Pane({
             </div>
           ))}
         {!overview.chapters.length && view.kind === 'book' && (
-          <EmptyPage art="book" title="No chapters yet" text="Write the first one, or import what you already have.">
+          <EmptyPage page="book" title="No chapters yet" text="Write the first one, or import what you already have.">
             <FirstChapter write={() => createChapter({ placed: true })} />
           </EmptyPage>
         )}

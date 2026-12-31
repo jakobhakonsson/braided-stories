@@ -269,7 +269,7 @@ export function Start({
         {projects.length ? (
           newProject
         ) : (
-          <EmptyPage art="start" title="Start your first book" text="Give it a title. You can change it later.">
+          <EmptyPage page="start" title="Start your first book" text="Give it a title. You can change it later.">
             {newProject}
           </EmptyPage>
         )}
