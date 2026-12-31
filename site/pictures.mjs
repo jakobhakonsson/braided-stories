@@ -119,6 +119,7 @@ const store = new Store(path.join(data, 'novel.db'), { create: true })
 const order = store.overview().orders[0].id
 store.deleteChapter(store.overview().chapters[0].id)
 const people = {}
+const ids = {}
 CHAPTERS.forEach(([name, title, words, own], i) => {
   people[name] ??= store.createCharacter(name)
   const texts = [...own]
@@ -127,8 +128,10 @@ CHAPTERS.forEach(([name, title, words, own], i) => {
     n += texts.at(-1).split(' ').length
   }
   const content = { type: 'doc', content: texts.map((text) => ({ type: 'paragraph', attrs: { id: crypto.randomUUID() }, content: [{ type: 'text', text }] })) }
-  store.createChapter({ characterId: people[name], title, content, orderId: i < IN_BOOK ? order : null })
+  ids[title] = store.createChapter({ characterId: people[name], title, content, orderId: i < IN_BOOK ? order : null })
 })
+// A line between two chapters, with a note that shows when the mouse is on it
+store.createLink(ids['A dry coat'], ids['The harbor book'], 'Ingrid brings the coat to Tomas')
 store.close()
 
 const run = await start(data)
@@ -152,7 +155,25 @@ await tab('Chapter Overview')
 await picture('overview')
 await tab('POV Characters')
 await page.click('button:has-text("By book order")')
+// A line shows its note when the mouse is on it, or when it has the focus. Taking the picture moves the mouse away for
+// Electron, so the line gets the focus, and a pointer is drawn on it: screenshots leave that out anyway.
+await wait(600)
+const at = await page.locator('.chart .link path').last().evaluate((line) => {
+  const { x, y } = line.getPointAtLength(line.getTotalLength() / 2).matrixTransform(line.getScreenCTM())
+  return { x, y }
+})
+await page.mouse.move(600, 757)
+await page.locator('.chart .link').focus()
+await page.waitForSelector('.tip.note')
+await page.evaluate(({ x, y }) => {
+  const pointer = document.createElement('div')
+  pointer.id = 'pointer'
+  pointer.style.cssText = `position: fixed; left: ${x - 2}px; top: ${y - 2}px; z-index: 99; pointer-events: none`
+  pointer.innerHTML = '<svg width="20" height="28" viewBox="0 0 20 28"><path d="M2 2v19l4.6-4.3 3.1 7.4 3.4-1.4-3.1-7.3h6.4z" fill="#1d1d21" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>'
+  document.body.append(pointer)
+}, at)
 await picture('characters')
+await page.evaluate(() => document.getElementById('pointer').remove())
 
 // A Word file goes to a proofreader and comes back with changes
 await tab('Book')
