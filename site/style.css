@@ -1,11 +1,11 @@
 /* The website of Braid. The colours are those of the app in light mode, see src/styles.css.
-   Orange is the one accent: for what you can click, and for small things that show the way. */
+   Orange is the one accent. It is the orange of the drawings (--accent), except in small text, where that is too pale to read (--brand). */
 @font-face { font-family: Literata; src: url(fonts/literata.woff2) format('woff2'); font-weight: 200 900; font-display: swap; }
 :root {
   color-scheme: only light;
   --page: #fff; --side: #f5f5f6; --line: #d5d5da;
   --ink: #1d1d21; --soft: #5c5c65; --brand: #b34813;
-  --accent: #d68d63; /* the orange of the drawings */
+  --accent: #d68d63;
   --gutter: max(5vw, 18px, (100vw - 1240px) / 2);
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -22,8 +22,8 @@ a:hover { text-decoration-thickness: 2px; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
 .small { font-size: 14px; color: var(--soft); }
-.button { display: inline-block; padding: 15px 26px; border-radius: 9px; background: var(--brand); color: #fff; font-weight: 600; font-size: 18px; text-decoration: none; }
-.button:hover { background: #8f380d; }
+.button { display: inline-block; padding: 15px 26px; border-radius: 9px; background: var(--accent); color: var(--ink); font-weight: 600; font-size: 18px; text-decoration: none; }
+.button:hover { background: #e09e78; }
 .text p { max-width: 34em; }
 section { scroll-margin-top: 20px; }
 
@@ -49,9 +49,9 @@ nav a[href='#download'] { color: var(--brand); font-weight: 600; }
 .why h2 { max-width: 15em; }
 .why ul { list-style: none; margin: clamp(36px, 5vw, 72px) 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px clamp(28px, 5vw, 80px); }
 .why svg { display: block; width: 100%; max-width: 300px; margin-bottom: 22px; }
-.why rect.Ingrid { fill: var(--brand); } .why rect.Tomas { fill: #8d8d97; } .why rect.Wren { fill: #c9c9d0; }
+.why rect.Ingrid { fill: var(--accent); } .why rect.Tomas { fill: #8d8d97; } .why rect.Wren { fill: #c9c9d0; }
 .why li p { font-size: 20px; line-height: 1.4; max-width: 17em; }
-.why .answer { color: var(--brand); font: 500 clamp(24px, 2.7vw, 36px)/1.25 Literata, Georgia, serif; letter-spacing: -.01em; max-width: 25em; }
+.why .answer { color: var(--accent); font: 500 clamp(24px, 2.7vw, 36px)/1.25 Literata, Georgia, serif; letter-spacing: -.01em; max-width: 25em; }
 
 /* -- overview, chart, proofreading: each laid out in its own way -- */
 .window, .overview { background: var(--page); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); gap: clamp(28px, 5vw, 80px); align-items: center; padding: clamp(64px, 8vw, 130px) 0 clamp(64px, 8vw, 130px) var(--gutter); }
@@ -65,16 +65,16 @@ nav a[href='#download'] { color: var(--brand); font-weight: 600; }
 .proof { background: var(--page); display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 80px); align-items: center; padding: clamp(64px, 8vw, 130px) var(--gutter); }
 
 .facts { list-style: none; margin: 0 var(--gutter); padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px clamp(20px, 3vw, 48px); color: var(--soft); font-size: 16px; }
-.facts svg { display: block; margin-bottom: 14px; color: var(--brand); }
+.facts svg { display: block; margin-bottom: 14px; color: var(--accent); }
 .facts b { display: block; color: var(--ink); font: 600 24px/1.25 Literata, Georgia, serif; }
 .how { background: var(--side); padding: clamp(56px, 7vw, 110px) var(--gutter); }
 .how ol { list-style: none; margin: clamp(32px, 5vw, 72px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .how li { border-top: 3px solid var(--accent); padding: 26px clamp(16px, 2.4vw, 40px) 0 0; position: relative; }
-.how li::before { content: ''; position: absolute; top: -10px; left: 0; width: 17px; height: 17px; border-radius: 50%; background: var(--brand); }
+.how li::before { content: ''; position: absolute; top: -10px; left: 0; width: 17px; height: 17px; border-radius: 50%; background: var(--accent); }
 .how li h3 { font: 600 30px/1.2 Literata, Georgia, serif; }
 .how li p { margin-top: 8px; }
 .night { background: #0f0f11; color: #dcdce0; padding: clamp(64px, 8vw, 130px) var(--gutter); }
-.night h2 { color: #f08a52; }
+.night h2 { color: var(--accent); }
 .night > * { max-width: 1240px; margin-inline: auto; }
 .night .text { display: grid; grid-template-columns: 1fr 1fr; gap: 16px clamp(24px, 5vw, 80px); align-items: end; }
 .night .text p { margin: 0; color: #a9a9b2; }
@@ -86,7 +86,7 @@ nav a[href='#download'] { color: var(--brand); font-weight: 600; }
 details { border-bottom: 1px solid var(--line); }
 summary { padding: 18px 40px 18px 0; font-size: 20px; font-weight: 600; cursor: pointer; list-style: none; position: relative; }
 summary::-webkit-details-marker { display: none; }
-summary::after { content: ''; position: absolute; right: 8px; top: 24px; width: 10px; height: 10px; border: solid var(--brand); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+summary::after { content: ''; position: absolute; right: 8px; top: 24px; width: 10px; height: 10px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 details[open] summary::after { transform: translateY(6px) rotate(225deg); }
 details p { max-width: 36em; padding-bottom: 22px; }
 .download { background: var(--side); padding: clamp(56px, 8vw, 120px) var(--gutter); }
