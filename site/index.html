@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Braid word editor</title>
+<meta name="claude:search" content="The landing page of Braid, a free, open-source word editor for Windows, for novels with several POV characters. A visitor sees the app, can edit and reorder a small sample book, looks at pictures of the app, and downloads the installer. White and off-white with one dark section.">
+<meta name="description" content="Braid is a free open-source word editor for Windows, designed for writing novels featuring several POV characters.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="only light">
+<meta property="og:title" content="Braid">
+<meta property="og:description" content="Several characters. No mess. A free open-source word editor for novels with several POV characters.">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/literata.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <a class="name" href="#top"><img src="icon.svg" alt="" width="34" height="34">Braid</a>
+  <nav>
+    <a href="#how">How it works</a>
+    <a href="#questions">Questions</a>
+    <a href="https://github.com/jakobhakonsson/braided-stories">Source code</a>
+    <a href="#download">Download</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <h1>Several characters.<br>No mess.</h1>
+    <p>Braid is a free open-source word editor designed for writing novels featuring several POV characters. It’s similar to LivingWriter and Scrivener, but is simpler, more user friendly, and above all, free.</p>
+    <a class="button" href="https://github.com/jakobhakonsson/braided-stories/releases/download/v0.22.3/Braid-Setup-0.22.3.exe">Download for Windows</a>
+    <p class="small">Version <span data-version>0.22.3</span>, 106 MB</p>
+  </section>
+
+  <section class="window">
+    <div class="shot"><img src="pictures/book.webp" width="2400" height="1520" alt="Braid with a novel open: the chapters on the left, each with its character, and the text of the first chapter on a white page"></div>
+  </section>
+
+  <ul class="facts">
+    <li><b>Free</b> with nothing to buy later</li>
+    <li><b>Open source</b> so anyone can read how it works</li>
+    <li><b>No account</b> just install it and write</li>
+    <li><b>Private</b> your text stays on your computer</li>
+  </ul>
+
+  <section class="why" id="why">
+    <h2>Several POV characters don’t fit in one document</h2>
+    <ul>
+      <li>
+        <svg viewBox="0 0 240 114" aria-hidden="true"><rect class="Ingrid" x="0" y="51" width="62" height="12" rx="2"/><rect class="Ingrid" x="0" y="68" width="62" height="12" rx="2"/><rect class="Ingrid" x="0" y="85" width="62" height="12" rx="2"/><rect class="Tomas" x="89" y="51" width="62" height="12" rx="2"/><rect class="Tomas" x="89" y="68" width="62" height="12" rx="2"/><rect class="Tomas" x="89" y="85" width="62" height="12" rx="2"/><rect class="Wren" x="178" y="51" width="62" height="12" rx="2"/><rect class="Wren" x="178" y="68" width="62" height="12" rx="2"/><rect class="Wren" x="178" y="85" width="62" height="12" rx="2"/></svg>
+        <p>Keep one document for each character, and you can’t read the book.</p>
+      </li>
+      <li>
+        <svg viewBox="0 0 240 114" aria-hidden="true"><rect class="Ingrid" x="0" y="0" width="62" height="12" rx="2"/><rect class="Tomas" x="0" y="17" width="62" height="12" rx="2"/><rect class="Wren" x="0" y="34" width="62" height="12" rx="2"/><rect class="Ingrid" x="0" y="51" width="62" height="12" rx="2"/><rect class="Tomas" x="0" y="68" width="62" height="12" rx="2"/><rect class="Wren" x="0" y="85" width="62" height="12" rx="2"/></svg>
+        <p>Keep one document for the book, and you lose the thread of each character.</p>
+      </li>
+      <li>
+        <svg viewBox="0 0 240 114" aria-hidden="true"><rect class="Ingrid" x="0" y="0" width="62" height="12" rx="2"/><rect class="Tomas" x="0" y="17" width="62" height="12" rx="2"/><rect class="Wren" x="0" y="34" width="62" height="12" rx="2"/><rect class="Ingrid" x="0" y="51" width="62" height="12" rx="2"/><rect class="Tomas" x="0" y="68" width="62" height="12" rx="2"/><rect class="Wren" x="0" y="85" width="62" height="12" rx="2"/><rect class="Ingrid" x="89" y="0" width="62" height="12" rx="2"/><rect class="Ingrid" x="89" y="17" width="62" height="12" rx="2"/><rect class="Tomas" x="178" y="0" width="62" height="12" rx="2"/><rect class="Tomas" x="178" y="17" width="62" height="12" rx="2"/><rect class="Wren" x="89" y="51" width="62" height="12" rx="2"/><rect class="Wren" x="89" y="68" width="62" height="12" rx="2"/></svg>
+        <p>Keep both, and you have to make every change twice.</p>
+      </li>
+    </ul>
+    <p class="answer">Braid keeps each chapter once. The book and the characters’ own stories are just different ways to look at them.</p>
+  </section>
+
+  <section class="privacy" id="privacy">
+    <img loading="lazy" src="reading.svg" width="913" height="728" alt="">
+    <div>
+      <h2>Your novel stays on your computer</h2>
+      <p>There is no account and no cloud. Braid makes backups by itself, in a folder you choose.</p>
+      <p>It goes online for two things: to ask GitHub whether there is a newer version, and to fetch a dictionary when you tick a language other than English. Your text is never sent.</p>
+    </div>
+  </section>
+
+  <section class="twice" id="how">
+    <div class="intro">
+      <h2>One text, two ways to read it</h2>
+      <p>Read the whole book, or only one character’s chapters. Try it here: type on one page and watch the other, or move a chapter with the arrows.</p>
+    </div>
+    <div class="pages">
+      <div class="page" id="book"><h3>The book</h3><div class="chapters"></div></div>
+      <div class="page" id="one">
+        <div class="pick" role="group" aria-label="Whose chapters to show"></div>
+        <div class="chapters"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="how">
+    <h2>From a pile of documents to one book</h2>
+    <ol>
+      <li><h3>Import</h3><p>Bring in Word, OpenOffice or text files, for example one for each character.</p></li>
+      <li><h3>Cut</h3><p>Braid finds the chapters in a long document. Use the scissors where it can’t.</p></li>
+      <li><h3>Braid</h3><p>Drag the chapters of all your characters into one order. Change your mind as often as you like.</p></li>
+      <li><h3>Export</h3><p>Save the finished book as Word, PDF or EPUB.</p></li>
+    </ol>
+  </section>
+
+  <section class="overview">
+    <div class="text">
+      <h2>Decide the order later</h2>
+      <p>In the Chapter Overview you drag chapters into place. The ones you’re unsure about wait outside the book until you know where they belong, or that they don’t.</p>
+    </div>
+    <div class="shot"><img loading="lazy" src="pictures/overview.webp" width="2400" height="1520" alt="Chapter Overview: thirteen chapters in the book, one line each in the character’s color, and three chapters beside it that are not in the book"></div>
+  </section>
+
+  <section class="chart">
+    <div class="text">
+      <h2>See who has been gone too long</h2>
+      <p>The chart follows the reader from chapter to chapter and character to character. A long gap in a column is someone your reader may have forgotten.</p>
+    </div>
+    <div class="shot"><img loading="lazy" src="pictures/characters.webp" width="2400" height="1520" alt="A chart with one column for each character and one row for each chapter. A curve leads from every chapter to the next one in the book"></div>
+  </section>
+
+  <section class="proof">
+    <div class="shot"><img loading="lazy" src="pictures/suggestions.webp" width="1740" height="1000" alt="A page with a proofreader’s suggestions: words crossed out, new words in blue, and buttons to accept or reject"></div>
+    <div class="text">
+      <h2>Your proofreader can stay in Word</h2>
+      <p>Send them a Word file. They change what they like, in Word or Google Docs, and send it back. Braid shows each change in your text, and you accept or reject them one by one.</p>
+    </div>
+  </section>
+
+  <section class="night">
+    <div class="text">
+      <h2>For those who write at night</h2>
+      <p>Turn on dark mode with the switch at the top. Here the whole book is on the left and only Wren’s chapters are on the right.</p>
+    </div>
+    <div class="shot"><img loading="lazy" src="pictures/dark.webp" width="2400" height="1520" alt="Braid in dark mode with two pages side by side: the book, and the chapters of one character"></div>
+    <dl>
+      <div><dt>Full screen</dt><dd>Only the page, and nothing around it.</dd></div>
+      <div><dt>Older versions</dt><dd>Braid saves as you type and keeps earlier versions of every chapter.</dd></div>
+      <div><dt>Comments</dt><dd>Leave notes to yourself beside the text, and hide them when you want to read.</dd></div>
+      <div><dt>Find and replace</dt><dd>Change a name or a word across the whole book.</dd></div>
+    </dl>
+  </section>
+
+  <section class="questions" id="questions">
+    <h2>Questions</h2>
+    <div>
+      <details open><summary>Is it really free?</summary><p>Yes. There is no paid version. Braid is published under the GNU General Public License, which lets anyone use, study, change and share it.</p></details>
+      <details><summary>Does it work on a Mac or a phone?</summary><p>No, only on Windows for now.</p></details>
+      <details><summary>Can I get my novel out again?</summary><p>Yes, at any time. Export it to Word, PDF or EPUB. Braid also keeps a Word file for every character up to date in your project’s folder, so your text is readable without Braid.</p></details>
+      <details><summary>What if my computer breaks?</summary><p>Braid makes backups, but they are on the same computer unless you choose otherwise. Pick a save folder that syncs to the cloud, such as OneDrive, and you have a copy elsewhere too. That is your choice, and Braid works without it.</p></details>
+      <details><summary>Can two people write in the same book at once?</summary><p>No. Someone else can suggest changes in a Word file, which you then accept or reject in Braid.</p></details>
+      <details><summary>Do I need several POV characters?</summary><p>No. A novel with one works too, but then you miss out on most of what is special about Braid.</p></details>
+    </div>
+  </section>
+
+  <section class="download" id="download">
+    <h2>Get Braid</h2>
+    <div class="steps">
+      <div>
+        <a class="button" href="https://github.com/jakobhakonsson/braided-stories/releases/download/v0.22.3/Braid-Setup-0.22.3.exe">Download for Windows</a>
+        <p class="small">Version <span data-version>0.22.3</span>. <a href="https://github.com/jakobhakonsson/braided-stories/releases/latest">What’s new, and other files</a></p>
+      </div>
+      <div>
+        <h3>Windows may warn you</h3>
+        <p>Braid isn’t signed yet, so Windows may say that it doesn’t recognize the app. If you downloaded it from the button here, choose <b>More info</b>, then <b>Run anyway</b>.</p>
+      </div>
+      <div>
+        <h3>Keep your originals</h3>
+        <p>Braid is young and changes often. Import copies of your documents, and keep the documents themselves.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Braid is free software under the <a href="https://github.com/jakobhakonsson/braided-stories/blob/main/LICENSE">GNU General Public License, version 3</a>. You may use, study, change and share it.</p>
+  <p>Found a bug, or miss something? <a href="https://github.com/jakobhakonsson/braided-stories/issues">Tell us on GitHub</a>.</p>
+  <p>The drawing is from <a href="https://www.opendoodles.com">Open Doodles</a> by Pablo Stanley. This site sets no cookies and counts no visitors. It is hosted by GitHub, which sees your IP address when you visit.</p>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
