@@ -333,19 +333,31 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 .rule { stroke: color-mix(in oklab, var(--soft) 28%, transparent); }
 .place { position: absolute; left: 0; width: 36px; text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; }
 .loose-title { position: absolute; left: 0; margin: 0; padding: 8px 16px 0; border-top: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--soft); }
-/* In the middle as long as it fits. Larger than that, it starts at the top left, so all of it can be scrolled to. */
-.chart { flex: 1; min-height: 0; overflow: auto; display: grid; place-content: safe center; --move: .24s cubic-bezier(.3, .7, .2, 1); }
-.chart > .hint { max-width: 340px; text-align: center; line-height: 1.6; }
+/* In the middle as long as it fits. Larger than that, it starts at the top left, so all of it can be scrolled to.
+   The button to add someone stands to the right, in the third column. The first column is empty and just as wide, so
+   the characters stay in the middle, but it gives way when the window is narrow. */
+.chart { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 140px) auto 140px; place-content: safe center; --move: .24s cubic-bezier(.3, .7, .2, 1); }
+.chart > * { grid-column: 2; }
+.chart.whole { grid-template-columns: 0 auto 0; } /* the button is not at the end then, but inside */
+.add-first { width: 172px; height: 148px; }
+.add-next { position: absolute; bottom: 22px; height: 148px; padding: 0 8px; }
 .canvas { box-sizing: content-box; padding: 0 32px 40px; transition: width var(--move); }
 /* All as tall as the open one, so the dots of every column stay in their rows. */
 .heads { position: sticky; top: 0; z-index: 4; display: flex; align-items: flex-end; padding: 8px 0 22px; background: var(--desk); }
 .head { flex: none; height: 148px; padding: 0 8px; interpolate-size: allow-keywords; transition: width var(--move), height var(--move); }
 .head.open { height: auto; min-height: 148px; }
-.person { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; border-radius: 12px; padding: 10px 8px; }
-button.person:hover { background: var(--hover); }
+.person, .add-character { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; border-radius: 12px; padding: 10px 8px; }
+button.person:hover, button.add-character:hover { background: var(--hover); }
 .person .portrait { width: 80px; height: 80px; border-radius: 50%; overflow: hidden; flex: none; border: 2px solid var(--accent); padding: 3px; }
 .person .portrait > * { border-radius: 50%; }
 .person .no-picture { font-size: 26px; }
+.add-character .portrait { width: 80px; height: 80px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 2px dashed color-mix(in oklab, var(--soft) 60%, transparent); }
+.add-character { color: var(--soft); }
+.add-character:hover { color: var(--ink); }
+.add-character .portrait svg { width: 24px; height: 24px; }
+.add-character b { font-size: 14px; font-weight: 500; }
+/* As tall as the name it replaces, so the circle stays where it is. */
+.add-character input { width: 100%; height: 30px; margin: calc((1lh - 30px) / 2) 0; font: inherit; font-size: 14px; text-align: center; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; }
 .person b { max-width: 100%; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The same heading, opened. */
 .head .profile { left: 0; width: auto; margin: 0; gap: 18px; padding: 16px; border-radius: 12px; overflow: hidden; animation: opened .24s ease; }
@@ -363,7 +375,6 @@ button.person:hover { background: var(--hover); }
 .body path { transition: d var(--move); }
 .body path.draft { transition: none; }
 .dot, .more, .place { transition: left var(--move), top var(--move); }
-.new-character { display: flex; gap: 6px; margin-left: auto; }
 .chart path { fill: none; }
 .spine { stroke-width: 2; opacity: .35; }
 .link { cursor: pointer; outline: 0; }
@@ -386,7 +397,6 @@ button.person:hover { background: var(--hover); }
 .note-editor div { display: flex; justify-content: space-between; align-items: center; }
 .note-editor .remove { display: flex; align-items: center; gap: 6px; color: var(--soft); padding: 6px; border-radius: 6px; }
 .note-editor .remove:hover { color: var(--ink); background: var(--hover); }
-.new-character input { flex: 1; min-width: 0; background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
 .profile { position: relative; width: min(210mm * var(--z), 100% - 24px); margin: 24px auto; display: flex; gap: 20px; padding: 16px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); }
 .pane:has(.comment) .profile { width: min(210mm * var(--z), 100% - 264px); left: -118px; }
 .profile .portrait { position: relative; width: 104px; height: 120px; flex: none; }

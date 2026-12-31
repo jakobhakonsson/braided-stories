@@ -14,7 +14,26 @@ await run.app.evaluate(({ BrowserWindow, nativeTheme }) => { nativeTheme.themeSo
 
 await page.click('.tabs button:has-text("Characters")')
 assert.equal(await page.locator('.person').count(), 3)
-await page.fill('.new-character input', 'Dagny'); await page.keyboard.press('Enter')
+{ // Nobody yet: only the button, in the middle
+  const other = await start(newFolder()); await other.page.click('.tabs button:has-text("Characters")'); await settle()
+  const [x, middle] = await other.page.$eval('.add-character .portrait', (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, innerWidth / 2] })
+  assert.ok(Math.abs(x - middle) < 8, `${x} of ${middle}`); assert.equal(await other.page.locator('.head').count(), 0)
+  await other.page.click('.add-character'); await other.page.keyboard.type('Eve'); await other.page.keyboard.press('Enter'); await other.page.waitForSelector('.profile'); await other.page.keyboard.press('Escape'); await settle()
+  assert.deepEqual((await other.page.$$eval('.heads b', (all) => all.sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map((b) => b.textContent))), ['Eve', 'Add character', 'No character'])
+  assert.deepEqual(other.problems, []); await quit(other)
+}
+await settle()
+{ // The button is one more place in the row, as large as the others, and the characters stay in the middle
+  const at = await page.evaluate(() => { const b = (s) => [...document.querySelectorAll(s)].map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y, r.width, r.height] }); return { people: b('.person .portrait'), add: b('.add-character .portrait')[0], middle: innerWidth / 2 } })
+  assert.deepEqual(at.add.slice(1), at.people[2].slice(1), 'same height and size'); assert.equal(at.add[0] - at.people[2][0], at.people[2][0] - at.people[1][0], 'same distance')
+  assert.ok(Math.abs(at.people[1][0] - at.middle) < 8, `in the middle: ${at.people[1][0]} of ${at.middle}`)
+  const before = await page.locator('.add-character .portrait').boundingBox()
+  await shot(page, '8-add'); await page.click('.add-character'); await shot(page, '8-add-name')
+  assert.deepEqual(await page.locator('.add-character .portrait').boundingBox(), before, 'nothing jumps')
+  await page.keyboard.type('Nobody'); await page.keyboard.press('Escape'); await page.waitForSelector('button.add-character')
+  assert.equal(query(data, 'SELECT count(*) AS n FROM characters')[0].n, 3)
+}
+await page.click('.add-character'); await page.keyboard.type('Dagny'); await page.keyboard.press('Enter')
 await page.waitForSelector('.profile'); assert.equal(await page.inputValue('.profile .name'), 'Dagny')
 assert.equal(await page.locator('.head').count(), 4)
 step('the tab lists everyone, and adds a character')

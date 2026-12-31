@@ -65,20 +65,16 @@ export function CharactersTab({
   openChapter: (id: string, aside: boolean) => void
 }) {
   const { overview, act } = useApp()
-  const [name, setName] = useState('')
   const [shownId, setShown] = useState<string | null>(null) // whose heading is open
   const shown = overview.characters.find((c) => c.id === shownId)
   const root = useRef<HTMLDivElement>(null)
   const blank = useRef(false) // the press began beside everything, so it is not the end of a drag or a selection
   const added = useRef(false)
-  const add = () => {
-    const clean = name.trim()
-    if (!clean) return
-    const same = overview.characters.find((c) => c.name.toLowerCase() === clean.toLowerCase())
-    setName('')
+  const add = (name: string) => {
+    const same = overview.characters.find((c) => c.name.toLowerCase() === name.toLowerCase())
     added.current = true
     if (same) setShown(same.id)
-    else void act(async () => setShown(await store.createCharacter(clean)))
+    else void act(async () => setShown(await store.createCharacter(name)))
   }
   const close = () => {
     const id = shownId
@@ -147,32 +143,55 @@ export function CharactersTab({
         if (shown && blank.current && !(e.target as Element).closest(NOT_BLANK)) close()
       }}
     >
-      <Chart
-        heading={heading}
-        openId={shown?.id ?? null}
-        openChapter={openChapter}
-        tail={
-          <form
-            className="new-character"
-            onSubmit={(e) => {
-              e.preventDefault()
-              add()
-            }}
-          >
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="New character"
-              aria-label="New character"
-              spellCheck={false}
-            />
-            <button type="submit" className="primary" disabled={!name.trim()}>
-              Add
-            </button>
-          </form>
-        }
-      />
+      <Chart heading={heading} openId={shown?.id ?? null} openChapter={openChapter} add={<AddCharacter add={add} />} />
     </div>
+  )
+}
+
+/** Looks like one more character, still without a face. A click asks for the name in the same place. */
+function AddCharacter({ add }: { add: (name: string) => void }) {
+  const [name, setName] = useState<string | null>(null) // null: not asked yet
+  const button = useRef<HTMLButtonElement>(null)
+  const plus = (
+    <span className="portrait">
+      <Icon name="plus" />
+    </span>
+  )
+  if (name === null)
+    return (
+      <button type="button" className="add-character" ref={button} onClick={() => setName('')}>
+        {plus}
+        <b>Add character</b>
+      </button>
+    )
+  return (
+    <form
+      className="add-character"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (name.trim()) add(name.trim())
+        setName(null)
+      }}
+    >
+      {plus}
+      <input
+        autoFocus
+        value={name}
+        placeholder="Name"
+        aria-label="Name of the new character"
+        spellCheck={false}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={() => {
+          if (!name.trim()) setName(null) // a name that was typed waits for Enter
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape') return
+          e.stopPropagation()
+          setName(null)
+          setTimeout(() => button.current?.focus())
+        }}
+      />
+    </form>
   )
 }
 

@@ -37,12 +37,13 @@ const path = (d: string) => ({ d, style: { d: `path("${d}")` } as any })
 export function Chart({
   heading,
   openId,
-  tail,
+  add,
   openChapter,
 }: {
   heading: (id: string) => React.ReactNode
   /** The character whose heading is open, so wider. */ openId: string | null
-  tail: React.ReactNode
+  /** The button for one more character. It stands beside the last one. */
+  add: React.ReactNode
   openChapter: (id: string, aside: boolean) => void
 }) {
   const { overview, order, places, act, toast, createChapter, chartBy, setChartBy } = useApp()
@@ -63,7 +64,9 @@ export function Chart({
       colour: c.colour,
       chapters: chaptersIn({ kind: 'character', id: c.id }, overview, order),
     })),
-    ...(loose.length ? [{ id: null, name: 'No character', colour: 'var(--soft)', chapters: loose }] : []),
+    ...(loose.length && overview.characters.length
+      ? [{ id: null, name: 'No character', colour: 'var(--soft)', chapters: loose }]
+      : []),
   ]
   // By character, each column counts its own chapters. By book, a row is a place in the book, so
   // you see who is away for long; what is not in the book has an area of its own below that.
@@ -75,7 +78,12 @@ export function Chart({
   const widths = columns.map((c) =>
     c.id && c.id === openId ? Math.max(280, Math.min(OPEN, (box.current?.clientWidth ?? OPEN) - 24)) : COLUMN,
   )
-  const x = (column: number) => SIDE + widths.slice(0, column).reduce((sum, w) => sum + w, 0) + widths[column] / 2
+  // The button for one more character stands right after the last one. Chapters without a character come after it.
+  const sum = (all: number[]) => all.reduce((a, b) => a + b, 0)
+  const people = overview.characters.length
+  const addAt = SIDE + sum(widths.slice(0, people))
+  const gap = columns.length > people ? COLUMN : 0
+  const x = (column: number) => SIDE + sum(widths.slice(0, column)) + (column >= people ? gap : 0) + widths[column] / 2
   const spots = new Map<string, Spot>()
   const ends = columns.map((c, column) => {
     // where the next chapter of this column would go
@@ -91,7 +99,7 @@ export function Chart({
     const ys = c.chapters.filter((chapter) => !byBook || inBook.has(chapter.id)).map((chapter) => spots.get(chapter.id)!.y)
     return ys.length > 1 ? [{ key: c.id ?? '', colour: c.colour, x: x(column), from: ys[0], to: ys[ys.length - 1] }] : []
   })
-  const width = 2 * SIDE + widths.reduce((sum, w) => sum + w, 0)
+  const width = 2 * SIDE + sum(widths) + gap
   const height = Math.max(0, ...ends) + ROW / 2
   const links = overview.links.flatMap((link) => {
     const a = spots.get(link.a),
@@ -197,11 +205,10 @@ export function Chart({
           </button>
         </div>
         <OrderMenu />
-        {tail}
       </div>
-      <div className={`chart ${draft ? 'drawing' : ''}`} ref={box}>
+      <div className={`chart ${draft ? 'drawing' : ''} ${gap ? 'whole' : ''}`} ref={box}>
         {!columns.length ? (
-          <p className="hint">Add the people in your story above. Each one gets a column here, with a dot for every chapter.</p>
+          <div className="add-first">{add}</div>
         ) : (
           <div className="canvas" style={{ width }}>
             <div className="heads" style={{ paddingLeft: SIDE }}>
@@ -209,7 +216,7 @@ export function Chart({
                 <div
                   key={c.id ?? ''}
                   className={`head ${c.id && c.id === openId ? 'open' : ''}`}
-                  style={{ width: widths[i], '--accent': c.colour } as any}
+                  style={{ width: widths[i], marginLeft: c.id ? 0 : gap, '--accent': c.colour } as any}
                 >
                   {c.id ? (
                     heading(c.id)
@@ -220,6 +227,9 @@ export function Chart({
                   )}
                 </div>
               ))}
+              <div className="add-next" style={{ left: addAt, width: COLUMN }}>
+                {add}
+              </div>
             </div>
             <div className="body" ref={body} style={{ height }}>
               <svg width={width} height={height}>
