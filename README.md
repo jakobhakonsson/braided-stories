@@ -110,6 +110,7 @@ is synced by OneDrive, the backups are too.
 | Sidebar | F9 |
 | Side by side | F8 |
 | Outline | Ctrl+Shift+B |
+| Unfold a chapter in the outline, go to the next | Enter, arrow up and down |
 | Characters | Ctrl+Shift+H |
 | Full screen | F11 |
 | Zoom the page, or the chart in Characters | Ctrl+mouse wheel, Ctrl+Plus, Ctrl+Minus, Ctrl+0 |

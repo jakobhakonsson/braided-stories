@@ -11,17 +11,17 @@ const shot = async (name) => { if (shots) { await wait(300); await page.screensh
 const cards = (k) => page.$$eval(`.cards >> nth=${k} >> .card`, (c) => c.map((x) => x.dataset.card)).then((l) => l.map((id) => ids.indexOf(id)))
 const picked = () => page.$$eval('[data-selected]', (c) => c.filter((x) => x.checkVisibility() && x.getBoundingClientRect().width > 40 && x.closest('.board, .with-sidebar')).map((x) => x.dataset.row)).then((l) => l.map((id) => ids.indexOf(id)))
 const card = (i) => `.card[data-card="${ids[i]}"]`
-const grab = { sourcePosition: { x: 8, y: 34 } }
+const grab = { sourcePosition: { x: 8, y: 14 } }
 const settled = async (k, want) => { for (let i = 0; i < 40 && String(await cards(k)) !== String(want); i++) await wait(50); assert.deepEqual(await cards(k), want) }
 const undo = async () => { await page.click('.toast button'); await settled(0, [0, 1, 2, 3, 4, 5]); await settled(1, [6, 7, 8]) }
 
 await page.click('.tabs button:text-is("Outline")'); await page.waitForSelector('.card')
-await page.click(`${card(6)} .synopsis`, { force: true, modifiers: ['Control'] }); await page.click(`${card(8)} .chip`, { modifiers: ['Control'] })
+await page.click(`${card(6)} small`, { modifiers: ['Control'] }); await page.click(`${card(8)} .chip`, { modifiers: ['Control'] })
 assert.deepEqual(await picked(), [6, 8]); assert.equal(await page.evaluate(() => document.activeElement === document.body), true); assert.equal(await page.locator('.popover:popover-open').count(), 0)
-await page.click(`${card(6)} .title`, { force: true, modifiers: ['Control'] }); assert.deepEqual(await picked(), [8])
+await page.click(`${card(6)} .chip`, { modifiers: ['Control'] }); assert.deepEqual(await picked(), [8])
 await page.keyboard.press('Escape'); assert.deepEqual(await picked(), [])
 await page.click(card(1), { modifiers: ['Control'], position: grab.sourcePosition }); await page.click(card(4), { modifiers: ['Shift'], position: grab.sourcePosition }); assert.deepEqual(await picked(), [1, 2, 3, 4])
-await page.click(`${card(2)} .synopsis`, { force: true }); assert.deepEqual(await picked(), []); await page.keyboard.type('Still typing here'); assert.equal(await page.inputValue(`${card(2)} .synopsis`), 'Still typing here')
+await page.click(`${card(2)} .chip`); await page.click(`${card(2)} .synopsis`, { force: true }); assert.deepEqual(await picked(), []); await page.keyboard.type('Still typing here'); assert.equal(await page.inputValue(`${card(2)} .synopsis`), 'Still typing here')
 await page.keyboard.press('Control+a'); assert.deepEqual(await picked(), []); await page.keyboard.press('Escape')
 await page.click('.column:last-child', { position: { x: 100, y: 500 } }); await page.keyboard.press('Control+a'); assert.deepEqual(await picked(), [6, 7, 8])
 step('Ctrl, Shift, Ctrl+A and Esc pick chapters; a click in the text still edits it')

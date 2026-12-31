@@ -1,7 +1,7 @@
-// The outline: every chapter as a card, as tall as what is written on it. The book is
+// The outline: every chapter as a card of one line, and a click unfolds what it is about. The book is
 // on the left, from top to bottom, and what is not in it on the right.
 // The cards are the same rows as in the sidebar and the book, so moving one here moves it everywhere.
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { bridge, store, type Chapter } from './api'
 import { Badge } from './Badge'
 import { CharacterPicker } from './CharacterPicker'
@@ -28,6 +28,7 @@ export function Board({
   const { overview, order, byId, place, unplace, createChapter, filter, setFilter, selection } = useApp()
   const all = unplaced(overview, order)
   const { firstLine, characters } = useGlance(overview.chapters)
+  const [unfolded, setUnfolded] = useState<string | null>(null) // one card at a time
   const owners = [
     ...overview.characters.map((c) => ({ id: c.id as string | null, name: c.name })),
     { id: null, name: 'No character' },
@@ -116,6 +117,9 @@ export function Board({
             n={inBook ? i + 1 : null}
             mark={list.mark(id)}
             current={id === current}
+            reachable={ids.includes(current ?? '') ? id === current : i === 0}
+            unfolded={id === unfolded}
+            unfold={setUnfolded}
             onCurrent={onCurrent}
             open={open}
           />
@@ -154,6 +158,9 @@ function Card({
   n,
   mark,
   current,
+  reachable,
+  unfolded,
+  unfold,
   onCurrent,
   open,
 }: {
@@ -164,44 +171,76 @@ function Card({
   n: number | null
   mark: string
   current: boolean
+  /** Tab goes to one card of each list; from there on the arrow keys do. */
+  reachable: boolean
+  unfolded: boolean
+  unfold: (id: string | null) => void
   onCurrent: (id: string) => void
   open: (id: string, aside: boolean) => void
 }) {
   const { overview, act, keep, places, selection } = useApp()
   const selectable = useSelectable()
-  const { label } = places.get(chapter.id)!
+  const { label, note, owner } = places.get(chapter.id)!
   const synopsis = useRef<HTMLTextAreaElement>(null)
   const [typing, setTyping] = useState(false) // a card you are typing in must not start a drag when you select text
+  const [text, setText] = useState(chapter.synopsis)
+  useEffect(() => {
+    if (!typing) setText(chapter.synopsis)
+  }, [chapter.synopsis, typing])
   // A card can be picked up anywhere, also by its text. Browsers never start a drag in a text field, so
   // the mouse passes through the fields (see styles.css) until a click on one puts the cursor there.
-  const edit = (e: MouseEvent<HTMLElement>) => {
+  const click = (e: MouseEvent<HTMLElement>) => {
     if (e.ctrlKey || e.shiftKey || (e.target as Element).closest('button, textarea, input, .popover')) return
     const field = [...e.currentTarget.querySelectorAll('textarea')].find((t) => {
       const r = t.getBoundingClientRect()
       return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
     })
-    if (!field) return
+    if (!field) {
+      e.currentTarget.focus()
+      return unfold(unfolded ? null : chapter.id)
+    }
     field.focus()
     const at = document.caretPositionFromPoint?.(e.clientX, e.clientY)
     if (at?.offsetNode === field) field.setSelectionRange(at.offset, at.offset)
   }
-  const [text, setText] = useState(chapter.synopsis)
-  const [writing, setWriting] = useState(false) // the summary, that is
+  const keys = (e: KeyboardEvent<HTMLElement>) => {
+    const card = e.currentTarget
+    if ((e.target as Element).closest('.popover')) return
+    if (e.key === 'Escape' && unfolded) {
+      unfold(null)
+      card.focus()
+    } else if (e.target !== card || e.ctrlKey || e.altKey || e.shiftKey) return
+    else if (e.key === 'Enter' || e.key === ' ') unfold(unfolded ? null : chapter.id)
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      const next = e.key === 'ArrowUp' ? card.previousElementSibling : card.nextElementSibling
+      if (next instanceof HTMLElement && next.dataset.card) {
+        unfold(next.dataset.card)
+        next.focus()
+      }
+    } else return
+    e.preventDefault()
+  }
+  // Once it is as large as it gets, all of it should be in view.
+  const card = useRef<HTMLLIElement>(null)
   useEffect(() => {
-    if (!typing) setText(chapter.synopsis)
-  }, [chapter.synopsis, typing])
+    if (unfolded) card.current?.scrollIntoView({ block: 'nearest' })
+  }, [unfolded])
   const colour = overview.characters.find((c) => c.id === chapter.characterId)?.colour
   return (
     <li
+      ref={card}
       data-row={chapter.id}
       data-card={chapter.id}
-      className={`card ${n === null ? 'loose' : ''} ${mark}`}
+      className={`card ${unfolded ? 'unfolded' : ''} ${mark}`}
       aria-current={current}
+      aria-expanded={unfolded}
+      tabIndex={reachable ? 0 : -1}
       style={{ '--accent': colour } as any}
       {...dragSource(chapter.id, selection.dragged)}
       {...selectable(chapter.id, list)}
       draggable={!typing}
-      onClick={edit}
+      onClick={click}
+      onKeyDown={keys}
       onFocus={(e) => {
         setTyping(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)
         onCurrent(chapter.id)
@@ -211,42 +250,53 @@ function Card({
       <header>
         {n !== null && <span className="n">{n}</span>}
         <Badge id={chapter.characterId} />
-        <CharacterPicker
-          value={chapter.characterId}
-          onChange={(characterId) => void act(() => store.updateChapter(chapter.id, { characterId }))}
-        />
-        <TitleField chapter={chapter} onEnter={() => synopsis.current?.focus()} />
-        <small>{words(chapter.words)}</small>
-        <IconButton
-          icon="open"
-          label={`Open ${label} (Ctrl+click: to the side)`}
-          onClick={(e) => open(chapter.id, !!e?.ctrlKey)}
-        />
-        <RowMenu id={chapter.id} placed={n !== null} />
+        {unfolded ? (
+          <>
+            <CharacterPicker
+              value={chapter.characterId}
+              onChange={(characterId) => void act(() => store.updateChapter(chapter.id, { characterId }))}
+            />
+            <TitleField chapter={chapter} onEnter={() => synopsis.current?.focus()} />
+          </>
+        ) : (
+          <>
+            <b className="chip">{owner ?? label}</b>
+            <span className="note">{note}</span>
+          </>
+        )}
+        <span className="tools">
+          <IconButton
+            icon="open"
+            label={`Open ${label} (Ctrl+click: to the side)`}
+            onClick={(e) => open(chapter.id, !!e?.ctrlKey)}
+          />
+          <RowMenu id={chapter.id} placed={n !== null} />
+        </span>
+        <small title={words(chapter.words)}>{number(chapter.words)}</small>
       </header>
-      <div className="summary">
-        <textarea
-          ref={synopsis}
-          className="synopsis"
-          rows={1}
-          value={text}
-          placeholder={writing ? 'What happens here?' : ''}
-          onFocus={() => setWriting(true)}
-          onBlur={() => setWriting(false)}
-          aria-label={`Summary of ${label}`}
-          onChange={(e) => {
-            setText(e.target.value)
-            const synopsis = e.target.value
-            keep(
-              `summary ${chapter.id}`,
-              () => store.updateChapter(chapter.id, { synopsis }),
-              withChapter(chapter.id, { synopsis }),
-            )
-          }}
-        />
-        {/* Until there is a summary, the card shows how the chapter begins. That is never saved as if you wrote it. */}
-        {!text && !writing && <p>{firstLine}</p>}
-      </div>
+      {unfolded && (
+        <div className="summary">
+          <textarea
+            ref={synopsis}
+            className="synopsis"
+            rows={1}
+            value={text}
+            placeholder="What happens here?"
+            aria-label={`Summary of ${label}`}
+            onChange={(e) => {
+              setText(e.target.value)
+              const synopsis = e.target.value
+              keep(
+                `summary ${chapter.id}`,
+                () => store.updateChapter(chapter.id, { synopsis }),
+                withChapter(chapter.id, { synopsis }),
+              )
+            }}
+          />
+          {/* Until there is a summary: how the chapter begins. That is never saved as if you wrote it. */}
+          {!text && <p>{firstLine}</p>}
+        </div>
+      )}
     </li>
   )
 }

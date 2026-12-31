@@ -197,6 +197,43 @@ function AddCharacter({ add }: { add: (name: string) => void }) {
   )
 }
 
+const COLOUR_NAMES = ['Blue', 'Ochre', 'Purple', 'Turquoise', 'Magenta', 'Brown', 'Lavender', 'Gray'] // in the order of the store's list
+
+/** One circle for each colour. Those that others have can be shared, and show whose they are. */
+function Colours({ character }: { character: Character }) {
+  const { overview, act, undoable } = useApp()
+  const labels = initials(overview.characters)
+  const choose = (colour: string) => {
+    const { id, name, colour: before } = character
+    if (colour === before) return
+    void act(async () => {
+      await store.updateCharacter(id, { colour })
+      undoable(`Changed the color of ${name}`, () => store.updateCharacter(id, { colour: before }), true)
+    })
+  }
+  return (
+    <div className="colours" role="group" aria-label="Color">
+      {overview.colours.map((colour, i) => {
+        const others = overview.characters.filter((c) => c.colour === colour && c.id !== character.id)
+        const label = COLOUR_NAMES[i] + (others.length ? `, also ${others.map((c) => c.name).join(', ')}` : '')
+        return (
+          <button
+            key={colour}
+            type="button"
+            style={{ background: colour }}
+            title={label}
+            aria-label={label}
+            aria-pressed={colour === character.colour}
+            onClick={() => choose(colour)}
+          >
+            {others.length > 0 && labels.get(others[0].id) + (others.length > 1 ? '+' : '')}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 /** Picture, name and a few words, above the character's chapters and in the Characters tab. Never exported. */
 export function Profile({ character, children }: { character: Character; children?: React.ReactNode }) {
   const { act, keep } = useApp()
@@ -290,6 +327,7 @@ export function Profile({ character, children }: { character: Character; childre
             type('description', e.target.value)
           }}
         />
+        {children && <Colours character={character} />}
       </div>
       <Popover className="row-menu" buttonClass="icon-button" label={`More for ${character.name}`} button={<Icon name="menu" />}>
         {(close) => <DeleteOption character={character} close={close} />}

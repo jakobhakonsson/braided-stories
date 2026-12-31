@@ -391,6 +391,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     keep,
     refresh,
     toast,
+    undoable,
     chooseOrder,
     chartBy,
     chart,

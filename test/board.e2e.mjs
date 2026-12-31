@@ -17,42 +17,59 @@ await page.click('.tabs button:text-is("Outline")')
 await page.waitForSelector('.card')
 assert.deepEqual(await cards(0), [0, 1, 2, 3, 4, 5]); assert.deepEqual(await cards(1), [6, 7, 8])
 const notes = ['Anna leaves before dawn and tells nobody.', 'Bran finds the second door and does not open it.', 'The letter arrives. Cleo burns it unread.']
-for (const i of [0, 1, 2]) await page.fill(`${card(i)} .synopsis`, notes[i])
+const isOpen = () => page.$$eval('.card.unfolded', (c) => c.map((x) => x.dataset.card)).then((l) => l.map((id) => ids.indexOf(id)))
+const toggle = async (i) => { await page.click(card(i), { position: { x: 8, y: 14 } }); await wait(60) } // beside the fields
+assert.equal(await page.locator('.card textarea').count(), 0, 'one line for each chapter')
+for (const i of [0, 1, 2]) { await toggle(i); assert.deepEqual(await isOpen(), [i], 'one at a time'); await page.fill(`${card(i)} .synopsis`, notes[i]) }
+await toggle(2); assert.deepEqual(await isOpen(), [], 'a second click folds it')
 await page.waitForTimeout(200)
 assert.equal(query(data, 'SELECT synopsis FROM chapters WHERE id = ?', ids[1])[0].synopsis, notes[1])
 const box = (i) => page.locator(card(i)).boundingBox()
 const [first, second, empty] = [await box(0), await box(1), await box(3)]
 assert.ok(second.y > first.y + first.height && second.x === first.x, 'one below the other')
-await page.fill(`${card(1)} .synopsis`, notes[1] + ' ' + 'He hears someone breathing behind it. '.repeat(9))
-const long = await box(1); assert.ok(long.height > second.height + 40, `grows: ${second.height} to ${long.height}`)
+await toggle(1); const open = await box(1); await page.fill(`${card(1)} .synopsis`, notes[1] + ' ' + 'He hears someone breathing behind it. '.repeat(9))
+const long = await box(1); assert.ok(long.height > open.height + 40, `grows: ${open.height} to ${long.height}`)
 assert.ok(await page.$eval(`${card(1)} .synopsis`, (t) => t.scrollHeight <= t.clientHeight), 'all of it is visible')
 await shot(page, '4-board')
-await page.fill(`${card(1)} .synopsis`, notes[1]); assert.equal((await box(1)).height, second.height)
+await page.fill(`${card(1)} .synopsis`, notes[1]); assert.equal((await box(1)).height, open.height); await page.keyboard.press('Escape'); await wait(60); assert.deepEqual(await isOpen(), []); assert.equal((await box(1)).height, second.height)
 assert.ok(await page.$$eval('.card .chip', (c) => c.every((x) => x.scrollWidth <= x.clientWidth)), 'names are not cut off')
 for (const w of [1500, 1200, 940]) {
   await run.app.evaluate(({ BrowserWindow }, x) => BrowserWindow.getAllWindows()[0].setSize(x, 820), w); await wait(150)
   assert.ok(await page.$$eval('.card', (c) => c.every((x) => x.scrollWidth <= x.clientWidth)), 'cards hold what is in them at ' + w)
 }
 await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 820)); await wait(150)
-assert.ok(empty.height <= 80, 'an empty card is small: ' + empty.height)
-step('cards in book order, with saved summaries')
+assert.ok(empty.height <= 42 && empty.height === second.height, 'an empty card is small: ' + empty.height)
+{ // With the keyboard: Enter unfolds, the arrows go on to the next, Esc folds. The tools come with the pointer or the keyboard.
+  const tools = (i) => page.$eval(`${card(i)} .tools`, (t) => getComputedStyle(t).opacity)
+  await page.mouse.move(700, 60); await wait(250); await page.evaluate(() => document.activeElement.blur()); assert.equal(await tools(4), '0'); await page.hover(card(4)); await wait(250); assert.equal(await tools(4), '1')
+  await page.focus(card(0)); await page.keyboard.press('Enter'); await wait(60); assert.deepEqual(await isOpen(), [0])
+  for (const i of [1, 2]) { await page.keyboard.press('ArrowDown'); await wait(60); assert.deepEqual(await isOpen(), [i]) }
+  await page.keyboard.press('ArrowUp'); await wait(60); assert.deepEqual(await isOpen(), [1]); await page.keyboard.press('Escape'); await wait(60); assert.deepEqual(await isOpen(), [])
+  assert.deepEqual(await cards(0), [0, 1, 2, 3, 4, 5])
+}
+step('one line for each chapter; a click or the keyboard unfolds one at a time, with a saved summary')
 
 { // A card can be picked up anywhere: by its name, title, summary, first line and number of words
   const spot = async (i, what) => { const r = await page.locator(`${card(i)} ${what}`).first().boundingBox(); return [r.x + Math.min(14, r.width / 2), r.y + r.height / 2] }
   const drag = async (from, i) => { const to = await box(i); await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(from[0] + 6, from[1] + 3); await page.mouse.move(to.x + 60, to.y + 20, { steps: 4 }); await page.mouse.move(to.x + 60, to.y + 6, { steps: 2 }); await page.mouse.up(); await wait(250) }
-  for (const what of ['.title', '.synopsis', '.chip', 'small', '.badge', '.n']) {
+  for (const what of ['.chip', 'small', '.badge', '.n']) {
     await drag(await spot(2, what), 0); assert.deepEqual(await cards(0), [2, 0, 1, 3, 4, 5], 'by its ' + what); assert.equal(await page.evaluate(() => document.activeElement.matches('textarea')), false)
     await drag(await spot(2, what), 3); assert.deepEqual(await cards(0), [0, 1, 2, 3, 4, 5], 'and back by its ' + what)
   }
-  await drag(await spot(3, '.summary'), 0); assert.deepEqual(await cards(0), [3, 0, 1, 2, 4, 5], 'by its first line'); await drag(await spot(3, '.summary'), 4)
+  for (const what of ['.title', '.synopsis']) { // unfolded
+    if (!(await isOpen()).includes(2)) await toggle(2)
+    await drag(await spot(2, what), 0); assert.deepEqual(await cards(0), [2, 0, 1, 3, 4, 5], 'by its ' + what)
+    await drag(await spot(2, what), 3); assert.deepEqual(await cards(0), [0, 1, 2, 3, 4, 5], 'and back by its ' + what)
+  }
+  await toggle(1); await wait(100)
   // Without moving it is a click, and in the field you are in, moving marks text
   const [x, y] = await spot(1, '.synopsis'); await page.mouse.click(x, y); const field = () => page.evaluate(() => { const t = document.activeElement; return [t.className, t.selectionStart, t.selectionEnd] })
   const [name, start] = await field(); assert.ok(name === 'synopsis' && start > 0 && start < 6, `the cursor is where you clicked: ${start}`)
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 90, y, { steps: 5 }); await page.mouse.up(); const [, a, b] = await field(); assert.ok(b - a > 5, 'text is marked'); assert.deepEqual(await cards(0), [0, 1, 2, 3, 4, 5])
   await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement.blur())
   // Several, by the text of one of them
-  await page.click(card(1), { modifiers: ['Control'], position: { x: 8, y: 30 } }); await page.click(card(2), { modifiers: ['Control'], position: { x: 8, y: 30 } })
-  await drag(await spot(2, '.synopsis'), 0); assert.deepEqual(await cards(0), [1, 2, 0, 3, 4, 5]); await drag(await spot(1, '.title'), 3); assert.deepEqual(await cards(0), [0, 1, 2, 3, 4, 5]); await page.keyboard.press('Escape')
+  await page.click(card(1), { modifiers: ['Control'], position: { x: 8, y: 14 } }); await page.click(card(2), { modifiers: ['Control'], position: { x: 8, y: 14 } })
+  await drag(await spot(2, '.chip'), 0); assert.deepEqual(await cards(0), [1, 2, 0, 3, 4, 5]); await drag(await spot(2, '.chip'), 3); assert.deepEqual(await cards(0), [0, 1, 2, 3, 4, 5]); await page.keyboard.press('Escape')
 }
 step('drag a card from anywhere on it; a click still edits, and typing still marks text')
 
@@ -72,30 +89,22 @@ for (const mode of ['light', 'dark']) {
 await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'dark' }); await shot(page, '4-board-dark'); await run.app.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = 'light' })
 step('names in the character’s colour are readable')
 
-// Without a summary, a card shows how its chapter begins; and an empty title keeps out of the way
-const summary = page.locator(`${card(3)} .synopsis`), title = page.locator(`${card(3)} .title`)
-const line = page.locator(`${card(3)} .summary p`); await line.waitFor()
+// Without a summary, an unfolded card shows how its chapter begins
+await toggle(3); const line = page.locator(`${card(3)} .summary p`); await line.waitFor()
 const begins = await line.textContent(), begin = query(data, 'SELECT content FROM chapters WHERE id = ?', ids[3])[0].content
 assert.ok(JSON.parse(begin).content[0].content[0].text.startsWith(begins.slice(0, 40)), begins)
-assert.equal((await box(3)).height, second.height, 'one line, however long the text')
-assert.ok(await page.evaluate(() => [...document.querySelectorAll('.card')].every((c) => c.getBoundingClientRect().right <= c.closest('.column').getBoundingClientRect().right)), 'and no wider than its column')
-await summary.click({ force: true }); assert.equal(await summary.getAttribute('placeholder'), 'What happens here?'); assert.equal(await summary.inputValue(), '')
-assert.equal(await line.count(), 0); await page.keyboard.press('Tab'); assert.equal(await line.textContent(), begins)
-assert.equal(query(data, 'SELECT synopsis FROM chapters WHERE id = ?', ids[3])[0].synopsis, '', 'the first line is not saved as a summary')
-const was = await title.inputValue(); await title.fill(''); await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement.blur())
-const faint = () => title.evaluate((t) => getComputedStyle(t, '::placeholder').opacity)
-await page.mouse.move(700, 60); assert.equal(await faint(), '0'); await shot(page, '4-first-lines'); await title.hover({ force: true }); assert.equal(await faint(), '1')
-await page.mouse.move(700, 60); await title.focus(); assert.equal(await faint(), '1', 'with the keyboard, too'); await title.fill(was); await wait(200)
-step('the first line instead of a question, and no empty titles')
+assert.equal(await page.inputValue(`${card(3)} .synopsis`), ''); assert.equal(query(data, 'SELECT synopsis FROM chapters WHERE id = ?', ids[3])[0].synopsis, '', 'the first line is not saved as a summary')
+await shot(page, '4-unfolded'); await toggle(1); await page.waitForSelector(`${card(1)} .synopsis`); assert.equal(await page.locator(`${card(1)} .summary p`).count(), 0, 'a summary replaces it'); await toggle(1)
+step('an unfolded card shows the summary, or else how the chapter begins')
 
-const grab = { sourcePosition: { x: 8, y: 34 } }
+const grab = { sourcePosition: { x: 8, y: 14 } }
 assert.ok((await box(6)).x > first.x + first.width, 'what is not in the book is in a column on the right')
 await page.dragAndDrop(card(4), card(1), { ...grab, targetPosition: { x: 200, y: 5 } })
 await page.waitForFunction((id) => document.querySelectorAll('ol .row')[1].dataset.row === id, ids[4])
 assert.deepEqual(await cards(0), [0, 4, 1, 2, 3, 5])
-await page.dragAndDrop(card(8), card(0), { ...grab, targetPosition: { x: 200, y: 60 } })
+await page.dragAndDrop(card(8), card(0), { ...grab, targetPosition: { x: 200, y: 5 } })
 await page.waitForFunction(() => document.querySelectorAll('ol .row').length === 7)
-assert.deepEqual(await cards(0), [0, 8, 4, 1, 2, 3, 5])
+assert.deepEqual(await cards(0), [8, 0, 4, 1, 2, 3, 5])
 await page.dragAndDrop(card(0), '.column:last-child .new-card', grab)
 await page.waitForFunction(() => document.querySelectorAll('ol .row').length === 6)
 assert.deepEqual(await cards(1), [6, 7, 0])

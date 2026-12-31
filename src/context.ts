@@ -48,6 +48,8 @@ export type App = {
   /** Set by the chart while it is on screen. */
   chart: { current: ChartHandle | null }
   toast: (text: string, undo?: () => void) => void
+  /** Says what was done, with a button to take it back; with `key`, Ctrl+Z does so too. */
+  undoable: (text: string, undo: () => Promise<unknown>, key?: boolean) => void
   /** Put chapters in the book before another (null = last), or take them out. Together they keep their order. Both can be undone. */
   place: (ids: string[], before: string | null) => void
   unplace: (ids: string[], before?: string | null) => void

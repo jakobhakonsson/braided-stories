@@ -18,9 +18,11 @@ const sizes = () => page.evaluate(() => ['.chapters', '.shelf', '.people'].map((
 const close = (a, b, far = 2) => a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) <= far, `${a} and ${b}`))
 const drag = async (n, by) => { const r = await page.locator('.divider').nth(n).boundingBox(), y = r.y + 4; await page.mouse.move(100, y); await page.mouse.down(); await page.mouse.move(100, y + by / 2); await page.mouse.move(100, y + by); await page.mouse.up(); await wait(100) }
 
-const note = (i) => page.textContent(`.shelf [data-row="${loose[i]}"] small`)
-await page.waitForSelector('.shelf .begins'); assert.equal(await note(0), 'Nothing written yet'); assert.equal(await note(1), 'The storm'); assert.equal(await note(2), 'Beginning number 2, which goes on for a while.')
-console.log('✓ chapters without a title show how they begin')
+await page.waitForSelector('.shelf .row')
+const row = (i) => page.locator(`.shelf [data-row="${loose[i]}"]`)
+assert.ok(!(await page.textContent('.shelf')).includes('Beginning number'), 'less text: how a chapter begins is in the tooltip'); assert.equal(await row(1).locator('small').textContent(), 'The storm')
+await page.waitForFunction((id) => /Beginning number 2, which goes on for a while\./.test(document.querySelector(`.shelf [data-row="${id}"]`).outerHTML), loose[2])
+console.log('✓ pointing at a chapter without a title says how it begins')
 
 const auto = await sizes(); await drag(0, -80); close(await sizes(), [auto[0] - 80, auto[1] + 80, auto[2]])
 await drag(1, 60); close(await sizes(), [auto[0] - 80, auto[1] + 140, auto[2] - 60])
@@ -47,10 +49,19 @@ if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/15-fo
 await quit(run); run = await start(data); page = run.page; app = run.app; await wait(300); assert.deepEqual(await shown(), [false, false, true])
 await page.click('.heading .fold'); await wait(200)
 { // held over the folded list, it opens, and the chapter can be dropped at its place
-  const from = await page.locator('.chapters .row').nth(1).boundingBox(), head = await page.locator('.shelf h3').boundingBox()
+  const held = await page.locator('.chapters .row').nth(1).getAttribute('data-row'), from = await page.locator('.chapters .row').nth(1).boundingBox(), head = await page.locator('.shelf h3').boundingBox()
   await page.mouse.move(from.x + 90, from.y + 12); await page.mouse.down(); await page.mouse.move(from.x + 95, from.y + 40, { steps: 3 }); await page.mouse.move(head.x + 60, head.y + 16, { steps: 4 }); await wait(800)
   assert.deepEqual(await shown(), [true, true, true]); const to = await page.locator('.shelf .row').nth(1).boundingBox(); await page.mouse.move(to.x + 60, to.y + 4, { steps: 4 }); await page.mouse.up(); await wait(400)
-  assert.equal(await page.locator('.shelf .row').count(), 13); assert.equal(await page.textContent('.shelf .row:nth-child(2) small'), 'In the book, number 1.')
+  assert.equal(await page.locator('.shelf .row').count(), 13); assert.equal(await page.locator('.shelf .row').nth(1).getAttribute('data-row'), held)
 }
 console.log('✓ fold a list, the others take its room, remembered, and it opens for a chapter held over it')
+{ // To the last place of a list longer than its room, while the list below it is filled
+  const rows = page.locator('.chapters .row'), id = await rows.nth(1).getAttribute('data-row'); await page.$eval('.chapters', (c) => { c.scrollTop = 0 })
+  const from = await rows.nth(1).boundingBox(), before = await sizes(), box = await page.locator('.chapters').boundingBox()
+  await page.mouse.move(from.x + 90, from.y + 12); await page.mouse.down(); await page.mouse.move(from.x + 95, from.y + 30, { steps: 3 }); await wait(200); assert.deepEqual(await sizes(), before, 'no list changes size')
+  for (let i = 0; i < 120 && await page.$eval('.chapters', (c) => c.scrollTop + c.clientHeight < c.scrollHeight - 2); i++) { await page.mouse.move(box.x + 80 + (i % 2), box.y + box.height - 8); await wait(16) }
+  const last = await rows.last().boundingBox(); await page.mouse.move(last.x + 80, last.y + last.height - 3, { steps: 2 }); await wait(80); await page.mouse.up(); await wait(300)
+  assert.equal(await rows.last().getAttribute('data-row'), id)
+}
+console.log('✓ drag to the last place of a long list; nothing changes size meanwhile')
 assert.deepEqual(run.problems, []); await quit(run); console.log('Panel passed')

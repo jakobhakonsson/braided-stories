@@ -30,14 +30,21 @@ const people = await page.$eval('.people', (p) => { const r = p.getBoundingClien
 assert.ok(people.visible && people.h > 90, JSON.stringify(people))
 await page.keyboard.press('Escape'); await page.$eval('.chapters', (c) => { c.scrollTop = 0 })
 const from = await page.locator(`.row[data-row="${ids[1]}"]`).boundingBox(); const area = await page.locator('.chapters').boundingBox()
+const tops = () => page.$$eval('.sidebar, .chapters, .shelf, .people, .chapters .row', (all) => all.map((e) => e.getBoundingClientRect().y + e.offsetHeight)), before = await tops()
 await page.mouse.move(from.x + 80, from.y + 10); await page.mouse.down(); await page.mouse.move(from.x + 80, from.y + 40, { steps: 4 })
-await wait(100); assert.ok(await page.locator('.shelf.empty').isVisible(), 'an empty shelf opens while dragging')
-const low = await page.locator('.chapters').boundingBox()
-for (let i = 0; i < 120 && await page.$eval('.chapters', (c) => c.scrollTop + c.clientHeight < c.scrollHeight - 2); i++) { await page.mouse.move(area.x + 80 + (i % 2), low.y + low.height - 6); await wait(16) }
+await wait(200); assert.deepEqual(await tops(), before, 'nothing moves or changes size when a drag starts')
+const low = await page.locator('.people').boundingBox() // past the end of the list, which still scrolls it
+for (let i = 0; i < 120 && await page.$eval('.chapters', (c) => c.scrollTop + c.clientHeight < c.scrollHeight - 2); i++) { await page.mouse.move(area.x + 80 + (i % 2), low.y + 50); await wait(16) }
 const last = await page.locator(`.row[data-row="${ids[59]}"]`).boundingBox()
 await page.mouse.move(last.x + 80, last.y + last.height - 3); await wait(60); await page.mouse.up()
 await page.waitForFunction((id) => [...document.querySelectorAll('ol .row')].at(-1).dataset.row === id, ids[1])
-assert.ok(!(await page.locator('.shelf.empty').isVisible()))
+{ // The heading of the empty list takes a chapter
+  await page.locator(`.row[data-row="${ids[1]}"]`).scrollIntoViewIfNeeded(); const row = await page.locator(`.row[data-row="${ids[1]}"]`).boundingBox(), head = await page.locator('.shelf.empty h3').boundingBox()
+  await page.mouse.move(row.x + 80, row.y + 10); await page.mouse.down(); await page.mouse.move(row.x + 80, row.y + 20, { steps: 3 }); await page.mouse.move(head.x + 80, head.y + 18, { steps: 4 }); await wait(150)
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/7-drag.png' })
+  await page.mouse.up(); await page.waitForSelector(`.shelf [data-row="${ids[1]}"]`)
+  await page.click('.toast button'); await page.waitForSelector('.shelf.empty')
+}
 if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/7-long.png' })
 console.log('✓ long sidebar')
 assert.deepEqual(run.problems, [])

@@ -63,6 +63,17 @@ assert.equal(row.description, 'A smith from the north. Trusts nobody, least of a
 assert.ok(row.picture.length < 200_000, 'shrunk')
 assert.ok((await page.textContent('.people')).includes('Anna Holm'))
 step('name, description and picture are saved')
+{ // The colour: one of eight, everywhere at once, and Ctrl+Z takes it back
+  const colour = () => query(data, "SELECT colour FROM characters WHERE name = 'Anna Holm'")[0].colour, before = colour()
+  const dots = page.locator('.colours button'); assert.equal(await dots.count(), 8); assert.equal(await page.locator('.colours [aria-pressed=true]').count(), 1)
+  const taken = page.locator('.colours button[title*="also Bran"]'); assert.equal((await taken.textContent()).length > 0, true, 'whose it is')
+  await dots.nth(6).click(); await wait(300); const after = colour(); assert.notEqual(after, before)
+  assert.equal(await page.locator('.colours [aria-pressed=true]').getAttribute('title').then((t) => t.split(',')[0]), 'Lavender'); assert.ok(await page.locator(`.chart [style*="${after}"], .chart [stroke="${after}"]`).count(), 'in the chart')
+  await page.keyboard.press('Control+z'); await wait(300); assert.equal(colour(), before)
+  await taken.click(); await wait(300); assert.equal(colour(), query(data, "SELECT colour FROM characters WHERE name = 'Bran'")[0].colour, 'two can share one'); await shot(page, '8-colours')
+  await page.click('.toast button'); await wait(300); assert.equal(colour(), before)
+}
+step('another colour, and back again')
 await shot(page, '8-box')
 
 await page.setInputFiles('.profile input[type=file]', { name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') })

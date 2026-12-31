@@ -88,7 +88,7 @@ await page.click('.column:last-child', { position: { x: 100, y: 500 } }); await 
 await page.click('.selection-bar button:has-text("Add to the end")')
 await page.waitForFunction((n) => document.querySelectorAll('.column:first-child .card').length === n, 60 + starting.length).catch(async (e) => { await page.screenshot({ path: path.join(process.env.SHOTS ?? os.tmpdir(), 'rehearsal-failed.png') }); console.log(starting.length, await page.locator('.column:first-child .card').count(), bookOrder().length); throw e }); await wait(300)
 await page.keyboard.press('Escape')
-const card = (id) => `.card[data-card="${id}"]`, grip = { sourcePosition: { x: 8, y: 34 } }
+const card = (id) => `.card[data-card="${id}"]`, grip = { sourcePosition: { x: 8, y: 14 } }
 let wanted = bookOrder()
 assert.equal(wanted.length, 60 + starting.length)
 // Round and round, as when you braid storylines together: sometimes one, sometimes three at once

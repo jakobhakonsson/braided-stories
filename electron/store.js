@@ -202,6 +202,7 @@ class Store {
     const chapter = `SELECT id, character_id AS characterId, title, synopsis, words, updated_at AS updatedAt FROM chapters`
     return {
       format: this.format(),
+      colours: COLOURS,
       characters: this.all(
         'SELECT id, name, colour, description, picture_at AS pictureAt FROM characters WHERE deleted_at IS NULL ORDER BY rank',
       ),
@@ -251,21 +252,36 @@ class Store {
     if (!row) throw new Error('That chapter no longer exists.')
     return JSON.parse(row.content)
   }
-  /** How these chapters begin, as one line of text for each, enough to fill a card in the outline. And how long they are. */
+  /**
+   * How these chapters begin, as a few lines of text for each, and how long they are. A heading that only
+   * repeats whose chapter it is, or its number or title, is left out.
+   */
   glance(ids) {
     const found = {}
     for (const id of ids) {
-      const row = this.one('SELECT content FROM chapters WHERE id = ?', id)
+      const row = this.one(
+        'SELECT content, title, name FROM chapters LEFT JOIN characters ON characters.id = character_id WHERE chapters.id = ?',
+        id,
+      )
       if (!row) continue
       const doc = JSON.parse(row.content)
-      let line = ''
+      const bare = (text) =>
+        text
+          .replace(/^(chapter\s+[\p{L}\p{N}-]+|[\divxlc]+(?=[\s.:)–-]|$))?[\s.:)–-]*/iu, '')
+          .trim()
+          .toLowerCase()
+      const known = ['', ...[row.title, row.name].filter(Boolean).map((t) => bare(t))]
+      let line = '',
+        heading = ''
       for (const block of doc.content ?? []) {
         const text = plainText(block).replace(/\s+/g, ' ').trim()
-        if (/[\p{L}\p{N}]/u.test(text)) line += (line && ' ') + text // so no empty lines, and no "* * *"
-        if (line.length > 240) break
+        if (!/[\p{L}\p{N}]/u.test(text)) continue // so no empty lines, and no "* * *"
+        if (!line && (block.type === 'heading' || known.includes(bare(text)))) heading ||= text
+        else line += (line && ' ') + text
+        if (line.length > 400) break
       }
       // Counted like "Characters (with spaces)" in Word: the ends of paragraphs are not characters.
-      found[id] = { line: line.slice(0, 240), characters: plainText(doc).replaceAll('\n', '').length }
+      found[id] = { line: (line || heading).slice(0, 400), characters: plainText(doc).replaceAll('\n', '').length }
     }
     return found
   }
@@ -599,10 +615,12 @@ class Store {
   renameCharacter(id, name) {
     this.updateCharacter(id, { name })
   }
-  updateCharacter(id, { name, description, picture }) {
+  updateCharacter(id, { name, description, picture, colour }) {
+    if (colour !== undefined && !COLOURS.includes(colour)) throw new Error('That is not one of Braid’s colours.')
     if (picture && !/^data:image\/jpeg;base64,[\w+/=]+$/.test(picture)) throw new Error('That is not a picture.')
     this.write(() => {
       if (name !== undefined) this.run('UPDATE characters SET name = ? WHERE id = ?', name, id)
+      if (colour !== undefined) this.run('UPDATE characters SET colour = ? WHERE id = ?', colour, id)
       if (description !== undefined) this.run('UPDATE characters SET description = ? WHERE id = ?', description, id)
       if (picture !== undefined)
         this.run('UPDATE characters SET picture = ?, picture_at = ? WHERE id = ?', picture, picture ? this.now() : null, id)

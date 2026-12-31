@@ -8,7 +8,7 @@ import { useApp } from './context'
 import { SelectList } from './SelectAll'
 import { Divider, Fold, useOpenOnHold, type ListName, type Lists } from './lists'
 import { useGlance } from './glance'
-import { dragSource, useDropList } from './drag'
+import { dragSource, scrollBeside, useDropList } from './drag'
 import { useSelectable } from './selection'
 import { Popover } from './Popover'
 import { Icon } from './ui'
@@ -30,7 +30,7 @@ export function Sidebar({ view, current, hidden, lists, open, goTo }: Props) {
   const selectable = useSelectable()
   const loose = unplaced(overview, order)
   const looseIds = loose.map((c) => c.id)
-  // Several chapters of one character look the same without a title, so those show how they begin.
+  // Several chapters of one character look the same without a title, so pointing at those tells how they begin.
   const untitled = useMemo(
     () => overview.chapters.filter((c) => places.get(c.id)?.owner && !places.get(c.id)?.note),
     [overview, places],
@@ -66,7 +66,7 @@ export function Sidebar({ view, current, hidden, lists, open, goTo }: Props) {
   ) => {
     const c = byId.get(id)!
     const { label, note, owner } = places.get(id)!
-    const begins = owner && !note ? firstLine(id) : ''
+    const begins = owner && !note ? firstLine(id)?.slice(0, 160) : ''
     const at = ids.indexOf(id)
     const keys = (e: KeyboardEvent) => {
       if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
@@ -95,7 +95,7 @@ export function Sidebar({ view, current, hidden, lists, open, goTo }: Props) {
           <Badge id={c.characterId} />
           <span className="label">
             <b>{owner ?? label}</b>
-            {note ? <small>{note}</small> : begins && <small className="begins">{begins}</small>}
+            {note && <small>{note}</small>}
           </span>
         </button>
         <RowMenu id={id} placed={n !== null} />
@@ -104,7 +104,12 @@ export function Sidebar({ view, current, hidden, lists, open, goTo }: Props) {
   }
 
   return (
-    <nav className={`sidebar ${isOpen('chapters') ? '' : 'short'}`} aria-label="Chapters" inert={hidden}>
+    <nav
+      className={`sidebar ${isOpen('chapters') ? '' : 'short'}`}
+      aria-label="Chapters"
+      inert={hidden}
+      onDragOver={scrollBeside}
+    >
       <div className="heading" {...holdBook}>
         <Fold {...lists} name="chapters" text="In the book" />
         <OrderMenu />
@@ -137,21 +142,27 @@ export function Sidebar({ view, current, hidden, lists, open, goTo }: Props) {
       {loose.length > 0 && above('shelf') && (
         <Divider {...lists} above="chapters" below="shelf" label="Size of the book and Not in the book" />
       )}
-      {/* Takes no space while empty, but opens up as a place to drop a chapter during a drag. */}
+      {/* While it is empty only its heading is there, and a chapter can be dropped on that. */}
       <section
         data-height="shelf"
-        style={lists.style('shelf')}
+        style={loose.length ? lists.style('shelf') : undefined}
         data-list
-        className={`shelf ${looseIds.length ? '' : 'empty'} ${isOpen('shelf') ? '' : 'folded'}`}
+        className={`shelf ${looseIds.length ? '' : `empty ${shelf.mark(null)}`} ${isOpen('shelf') ? '' : 'folded'}`}
         {...shelf.zone}
       >
-        <h3 {...holdShelf}>
-          <Fold {...lists} name="shelf" text="Not in the book" />
-          {isOpen('shelf') ? <SelectList ids={looseIds} /> : <span className="count">{looseIds.length}</span>}
-        </h3>
+        {looseIds.length ? (
+          <h3 {...holdShelf}>
+            <Fold {...lists} name="shelf" text="Not in the book" />
+            {isOpen('shelf') ? <SelectList ids={looseIds} /> : <span className="count">{looseIds.length}</span>}
+          </h3>
+        ) : (
+          <h3>
+            <span className="fold still">Not in the book</span>
+            <span className="hint">Drop here</span>
+          </h3>
+        )}
         <ul hidden={!isOpen('shelf')} className={`list ${shelf.mark(null)}`} aria-label="Chapters not in the book">
           {looseIds.map((id) => row(id, null, shelf, looseIds, unplace))}
-          {!looseIds.length && <li className="hint">Drop a chapter here to take it out.</li>}
         </ul>
       </section>
       {overview.characters.length > 0 && above('people') && (

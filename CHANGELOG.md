@@ -2,6 +2,19 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.18.3
+
+- Left panel: when you drag a chapter, nothing changes size any more, so you can reach the end of the
+  list. The list keeps scrolling while you hold a chapter near its edge or just past it.
+- Outline: one line for each chapter. A click unfolds it, with your summary or else how the chapter
+  begins. The arrow keys go on to the next one, and Esc folds it.
+- Outline: the buttons on a card only show when you point at it.
+- Left panel: how a chapter without a title begins now only shows when you point at it.
+- Characters: open a character to choose another of the eight colors. A letter in a circle says who else
+  has that color.
+- Braid no longer waits for a folder that does not answer. That could make the window freeze.
+- `error.log` now tells a freeze from a computer that was asleep, and says how Braid closed for an update.
+
 ## 0.18.2
 
 - You can delete a character: in the "⋯" menu beside the name in the left panel, and on the character's

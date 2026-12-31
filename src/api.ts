@@ -56,6 +56,8 @@ export type Overview = {
   links: Link[]
   comments: Comment[]
   format: Format
+  /** The colours a character can have. */
+  colours: string[]
   characters: Character[]
   /** Deleted characters, for the names of their deleted chapters. */
   gone: { id: string; name: string }[]
@@ -102,7 +104,7 @@ type Store = {
   createLink(one: string, other: string, note?: string): string
   setLinkNote(id: string, note: string): void
   deleteLink(id: string): void
-  updateCharacter(id: string, fields: { name?: string; description?: string; picture?: string | null }): void
+  updateCharacter(id: string, fields: { name?: string; description?: string; picture?: string | null; colour?: string }): void
   picture(id: string): string | null
   renameCharacter(id: string, name: string): void
   /** Answers with the chapters that went with it. */

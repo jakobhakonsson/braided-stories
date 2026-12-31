@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { Store, countWords } = require('../electron/store')
+const { COLOURS, Store, countWords } = require('../electron/store')
 const { makeBackup, listBackups, backupsToDelete, swapIn } = require('../electron/backup')
 
 const doc = (...lines) => ({ type: 'doc', content: lines.map((text) => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : undefined })) })
@@ -34,7 +34,15 @@ test('the first line of a chapter skips what is empty, and stays short', () => {
   assert.equal(store.glance([id])[id].line, 'He paused. Then he ran.')
   assert.equal(store.glance([id])[id].characters, 5 + 11 + 12, 'as Word counts: with spaces, without the ends of paragraphs')
   store.saveContent(id, doc('word '.repeat(500)))
-  assert.equal(store.glance([id])[id].line.length, 240)
+  assert.equal(store.glance([id])[id].line.length, 400)
+  // A heading that says what the card says already
+  const pretty = store.createCharacter('Miss Pretty'); store.updateChapter(id, { characterId: pretty, title: 'The heist' })
+  for (const heading of ['1. Miss Pretty', 'Miss Pretty', 'Chapter 3', 'IV', '12', 'Chapter Two: The heist', 'miss pretty']) {
+    store.saveContent(id, doc(heading, 'She was not like most.')); assert.equal(store.glance([id])[id].line, 'She was not like most.', heading)
+  }
+  store.saveContent(id, doc('Miss Pretty was late.', 'Again.')); assert.equal(store.glance([id])[id].line, 'Miss Pretty was late. Again.')
+  store.saveContent(id, doc('I was late.')); assert.equal(store.glance([id])[id].line, 'I was late.')
+  store.saveContent(id, doc('Miss Pretty')); assert.equal(store.glance([id])[id].line, 'Miss Pretty', 'when there is nothing else')
 })
 
 test('older versions: every five minutes, and before any large deletion', () => {
@@ -220,6 +228,9 @@ test('a character has a description and a picture, and both are in backups', asy
   assert.ok(anna.pictureAt)
   assert.equal(anna.picture, undefined) // not sent along with every small change
   assert.throws(() => store.updateCharacter(id, { picture: 'https://example.com/a.jpg' }))
+  store.updateCharacter(id, { colour: COLOURS[4] })
+  assert.equal(store.overview().characters.find((c) => c.id === id).colour, COLOURS[4])
+  assert.throws(() => store.updateCharacter(id, { colour: '#ff0000' }))
   store.db.exec(`VACUUM INTO '${file}.copy'`)
   const copy = new Store(file + '.copy')
   assert.equal(copy.picture(id), picture)

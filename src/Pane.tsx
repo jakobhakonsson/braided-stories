@@ -102,7 +102,10 @@ export function Pane({
     const card = box.querySelector<HTMLElement>(`[data-card="${id}"]`)
     if (card) {
       card.scrollIntoView({ block: 'nearest' })
-      if (focus) card.querySelector<HTMLTextAreaElement>('.title')?.focus()
+      if (focus) {
+        if (!card.querySelector('.title')) card.click() // unfolds it
+        requestAnimationFrame(() => card.querySelector<HTMLTextAreaElement>('.title')?.focus())
+      }
       return stop()
     }
     chase()

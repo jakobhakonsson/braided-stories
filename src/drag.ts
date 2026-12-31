@@ -35,14 +35,25 @@ export const dragSource = (id: string, pick = (id: string) => [id]) => ({
 })
 
 /** Holding a chapter near the top or bottom of a scrolling list moves the list along. */
-function scrollNearEdge(e: DragEvent) {
-  let box = e.currentTarget.closest<HTMLElement>('.chapters, .shelf, .column, .scroll')
+function scrollNearEdge(e: DragEvent, box = e.currentTarget.closest<HTMLElement>('.chapters, .shelf, .column, .scroll')) {
   if (box?.matches('.column') && getComputedStyle(box).overflowY === 'visible') box = box.closest<HTMLElement>('.scroll') // stacked in a narrow pane
   if (!box) return
   const { top, bottom } = box.getBoundingClientRect()
   const ZONE = 40
   const pull = e.clientY < top + ZONE ? e.clientY - top - ZONE : e.clientY > bottom - ZONE ? e.clientY - bottom + ZONE : 0
-  if (pull) box.scrollTop += pull * 0.5
+  if (pull) box.scrollTop += Math.max(-ZONE, Math.min(ZONE, pull)) * 0.5
+}
+
+/** In the sidebar the pointer easily ends up past the edge, on a heading or the list below. That keeps scrolling. */
+export function scrollBeside(e: DragEvent) {
+  if (!e.dataTransfer.types.includes(TYPE)) return
+  const far = (box: HTMLElement) => {
+    const { top, bottom } = box.getBoundingClientRect()
+    return Math.max(top - e.clientY, e.clientY - bottom)
+  }
+  const boxes = [...e.currentTarget.querySelectorAll<HTMLElement>('.chapters, .shelf:not(.empty)')].filter((b) => b.offsetHeight)
+  const nearest = boxes.sort((a, b) => far(a) - far(b))[0]
+  if (nearest) scrollNearEdge(e, nearest)
 }
 
 /**
