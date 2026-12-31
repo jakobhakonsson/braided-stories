@@ -134,7 +134,9 @@ footer { border-top: 1px solid var(--line); display: grid; grid-template-columns
 }
 @media (max-width: 560px) {
   .hero { grid-template-columns: minmax(0, 1fr); } .hero figure { width: 200px; }
-  header { flex-wrap: wrap; } nav { width: 100%; justify-content: space-between; font-size: 15px; } .why ul { grid-template-columns: minmax(0, 1fr); }
+  header { flex-wrap: wrap; } nav { width: 100%; justify-content: space-between; font-size: 15px; }
+  nav a[target] { display: none; } /* five links are too many here, and the source is also linked further down */
+  .why ul { grid-template-columns: minmax(0, 1fr); }
   .also dl { grid-template-columns: minmax(0, 1fr); }
   /* A whole window would be too small to read, so a phone shows its left part */
   .window img, .night img { width: 760px; max-width: none; } .overview img { width: 700px; } .chart img { width: 620px; max-width: none; margin-left: -70px; } .proof img { width: 600px; max-width: none; margin-left: -50px; }
