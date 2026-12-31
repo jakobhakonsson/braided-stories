@@ -491,10 +491,10 @@ answer('naming', () => {
 // Braid opens where you left off. After that, the arrow back leads to the start page.
 let started = false
 answer('open-recent', async () => {
+  const isFirst = !started
+  started = true // also without a project, or the arrow would lead right back into the first one you make
   const [recent] = projects.list()
-  if (started || store || !recent) return
-  started = true
-  await openProject(recent.id)
+  if (isFirst && !store && recent) await openProject(recent.id)
 })
 
 answer('projects', () =>
@@ -869,6 +869,11 @@ function createWindow() {
     win.hide() // everything is saved; the backup and the Word files can take a second
     await finishFiles().catch((error) => note(`While closing: ${error.message}`))
     win.destroy()
+    // Everything is on the disk now. A Braid without a window that does not end would keep the next one from opening.
+    setTimeout(() => {
+      noteNow('did not end by itself after closing, so it was stopped')
+      app.exit()
+    }, 5000)
   })
   win.on('closed', () => {
     win = null

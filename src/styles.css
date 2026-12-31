@@ -400,6 +400,17 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 /* -- start page -- */
 .start { height: 100%; overflow: auto; }
 .start main { container: none; display: block; width: min(560px, 100% - 48px); height: auto; margin: 0 auto; padding: 16vh 0 60px; background: none; }
+/* The plait under the first page. It stands below the text, never behind it, and at the bottom of the window when there is room.
+   With less room the window's edge cuts it off, down to nothing, so it never makes the page scroll. */
+.start { display: flex; flex-direction: column; }
+.start main { flex: 1 0 auto; }
+.start main:has(.empty-page) { padding: 9vh 0 24px; } /* the drawing needs the room */
+.plait { flex: 0 1 175px; min-height: 0; overflow: hidden; pointer-events: none; opacity: .2; }
+.plait svg { display: block; }
+.plait .strand-1 { stroke: light-dark(#a64d79, #c27ba0); }
+.plait .strand-2 { stroke: light-dark(#45818e, #76a5af); }
+.plait .strand-3 { stroke: light-dark(#674ea7, #8e7cc3); }
+.plait .gap { stroke: var(--desk); } /* the gap where a line goes under another */
 .start h1 { font: 600 34px/1.2 'Literata Variable', Georgia, serif; margin: 0 0 32px; }
 .start ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
 .start li { position: relative; padding: 22px 24px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line); cursor: pointer; transition: border-color .12s, background .12s; }

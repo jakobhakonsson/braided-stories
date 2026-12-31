@@ -1,5 +1,6 @@
 // The first page: your projects.
 import { useEffect, useRef, useState } from 'react'
+import plait from './art/plait.svg?raw' // drawn for Braid
 import { bridge, type Project } from './api'
 import { NameForm } from './CharacterPicker'
 import { EmptyPage } from './EmptyPage'
@@ -285,6 +286,7 @@ export function Start({
           <UpdateButton />
         </div>
       </main>
+      <div className="plait" aria-hidden="true" dangerouslySetInnerHTML={{ __html: plait }} />
     </div>
   )
 }

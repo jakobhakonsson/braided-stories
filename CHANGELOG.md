@@ -12,6 +12,9 @@ Newest first. The part about a version is also the text on its download page.
 - In the import window you can say no to a single cut, with "Don't cut here".
 - Characters, by book order: "Sort by first appearance" puts the characters in the order the book brings them in.
 - Empty pages have a drawing and a button to start with. The drawings are Open Doodles by Pablo Stanley, with a muted orange.
+- A faint plait along the bottom of the first page.
+- The arrow back to the first page also works right after you make your very first project.
+- Braid always ends after you close it, also when a part of it hangs.
 
 ## 0.21.0
 

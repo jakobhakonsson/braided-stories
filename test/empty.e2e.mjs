@@ -8,6 +8,12 @@ const chapters = (page) => page.evaluate(async () => (await window.braid.store('
 {
   const app = await _electron.launch({ ...(process.env.BRAID_APP ? { executablePath: process.env.BRAID_APP, args: ['--no-sandbox'] } : { args: ['--no-sandbox', '.'] }), env: { ...process.env, BRAID_DATA: data }, colorScheme: null })
   const page = await app.firstWindow(); await page.waitForSelector('.empty-page svg'); await shot(page, '1')
+  { // The plait is under the text, never behind it, and never makes the page scroll
+    const look = () => page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), p = document.querySelector('.start'); return { below: r('.plait').top >= r('.start main').bottom - 1, height: r('.plait').height, scrolls: p.scrollHeight > p.clientHeight } })
+    const size = (w, h) => app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setContentSize(w, h), [w, h])
+    await size(1000, 820); await wait(250); const high = await look(); assert.ok(high.below && high.height > 60 && !high.scrolls, JSON.stringify(high))
+    await size(1000, 520); await wait(250); const low = await look(); assert.ok(low.below, JSON.stringify(low)); await size(1200, 820); await wait(250)
+  }
   await app.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (url) => void globalThis.opened.push(url) })
   assert.match(await page.textContent('.credit'), /Illustration by Pablo Stanley/); await page.click('.credit button'); await wait(100)
   assert.deepEqual(await app.evaluate(() => globalThis.opened), ['https://www.opendoodles.com/'])
@@ -15,6 +21,7 @@ const chapters = (page) => page.evaluate(async () => (await window.braid.store('
 }
 console.log('✓ the first page without projects, and the artist is named')
 let run = await start(data), { page } = run
+await page.click('[aria-label^="All projects"]'); await page.waitForSelector('.start li'); await page.click('.start li'); await page.waitForSelector('.app') // the arrow works from the first project on
 await page.click('.tabs button:text-is("Outline")'); await page.waitForSelector('.empty-page'); await shot(page, '3')
 await page.click('.empty-page .primary'); await page.waitForSelector('.tiptap'); assert.equal((await chapters(page)).length, 1, 'the blank chapter opens, no second one')
 await page.click('.dark-switch'); await page.click('.tabs button:text-is("Characters")'); await page.waitForSelector('.empty-page'); assert.ok((await page.locator('.empty-page .art svg').boundingBox()).width > 100); await shot(page, '4')
