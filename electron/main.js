@@ -27,6 +27,7 @@ const { moveFile } = require('./move')
 const { foldersOf } = require('./folders')
 const { setUpUpdates } = require('./updating')
 const { setUpMenus } = require('./menu')
+const { placeDictionaries } = require('./spelling')
 
 // Tests point this somewhere else so they never touch a real novel.
 if (process.env.BRAID_DATA) app.setPath('userData', process.env.BRAID_DATA)
@@ -767,6 +768,11 @@ if (!app.requestSingleInstanceLock()) {
     fs.writeFileSync(RUNNING, JSON.stringify(me))
   } catch {
     /* only a note */
+  }
+  try {
+    placeDictionaries(DATA)
+  } catch (error) {
+    note(`Spelling: ${error.message}`)
   }
   app.on('quit', () => fs.rmSync(RUNNING, { force: true }))
   app.on('second-instance', showWindow)

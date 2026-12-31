@@ -36,6 +36,7 @@ Every file opens with a few lines on what it is for. In this order, each one bui
 |---|---|
 | `main.js` | Starts everything; projects, backups and closing, in the right order |
 | `menu.js` | The menus, and the right-click menu |
+| `spelling.js` | Puts the English dictionaries in place, so Google is not asked for them |
 | `preload.js` | The list of requests the window may make |
 | `store.js` | The database. A chapter's text is stored once; a book order is only a list of chapter ids. |
 | `projects.js` | One folder per project, and moving an older novel into one |
@@ -88,9 +89,9 @@ anyone who has an older version.
   minutes and when Braid closes. These are copies; Braid does not read them back.
 - `Readable copy.html` in the backup folder opens in Word or a browser, without Braid
 
-There are two kinds of network traffic: the spelling dictionary, which Electron downloads
-from Google the first time a language is used, and the check for a newer version on GitHub,
-at startup and every six hours. Your text is not sent anywhere. If your Documents folder
+There are two kinds of network traffic. Braid checks for a newer version on GitHub, at startup
+and every six hours. And when you tick a language other than English in the Spelling menu, its
+dictionary is downloaded from Google. English comes with Braid. Your text is not sent anywhere. If your Documents folder
 is synced by OneDrive, the backups are too.
 
 ## Shortcuts

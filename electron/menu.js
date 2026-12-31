@@ -6,6 +6,7 @@
 //
 // Most entries only send a command to the window: a name like 'zoom-in', which src/App.tsx knows.
 const { Menu, ipcMain, session } = require('electron')
+const { isIncluded } = require('./spelling')
 
 /**
  * `command` sends a command to the window. `actions` are the entries that need files, which
@@ -18,6 +19,7 @@ function setUpMenus({ window, command, actions, hasProject, theme }) {
     const { defaultSession } = session
     const on = defaultSession.getSpellCheckerLanguages()
     const items = defaultSession.availableSpellCheckerLanguages
+      .filter((code) => code !== 'en' || on.includes(code)) // the same dictionary as American English
       .map((code) => {
         let label = code
         try {
@@ -25,11 +27,18 @@ function setUpMenus({ window, command, actions, hasProject, theme }) {
         } catch {
           /* a code it does not know */
         }
-        return { label, type: 'checkbox', checked: on.includes(code), always: true, click: () => toggleLanguage(code) }
+        return { label, code, type: 'checkbox', checked: on.includes(code), always: true, click: () => toggleLanguage(code) }
       })
       .sort((a, b) => a.label.localeCompare(b.label))
     const used = items.filter((i) => i.checked)
-    return [...used, ...(used.length ? [{ type: 'separator' }] : []), ...items.filter((i) => !i.checked)]
+    const rest = items.filter((i) => !i.checked)
+    const included = rest.filter((i) => isIncluded(i.code))
+    const groups = [
+      used,
+      included,
+      [{ label: 'Downloaded from Google when you tick them:', enabled: false }, ...rest.filter((i) => !isIncluded(i.code))],
+    ]
+    return groups.filter((g) => g.length).flatMap((g, i) => (i ? [{ type: 'separator' }, ...g] : g))
   }
   let languagesChanged = false
   function toggleLanguage(code) {

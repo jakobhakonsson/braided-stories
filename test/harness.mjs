@@ -13,8 +13,8 @@ export function projectDir(data) {
   const [id] = fs.readdirSync(root).filter((n) => !n.includes('.')).sort((a, b) => about(b).openedAt - about(a).openedAt)
   return path.join(root, id)
 }
-export async function start(data) {
-  const app = await _electron.launch({ ...(process.env.BRAID_APP ? { executablePath: process.env.BRAID_APP, args: ['--no-sandbox'] } : { args: ['--no-sandbox', '.'] }), env: { ...process.env, BRAID_DATA: data }, colorScheme: null })
+export async function start(data, ...extra) {
+  const app = await _electron.launch({ ...(process.env.BRAID_APP ? { executablePath: process.env.BRAID_APP, args: ['--no-sandbox', ...extra] } : { args: ['--no-sandbox', ...extra, '.'] }), env: { ...process.env, BRAID_DATA: data }, colorScheme: null })
   const page = await app.firstWindow()
   page.setDefaultTimeout(6000)
   const problems = []
