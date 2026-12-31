@@ -18,10 +18,15 @@ assert.equal(await page.locator('.beginning').count(), 0); assert.ok(await page.
 console.log('✓ a new project asks how you want to start, and importing goes on from there')
 
 await page.waitForSelector('.info-bubble'); assert.equal(await bubbles(), 1); assert.match(await page.textContent('.info-bubble'), /Automatic chapters/); await shot(page, '16-split')
+{ // Beside the window when there is room, and otherwise in a place of its own. Never over the list or the dropdown.
+  const look = async (w) => { await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setContentSize(w, 820), w); await wait(300); return page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), b = r('.info-bubble'), over = (o) => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom; return { beside: b.left >= r('.modal').right, seen: b.left >= 0 && b.right <= innerWidth && b.height > 40, covers: ['.fields select', '.fields input', '.import-file ul', '.import-file .choose'].filter((s) => over(r(s))), after: r('.split-way .info button').left >= r('.fields select').right } }) }
+  assert.deepEqual(await look(1200), { beside: true, seen: true, covers: [], after: true })
+  assert.deepEqual(await look(800), { beside: false, seen: true, covers: [], after: true }); await shot(page, '16-split-narrow'); await look(1200)
+}
 await page.keyboard.press('Escape'); assert.equal(await bubbles(), 0); assert.equal(await page.locator('.import-file').count(), 1, 'Esc closed only the explanation')
 await page.hover('.fields .info button'); assert.equal(await bubbles(), 1); await page.mouse.move(5, 5); await wait(50); assert.equal(await bubbles(), 0)
 await page.click('.modal footer .primary'); await page.waitForSelector('.toolbar .info-bubble'); assert.equal(await bubbles(), 1); await wait(200); await shot(page, '16-scissors')
-const [b, i] = await page.evaluate(() => ['.info-bubble', '.toolbar .info button'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON())); assert.ok(b.top >= i.bottom && b.left >= 0 && b.right <= await page.evaluate(() => innerWidth))
+const [b, i] = await page.evaluate(() => ['.info-bubble', '.toolbar .info button'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON())); assert.ok(b.top >= i.bottom && b.left >= 0 && b.right <= await page.evaluate(() => innerWidth)); assert.ok(b.bottom <= (await page.locator('.chapter').first().boundingBox()).y + 1, 'over the page')
 await page.click('.tiptap'); assert.equal(await bubbles(), 0)
 assert.equal(query(data, 'SELECT id FROM chapters WHERE deleted_at IS NULL').length, 2, 'the blank first chapter is gone')
 await page.focus('.toolbar button[aria-label^="Scissors"]'); await page.keyboard.press('Tab'); assert.equal(await bubbles(), 1, 'by keyboard'); await page.keyboard.press('Tab'); assert.equal(await bubbles(), 0)
@@ -50,6 +55,12 @@ console.log('✓ not again after a restart, but once for the next project, where
   await page.fill('.import-file input', 'Ingrid'); await page.click('.modal footer .primary'); await page.waitForSelector('.modal', { state: 'detached' }); await wait(300)
   const saved = query(own, 'SELECT title, content FROM chapters WHERE deleted_at IS NULL ORDER BY rowid')
   assert.equal(saved.length, 3); assert.deepEqual(saved.map((c) => c.title), ['', '', '']); assert.ok(saved[1].content.includes('2048') && saved[1].content.includes('code'))
+  { // A heading right above another one: no text, and nothing of it is lost
+    const titled = path.join(own, 'Titled.txt'); fs.writeFileSync(titled, ['Chapter 1', 'Chapter 2', 'The tide turned.'].join('\n\n'))
+    await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }) }, titled)
+    await page.click('.new button:has-text("Import")'); await page.waitForSelector('.import-file li')
+    assert.match(await page.textContent('.import-file li'), /^Chapter 1Only a title/); assert.equal(await page.locator('.import-file .problem').count(), 0); await page.keyboard.press('Escape')
+  }
   await quit(run); assert.deepEqual(run.problems, [])
   console.log('✓ cuts at numbers on their own line, and leaves a number in the story alone')
 }

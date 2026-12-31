@@ -132,32 +132,32 @@ export function ImportDialog({ files, placed: suggested, onClose, show }: Props)
                       onChange={(e) => change(i, { character: e.target.value })}
                     />
                   </label>
-                  <label>
-                    <span>
+                  <div className="split-way">
+                    <label>
                       Split into chapters
-                      {i === parsed.findIndex((other) => !other.error) && (
-                        <Info id="split" label="About splitting into chapters">
-                          <b>Automatic chapters</b>
-                          Braid looks for headings, lines like “Chapter 1” or “7”, and page breaks, and cuts the document there.
-                          Check the list below, and choose another way here if it is wrong.
-                        </Info>
-                      )}
-                    </span>
-                    <select
-                      aria-label="Split into chapters"
-                      value={choices[i].split}
-                      onChange={(e) => {
-                        const split = e.target.value as Split
-                        change(i, { split, skip: new Set(), whole: uncut(p.box, split) })
-                      }}
-                    >
-                      {WAYS.map(([value, text]) => (
-                        <option key={value} value={value}>
-                          {text}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      <select
+                        aria-label="Split into chapters"
+                        value={choices[i].split}
+                        onChange={(e) => {
+                          const split = e.target.value as Split
+                          change(i, { split, skip: new Set(), whole: uncut(p.box, split) })
+                        }}
+                      >
+                        {WAYS.map(([value, text]) => (
+                          <option key={value} value={value}>
+                            {text}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {i === parsed.findIndex((other) => !other.error) && (
+                      <Info id="split" label="About splitting into chapters" beside>
+                        <b>Automatic chapters</b>
+                        Braid looks for headings, lines like “Chapter 1” or “7”, and page breaks, and cuts the document there.
+                        Check the list, and choose another way here if it is wrong.
+                      </Info>
+                    )}
+                  </div>
                 </div>
                 {drafts[i].some((d) => d.comments.length) && (
                   <p className="hint">Comments: {drafts[i].reduce((n, d) => n + d.comments.length, 0)}. They come along.</p>
@@ -211,7 +211,7 @@ export function ImportDialog({ files, placed: suggested, onClose, show }: Props)
                             <b>{d.title || 'Untitled'}</b>
                             <small>{d.start}</small>
                           </span>
-                          <small>{words(d.words)}</small>
+                          <small>{d.words ? words(d.words) : 'Only a title'}</small>
                         </label>
                         {k > 0 && (
                           <button

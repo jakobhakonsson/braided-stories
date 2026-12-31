@@ -9,10 +9,12 @@ type Props = {
   label: string
   /** Whether this is a moment to open by itself. It does so only once, ever. */
   now?: boolean
+  /** In a dialog: open in the free area to the right of it, or else in a place of its own. Never over the dialog. */
+  beside?: boolean
   children: ReactNode
 }
 
-export function Info({ id, label, now = true, children }: Props) {
+export function Info({ id, label, now = true, beside, children }: Props) {
   const { explained, setExplained } = useApp()
   // "stays" until a click or Esc; "passing" only while you point at it or the keyboard is on it.
   const [open, setOpen] = useState<'stays' | 'passing' | null>(null)
@@ -23,10 +25,23 @@ export function Info({ id, label, now = true, children }: Props) {
     setExplained(id)
     setOpen('stays')
   }, [now])
+  // How far it has to move to get out of the dialog, and how wide it can be there.
+  const [free, setFree] = useState({ away: 0, width: 0 })
+  useLayoutEffect(() => {
+    if (!open || !beside) return
+    const measure = () => {
+      const edge = button.current!.closest('dialog')!.getBoundingClientRect().right
+      setFree({ away: edge - button.current!.getBoundingClientRect().right + 12, width: innerWidth - edge - 24 })
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [!open])
+  const inside = beside && free.width < 180
   // The browser's own layer on top of everything, so that no scrolling part can cut it off. CSS places it.
   useLayoutEffect(() => {
-    if (open) (bubble.current as any).showPopover({ source: button.current })
-  }, [!open])
+    if (open && !inside) (bubble.current as any).showPopover({ source: button.current })
+  }, [!open, inside])
   useEffect(() => {
     if (!open) return
     const away = (e: Event) => {
@@ -62,7 +77,15 @@ export function Info({ id, label, now = true, children }: Props) {
         i
       </button>
       {open && (
-        <span ref={bubble} id={`info-${id}`} popover="manual" role="status" className="info-bubble">
+        <span
+          key={inside ? 'inside' : 'on top'}
+          ref={bubble}
+          id={`info-${id}`}
+          popover={inside ? undefined : 'manual'}
+          role="status"
+          className={`info-bubble ${inside ? 'inside' : beside ? 'beside' : ''}`}
+          style={beside && !inside ? { marginLeft: free.away, width: Math.min(270, free.width) } : undefined}
+        >
           {children}
         </span>
       )}

@@ -2,6 +2,14 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.22.1
+
+- Import window: the "i" is to the right of the dropdown, and its text opens outside the window. In a narrow window it gets
+  a place of its own instead of covering the list.
+- The text about the scissors is one line between the toolbar and the page.
+- An empty book has two buttons: "Write new chapter" and "Import document".
+- In the import window, a chapter without text says "Only a title" instead of "0 words".
+
 ## 0.22.0
 
 - A new project asks how you want to start: write from scratch, or import a document.

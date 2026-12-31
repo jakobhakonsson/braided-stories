@@ -36,3 +36,17 @@ export function EmptyPage({
     </div>
   )
 }
+
+/** The two ways to fill a book without chapters. */
+export function FirstChapter({ write }: { write: () => void }) {
+  return (
+    <div className="first-chapter">
+      <button type="button" className="primary" onClick={write}>
+        Write new chapter
+      </button>
+      <button type="button" className="outlined" onClick={() => bridge.importFiles(true)}>
+        Import document
+      </button>
+    </div>
+  )
+}

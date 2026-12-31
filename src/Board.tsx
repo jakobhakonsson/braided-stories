@@ -1,7 +1,7 @@
 // The outline: every chapter as a card of one line, and a click unfolds what it is about. The book is
 // on the left, from top to bottom, and what is not in it on the right.
 // The cards are the same rows as in the sidebar and the book, so moving one here moves it everywhere.
-import { EmptyPage } from './EmptyPage'
+import { EmptyPage, FirstChapter } from './EmptyPage'
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { accent } from './colours'
 import { bridge, store, type Chapter } from './api'
@@ -151,13 +151,9 @@ export function Board({
   if (blank || !only)
     return (
       <EmptyPage art="outline" title="Plan your book here" text="Every chapter gets a line. Drag them until the order is right.">
-        <button
-          type="button"
-          className="primary"
-          onClick={() => void act(async () => open(blank ? only.id : await store.createChapter({ orderId: order.id }), false))}
-        >
-          New chapter
-        </button>
+        <FirstChapter
+          write={() => void act(async () => open(blank ? only.id : await store.createChapter({ orderId: order.id }), false))}
+        />
       </EmptyPage>
     )
   return (

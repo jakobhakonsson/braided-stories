@@ -23,6 +23,8 @@ console.log('✓ the first page without projects, and the artist is named')
 let run = await start(data), { page } = run
 await page.click('[aria-label^="All projects"]'); await page.waitForSelector('.start li'); await page.click('.start li'); await page.waitForSelector('.app') // the arrow works from the first project on
 await page.click('.tabs button:text-is("Outline")'); await page.waitForSelector('.empty-page'); await shot(page, '3')
+await run.app.evaluate(({ dialog }) => { globalThis.asked = 0; dialog.showOpenDialog = async () => { globalThis.asked++; return { canceled: true, filePaths: [] } } })
+await page.click('.empty-page button:text-is("Import document")'); await wait(300); assert.equal(await run.app.evaluate(() => globalThis.asked), 1, 'import from the empty page')
 await page.click('.empty-page .primary'); await page.waitForSelector('.tiptap'); assert.equal((await chapters(page)).length, 1, 'the blank chapter opens, no second one')
 await page.click('.dark-switch'); await page.click('.tabs button:text-is("Characters")'); await page.waitForSelector('.empty-page'); assert.ok((await page.locator('.empty-page .art svg').boundingBox()).width > 100); await shot(page, '4')
 await page.click('.empty-page .add-character'); await shot(page, '5'); await page.keyboard.press('Escape'); await page.waitForSelector('button.add-character')
@@ -31,7 +33,7 @@ await page.click('.tiptap'); await page.keyboard.type('It begins.'); await wait(
 console.log('✓ Outline and Characters, until there is something in them')
 await page.evaluate(async () => { for (const c of (await window.braid.store('overview')).chapters) await window.braid.store('deleteChapter', c.id) })
 await quit(run); run = await start(data); ({ page } = run)
-await page.click('.tabs button:text-is("Book")'); await page.waitForSelector('.empty-page'); await shot(page, '6')
+await page.click('.tabs button:text-is("Book")'); await page.waitForSelector('.empty-page'); assert.equal(await page.locator('.empty-page button:text-is("Import document")').count(), 1); await shot(page, '6')
 await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(640, 480)); await wait(300); await shot(page, '7')
 const box = await page.locator('.empty-page h2').boundingBox(), button = await page.locator('.empty-page .primary').boundingBox(); assert.ok(box.y > 0 && button.y + button.height < 480)
 await page.click('.tabs button:text-is("Outline")'); await page.click('.empty-page .primary'); await page.waitForSelector('.tiptap'); assert.equal((await chapters(page)).length, 1)

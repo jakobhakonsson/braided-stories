@@ -134,7 +134,7 @@ export function Toolbar({
       {button('Scissors: split a long text into chapters', cutting, () => setCutting(!cutting), <Icon name="scissors" />, false)}
       <Info id="scissors" label="About the scissors" now={explainScissors}>
         <b>Scissors</b>
-        Cut a long text into chapters by hand. Click the scissors, then click in the text where a new chapter should start.
+        Cut a long text into chapters by hand: click them, then click where a new chapter should start.
       </Info>
       <hr />
       <BookText />
