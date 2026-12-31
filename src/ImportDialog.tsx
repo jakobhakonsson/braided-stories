@@ -14,7 +14,15 @@ const WAYS: [Split, string][] = [
   ['none', 'Don’t split'],
 ]
 
-export function ImportDialog({ files, onClose, show }: { files: ImportFile[]; onClose: () => void; show: (view: View) => void }) {
+type Props = {
+  files: ImportFile[]
+  /** Whether to suggest putting the chapters in the book. The checkbox still decides. */
+  placed: boolean
+  onClose: () => void
+  show: (view: View) => void
+}
+
+export function ImportDialog({ files, placed: suggested, onClose, show }: Props) {
   const { overview, order, act, toast } = useApp()
   const parsed = useMemo(
     () =>
@@ -36,7 +44,7 @@ export function ImportDialog({ files, onClose, show }: { files: ImportFile[]; on
   const [choices, setChoices] = useState(() =>
     parsed.map((p) => ({ character: guess(p.file.name), split: p.best ?? ('none' as Split), skip: new Set<number>() })),
   )
-  const [placed, setPlaced] = useState(false)
+  const [placed, setPlaced] = useState(suggested)
   const drafts = useMemo(
     () => parsed.map((p, i) => (p.box ? splitDocument(p.box, choices[i].split, p.file.name) : [])),
     [parsed, choices.map((c) => c.split).join()],

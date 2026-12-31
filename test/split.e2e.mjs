@@ -103,7 +103,7 @@ step('Ctrl+Enter splits at the cursor, goes on in the new chapter, and Ctrl+Z un
 step('the scissors cut at the nearest gap, stay active, keep the place, and undo one by one')
 
 // A long text with "Chapter 1" lines in it
-await page.click('.new'); await page.waitForFunction(() => document.activeElement?.className.trim() === 'title')
+await page.click('.new button'); await page.waitForFunction(() => document.activeElement?.className.trim() === 'title')
 await page.keyboard.type('All of it'); await page.keyboard.press('Enter')
 for (const line of ['Some words before.', 'Chapter 1', 'The first text.', 'Part of him wanted to leave.', 'Chapter 2', 'The second text.', 'Chapter 3: The inn', 'The third text.']) { await page.keyboard.type(line); await page.keyboard.press('Enter') }
 await page.waitForSelector('.split-hint'); assert.match(await page.textContent('.split-hint'), /3 chapters/)

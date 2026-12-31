@@ -2,7 +2,7 @@
 // on the left, from top to bottom, and what is not in it on the right.
 // The cards are the same rows as in the sidebar and the book, so moving one here moves it everywhere.
 import { useEffect, useRef, useState } from 'react'
-import { store, type Chapter } from './api'
+import { bridge, store, type Chapter } from './api'
 import { Badge } from './Badge'
 import { CharacterPicker } from './CharacterPicker'
 import { OrderMenu } from './OrderMenu'
@@ -53,7 +53,20 @@ export function Board({
   const column = (name: string, ids: string[], list: typeof book, inBook: boolean) => (
     <section className="column" aria-label={name} data-list {...list.zone}>
       <header>
-        <h2>{inBook ? <OrderMenu /> : name}</h2>
+        <h2>
+          {inBook ? <OrderMenu /> : name}
+          {!inBook && (
+            <button
+              type="button"
+              className="import"
+              title="Import chapters, without putting them in the book yet"
+              onClick={() => bridge.importFiles(false)}
+            >
+              <Icon name="import" />
+              Import
+            </button>
+          )}
+        </h2>
         {!inBook && owners.length > 1 && (
           <div className="filter" role="group" aria-label="Show only the chapters of">
             <button type="button" aria-pressed={!on.length} onClick={() => choose([])}>

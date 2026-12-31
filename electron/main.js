@@ -552,6 +552,12 @@ ipcMain.on('save-failed', (_event, failed) => {
   saveIsFailing = failed
 })
 ipcMain.on('update', () => updates.install())
+/** `placed` is only what the import window suggests: at the end of the book, or not in it yet. */
+async function importFiles(placed) {
+  const files = await chooseImports(win)
+  if (files) command('import', { files, placed })
+}
+ipcMain.on('import', (_event, placed) => void importFiles(!!placed))
 ipcMain.handle('export', async (_event, options) => {
   const file = await exportBook(win, store, options, settings.exportDir)
   if (file) setSetting('exportDir', path.dirname(file))
@@ -599,10 +605,7 @@ const { buildMenu, contextMenu } = setUpMenus({
     setTheme,
     toggleFullScreen,
     checkForUpdates: () => updates.check(),
-    async importFiles() {
-      const files = await chooseImports(win)
-      if (files) command('import', files)
-    },
+    importFiles: () => importFiles(false),
     async backUpNow() {
       await askWindowToSave()
       if (await backup({ force: true })) command('toast', 'Backup made')

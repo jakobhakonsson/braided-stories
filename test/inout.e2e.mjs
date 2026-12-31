@@ -104,6 +104,14 @@ assert.ok((await page.locator('.import-file li').count()) >= 8)
 await page.keyboard.press('Escape')
 step('our own Word file can be imported again')
 
+// The two buttons, each suggesting the list it stands in
+await page.click('.new button:has-text("Import")'); await page.waitForSelector('.import-file li')
+assert.equal(await page.isChecked('.modal footer input'), true); await page.keyboard.press('Escape')
+await menu('Outline'); await page.waitForSelector('.board'); await shot(page, '3-import-buttons')
+await page.click('.column:last-child .import'); await page.waitForSelector('.import-file li')
+assert.equal(await page.isChecked('.modal footer input'), false); await page.keyboard.press('Escape')
+step('import from under the chapters and from "Not in the book"')
+
 assert.deepEqual(run.problems, [])
 if (shots) { sh('soffice', `-env:UserInstallation=file://${data}/lo`, '--headless', '--convert-to', 'pdf:writer_pdf_Export', '--outdir', f('w'), f('out.docx')); sh('pdftoppm', '-r', '40', '-png', '-l', '4', f('w/out.pdf'), path.join(shots, '3-word')); sh('pdftoppm', '-r', '40', '-png', '-l', '4', f('out.pdf'), path.join(shots, '3-pdf')) }
 await quit(run)

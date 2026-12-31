@@ -1,5 +1,6 @@
 // The left side while writing: the book in order, what is not in it, and the characters.
 import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { bridge } from './api'
 import { Badge } from './Badge'
 import { OrderMenu } from './OrderMenu'
 import { useApp } from './context'
@@ -90,15 +91,16 @@ export function Sidebar({ view, current, hidden, open, goTo }: Props) {
           {order.chapterIds.map((id, i) => row(id, i + 1, book, order.chapterIds, place))}
           {!order.chapterIds.length && <li className="hint">Drag chapters here to put them in the book.</li>}
         </ol>
-        <button
-          type="button"
-          className="new"
-          title="New chapter at the end of the book"
-          onClick={() => createChapter({ placed: true })}
-        >
-          <Icon name="plus" />
-          New chapter
-        </button>
+        <div className="new">
+          <button type="button" title="New chapter at the end of the book" onClick={() => createChapter({ placed: true })}>
+            <Icon name="plus" />
+            New chapter
+          </button>
+          <button type="button" title="Import chapters at the end of the book" onClick={() => bridge.importFiles(true)}>
+            <Icon name="import" />
+            Import
+          </button>
+        </div>
       </div>
       {/* Takes no space while empty, but opens up as a place to drop a chapter during a drag. */}
       <section data-list className={`shelf ${looseIds.length ? '' : 'empty'}`} {...shelf.zone}>

@@ -50,7 +50,7 @@ assert.ok(fs.readdirSync(path.join(data, 'Backups', 'My novel')).filter((f) => f
 step('closing right after a keystroke saves it, and makes a backup')
 
 run = await start(data); page = run.page
-await page.click('.new')
+await page.click('.new button')
 await page.waitForFunction(() => document.querySelectorAll('ol .row').length === 2)
 await page.waitForFunction(() => document.activeElement.classList.contains('title'))
 await page.keyboard.type('Ice')

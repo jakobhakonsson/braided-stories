@@ -2,6 +2,11 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.18.0
+
+- Import buttons where you need them: under the chapters in the left panel, and at the top of
+  "Not in the book" in the Outline. The first suggests adding the chapters to the book.
+
 ## 0.17.2
 
 - The installer tells you when another Braid installer is still running in the background. Before,

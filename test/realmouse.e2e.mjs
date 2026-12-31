@@ -22,7 +22,7 @@ const failed = []
 const check = (name, ok) => { console.log(ok ? '✓' : '✗', name); if (!ok) failed.push(name) }
 
 // First prove the mouse works at all here, on something well away from the top bar.
-await click('.new'); check('control: New chapter', await page.locator('ol .row').count() === 7)
+await click('.new button'); check('control: New chapter', await page.locator('ol .row').count() === 7)
 await click('.format-bar [aria-label^=Sidebar]'); check('sidebar button', await page.locator('.with-sidebar').count() === 0)
 await click('.format-bar [aria-label^=Sidebar]'); check('sidebar button, sidebar closed', await page.locator('.with-sidebar').count() === 1)
 await click('.format-bar [aria-label^=Side\\ by]'); check('side by side button', await page.locator('.pane').count() === 2)

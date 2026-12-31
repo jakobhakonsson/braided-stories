@@ -141,15 +141,15 @@ step('the cursor moves between chapters')
 
 await page.click('.title >> nth=0'); await page.keyboard.press('End'); await page.keyboard.type(' again')
 await page.waitForFunction(() => document.querySelector('ol .row small').textContent.endsWith(' again'))
-await page.click('.new'); await wait(400)
+await page.click('.new button'); await wait(400)
 await page.keyboard.type('Freshly made')
 await page.waitForFunction(() => [...document.querySelectorAll('ol .row b')].some((b) => b.textContent === 'Freshly made'))
 assert.equal(await page.$eval('ol .row:last-child b', (b) => b.textContent), 'Freshly made')
 const below = () => page.evaluate(() => [document.querySelector('ol .row:last-child').getBoundingClientRect(), document.querySelector('.new').getBoundingClientRect(), document.querySelector('.chapters').getBoundingClientRect()].map((r) => [r.top, r.bottom]))
 let [last, button, list] = await below(); assert.ok(button[0] >= last[1] && button[0] - last[1] < 12, 'right below the last chapter')
 await page.click('.sidebar .slim:nth-child(1) .main'); await page.waitForFunction(() => document.querySelector('.profile'))
-await page.click('.new'); await page.waitForFunction(() => document.activeElement?.classList.contains('title') && !document.querySelector('.profile'))
-for (let i = 0; i < 14; i++) { await page.click('.new'); await wait(60) }
+await page.click('.new button'); await page.waitForFunction(() => document.activeElement?.classList.contains('title') && !document.querySelector('.profile'))
+for (let i = 0; i < 14; i++) { await page.click('.new button'); await wait(60) }
 await page.evaluate(() => { document.querySelector('.chapters').scrollTop = 0 }); await wait(100)
 ;[last, button, list] = await below(); assert.ok(last[1] > list[1] && Math.abs(button[1] - list[1]) < 2, 'stays in reach in a long list')
 await shot(page, '2-new')

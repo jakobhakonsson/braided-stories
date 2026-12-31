@@ -73,7 +73,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const [sidebar, setSidebar] = useState<boolean>(settings.sidebar)
   const [fullScreen, setFullScreen] = useState(false)
   const [dialog, setDialog] = useState<'versions' | 'bin' | 'export' | null>(null)
-  const [importing, setImporting] = useState<ImportFile[] | null>(null)
+  const [importing, setImporting] = useState<{ files: ImportFile[]; placed: boolean } | null>(null)
   const [exportView, setExportView] = useState<View>({ kind: 'book' })
   const exportSettings = useRef(settings.export)
   const [finding, setFinding] = useState(false)
@@ -502,7 +502,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       setExportView(focused.view.kind === 'characters' ? { kind: 'book' } : focused.view)
       setDialog('export')
     },
-    import: (files: ImportFile[]) => setImporting(files),
+    import: (what: { files: ImportFile[]; placed: boolean }) => setImporting(what),
     undo: () => (undoKeys.current.length ? undoKeys.current.at(-1)!() : active.current?.commands.undo()),
     redo: () => active.current?.commands.redo(),
     toast: (text) => toast(text),
@@ -666,9 +666,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
             }}
           />
         )}
-        {importing && (
-          <ImportDialog files={importing} show={(view) => show(focused.key, view)} onClose={() => setImporting(null)} />
-        )}
+        {importing && <ImportDialog {...importing} show={(view) => show(focused.key, view)} onClose={() => setImporting(null)} />}
         {savedNote && <Saved note={savedNote} close={() => setSavedNote(null)} />}
         {toastState && (
           <div className="toast" role="status">

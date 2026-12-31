@@ -127,6 +127,7 @@ type Bridge = {
   settings(): Promise<Record<string, any>>
   setSetting(key: string, value: unknown): Promise<void>
   /** Resolves to the file name, or null if the save dialog was cancelled. */
+  importFiles(placed: boolean): void
   exportBook(options: object): Promise<string | null>
   menus(): Promise<TopMenu[]>
   runMenu(menu: number, index: number): void

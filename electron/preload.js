@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('braid', {
   showProjects: () => ipcRenderer.send('show-projects'),
   settings: () => ipcRenderer.invoke('settings'),
   setSetting: (key, value) => ipcRenderer.invoke('set-setting', key, value),
+  /** Asks for files, and shows them in the import window. `placed`: suggest putting them in the book. */
+  importFiles: (placed) => ipcRenderer.send('import', placed),
   exportBook: (options) => ipcRenderer.invoke('export', options),
   update: () => ipcRenderer.send('update'),
   menus: () => ipcRenderer.invoke('menus'),
