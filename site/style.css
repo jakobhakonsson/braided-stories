@@ -118,8 +118,8 @@ summary::after { content: ''; position: absolute; right: 8px; top: 24px; width: 
 details[open] summary::after { transform: translateY(6px) rotate(225deg); }
 details p { max-width: 36em; padding-bottom: 22px; }
 .download { background: var(--side); padding: clamp(56px, 8vw, 120px) var(--gutter); }
-.steps { margin-top: clamp(24px, 3vw, 44px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px clamp(24px, 4vw, 64px); }
-.steps .button { margin-bottom: 10px; }
+.steps { margin-top: clamp(36px, 4.5vw, 64px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px clamp(24px, 4vw, 64px); }
+.download .button { margin: clamp(24px, 3vw, 40px) 0 10px; }
 .steps h3 + p { margin-top: 6px; }
 footer { border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px clamp(24px, 4vw, 64px); padding: 40px var(--gutter) 56px; font-size: 15px; color: var(--soft); }
 

@@ -4,13 +4,18 @@ How to run Braid from source, how it fits together, where it keeps your writing,
 
 ## Run it from source
 
-Needs [Node.js](https://nodejs.org) 22.13 or newer.
+Needs [Node.js](https://nodejs.org) 22.13 or newer (the published installers are made with version 24), and internet,
+because npm downloads Electron and the other parts. Get the code with git, or as a
+[zip file](https://github.com/jakobhakonsson/braided-stories/archive/refs/heads/main.zip) to unpack. Then, in that folder:
 
-    npm install
+    npm ci             # download the parts Braid is made with
     npm start          # build and open the app
     npm test           # test the storage and backups
     npm run test:app   # drive the real app; the import/export part needs pandoc, LibreOffice and poppler
     npm run dist       # make the Windows installer, in release/
+
+To use Braid without the published installer, you only need `npm ci` and then `npm start` or `npm run dist`.
+An installer you make yourself isn't signed either, so Windows may still warn about it.
 
 ## The website
 
