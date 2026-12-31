@@ -10,9 +10,10 @@ const { isIncluded } = require('./spelling')
 
 /**
  * `command` sends a command to the window. `actions` are the entries that need files, which
- * main.js does itself. `hasProject` tells whether a book is open, `theme` which colours are chosen.
+ * main.js does itself. `hasProject` tells whether a book is open, `theme` which colours are chosen,
+ * `commentsShown` whether the comments are.
  */
-function setUpMenus({ window, command, actions, hasProject, theme }) {
+function setUpMenus({ window, command, actions, hasProject, theme, commentsShown }) {
   // The languages in use come first. The order only changes when the menu opens again, so nothing jumps while you choose.
   function languageItems() {
     const names = new Intl.DisplayNames(['en'], { type: 'language' })
@@ -86,7 +87,6 @@ function setUpMenus({ window, command, actions, hasProject, theme }) {
           { type: 'separator' },
           { label: 'Find', accelerator: 'CmdOrCtrl+F', click: () => command('find') },
           { label: 'Comment', accelerator: 'CmdOrCtrl+Shift+M', click: () => command('comment') },
-          { label: 'Show or hide resolved comments', click: () => command('resolved-comments') },
           {
             label: 'Split chapter at the cursor',
             accelerator: 'CmdOrCtrl+Enter',
@@ -95,8 +95,6 @@ function setUpMenus({ window, command, actions, hasProject, theme }) {
           },
           { label: 'Split with the scissors', click: () => command('scissors') },
           { label: 'Split at “Chapter” lines…', click: () => command('find-chapters') },
-          { label: 'Older versions of this chapter', accelerator: 'CmdOrCtrl+H', click: () => command('versions') },
-          { label: 'Deleted chapters', click: () => command('bin') },
         ],
       },
       {
@@ -112,6 +110,12 @@ function setUpMenus({ window, command, actions, hasProject, theme }) {
           { label: 'Larger page', accelerator: 'CmdOrCtrl+Plus', visible: false, click: () => command('zoom-in') }, // the same for the other plus key
           { label: 'Smaller page', accelerator: 'CmdOrCtrl+-', click: () => command('zoom-out') },
           { label: 'Page at 100%', accelerator: 'CmdOrCtrl+0', click: () => command('zoom-reset') },
+          { type: 'separator' },
+          { label: 'Show comments', type: 'checkbox', checked: commentsShown(), click: () => command('toggle-comments') },
+          { label: 'Show or hide resolved comments', click: () => command('resolved-comments') },
+          { type: 'separator' },
+          { label: 'Older versions of this chapter', accelerator: 'CmdOrCtrl+H', click: () => command('versions') },
+          { label: 'Deleted chapters', click: () => command('bin') },
           { type: 'separator' },
           ...[
             ['system', 'App colours: match Windows'],

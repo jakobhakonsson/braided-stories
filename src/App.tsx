@@ -216,17 +216,28 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const [activeComment, setActiveComment] = useState<string | null>(null)
   const [draft, setDraft] = useState<AppApi['commenting']['draft']>(null)
   const [showResolved, setShowResolved] = useState(false)
+  const [showComments, setShown] = useState<boolean>(settings.comments !== false)
+  const setShowComments = (show: boolean) => {
+    if (show === showComments) return
+    setShown(show)
+    void bridge.setSetting('comments', show)
+  }
   useEffect(() => {
-    const ids = new Set(overview.comments.filter((c) => showResolved || !c.resolvedAt).map((c) => c.id))
+    const ids = new Set(overview.comments.filter((c) => showComments && (showResolved || !c.resolvedAt)).map((c) => c.id))
     if (draft) ids.add(draft.id)
     drawComments(openEditors(), ids, draft?.id ?? activeComment)
-  }, [overview.comments, activeComment, draft, showResolved])
+  }, [overview.comments, activeComment, draft, showResolved, showComments])
+  // While they are hidden, the toolbar still says how many there are where you are.
+  const hiddenComments = showComments
+    ? 0
+    : overview.comments.filter((c) => c.chapterId === focused.current && !c.resolvedAt).length
   const comment = () => {
     if (!active.current) return toast('Click in the text you want to comment on first')
     const id = markForComment(active.current)
     if (!id) return toast('Select some text to comment on')
     setDraft({ id, editor: active.current })
     setActiveComment(id)
+    setShowComments(true) // or you could not see what you write
   }
 
   // -- splitting and joining -------------------------------------------------
@@ -338,7 +349,15 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       void load(id).then((doc) =>
         chapterLines(doc).some((p) => p > 0) ? setSplitting({ id, doc }) : toast('No lines like “Chapter 1” in this chapter'),
       ),
-    commenting: { active: activeComment, setActive: setActiveComment, draft, setDraft, showResolved, add: comment },
+    commenting: {
+      active: activeComment,
+      setActive: setActiveComment,
+      draft,
+      setDraft,
+      shown: showComments,
+      showResolved,
+      add: comment,
+    },
     overview,
     order,
     byId,
@@ -460,7 +479,19 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     'page-follows': () => setPageTheme(null),
     split,
     comment,
+    'toggle-comments': async () => {
+      if (!showComments) return setShowComments(true)
+      submitComments()
+      if (!(await saveNow())) return // that is said already, and what you were writing stays in view
+      setDraft(null)
+      setActiveComment(null)
+      setShowComments(false)
+    },
     'resolved-comments': () => {
+      if (!showComments) {
+        setShowComments(true)
+        return setShowResolved(true)
+      }
       setShowResolved(!showResolved)
       toast(showResolved ? 'Resolved comments are hidden' : 'Showing resolved comments')
     },
@@ -561,7 +592,15 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
           <div className="format-bar">
             <IconButton icon="sidebar" label="Sidebar (F9)" onClick={toggleSidebar} />
             <IconButton icon="split" label="Side by side (F8)" onClick={split} />
-            {hasText && <Toolbar editor={editor} comment={comment} cutting={cutting} setCutting={setCutting} />}
+            {hasText && (
+              <Toolbar
+                editor={editor}
+                comment={comment}
+                hiddenComments={hiddenComments}
+                cutting={cutting}
+                setCutting={setCutting}
+              />
+            )}
           </div>
         )}
         <Sidebar

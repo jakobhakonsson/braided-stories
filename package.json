@@ -1,7 +1,7 @@
 {
   "name": "braid",
   "productName": "Braid",
-  "version": "0.18.1",
+  "version": "0.18.0",
   "description": "A small, local writing app for novels with several point-of-view characters",
   "author": "Braid",
   "license": "UNLICENSED",

@@ -56,7 +56,7 @@ step('bold, italic, underline, strikethrough, undo, redo, alignment, styles, lis
 
 const fits = () => page.$eval('.toolbar', (t) => Math.round(t.clientWidth - t.scrollWidth))
 for (const width of [900, 1020, 1200]) { await run.app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setSize(w, 900), width); await wait(250); assert.ok(await fits() >= 0, `${width}: the toolbar is cut off`) }
-const pageOnly = async () => { await page.click('.menubar button:text-is("View")'); await page.click('.entry:has-text("page only")'); await page.waitForSelector('.menu', { state: 'detached' }) }
+const pageOnly = async () => { await page.click('.menubar button:text-is("View")'); await page.click('.entry:has-text("page only")'); await page.waitForSelector('.menu', { state: 'detached' }); await wait(300) }
 await pageOnly()
 const colours = () => page.evaluate(() => [getComputedStyle(document.querySelector('.chapter')).backgroundColor, getComputedStyle(document.querySelector('.tiptap')).color, getComputedStyle(document.querySelector('.sidebar')).backgroundColor])
 let [bg, ink, side] = await colours(); assert.deepEqual([bg, ink, side], ['rgb(31, 31, 35)', 'rgb(220, 220, 224)', 'rgb(245, 245, 246)'])

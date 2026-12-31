@@ -45,7 +45,7 @@ if (await page.locator('.toolbar').count()) {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1140, height: 640 }))
   await wait(400)
   check('the toolbar is in the third bar', await page.$eval('.toolbar', (t) => t.getBoundingClientRect().top) === 74)
-  await click('.toolbar button[aria-label$=" page"]'); check('toolbar button', await page.locator('.page-dark').count() !== before)
+  await click('.dark-switch'); check('the switch for light and dark', await page.locator('.page-dark').count() !== before)
 }
 await quit(run)
 assert.deepEqual(failed, [])

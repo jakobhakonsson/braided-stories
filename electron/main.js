@@ -585,7 +585,8 @@ ipcMain.handle('settings', () => ({
 }))
 ipcMain.handle('set-setting', (_event, key, value) => {
   if (OF_PROJECT.includes(key)) setProjectSetting(key, value)
-  else if (['sidebar', 'zoom', 'page', 'chartBy'].includes(key)) setSetting(key, value)
+  else if (['sidebar', 'zoom', 'page', 'chartBy', 'comments'].includes(key)) setSetting(key, value)
+  if (key === 'comments') buildMenu()
 })
 ipcMain.on('set-dark', (_event, dark) => setTheme(dark ? 'dark' : 'light'))
 ipcMain.on('toggle-full-screen', toggleFullScreen)
@@ -632,6 +633,7 @@ function setTheme(theme) {
   nativeTheme.themeSource = theme
   setSetting('page', null) // the page follows, until it is chosen on its own again
   command('page-follows')
+  buildMenu() // for its check marks
 }
 function toggleFullScreen() {
   win.setFullScreen(!win.isFullScreen())
@@ -642,6 +644,7 @@ const { buildMenu, contextMenu } = setUpMenus({
   command,
   hasProject: () => !!store,
   theme: () => settings.theme,
+  commentsShown: () => settings.comments !== false,
   actions: {
     showProjects,
     newProject,

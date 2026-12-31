@@ -13,7 +13,7 @@ const when = (at: number) =>
 
 export function CommentLayer({ editor, chapterId }: { editor: Editor; chapterId: string }) {
   const { overview, commenting } = useApp()
-  const { draft, active, showResolved } = commenting
+  const { draft, active, shown: visible, showResolved } = commenting
   const box = useRef<HTMLDivElement>(null)
   const [present, setPresent] = useState<string[]>(() => commentIds(editor.state.doc))
   const [, redraw] = useState(0)
@@ -45,7 +45,8 @@ export function CommentLayer({ editor, chapterId }: { editor: Editor; chapterId:
 
   const byId = new Map(overview.comments.map((c) => [c.id, c]))
   const shown = present.filter(
-    (id) => (draft?.id === id && draft.editor === editor) || (byId.has(id) && (showResolved || !byId.get(id)!.resolvedAt)),
+    (id) =>
+      (draft?.id === id && draft.editor === editor) || (visible && byId.has(id) && (showResolved || !byId.get(id)!.resolvedAt)),
   )
 
   // Put every card level with its text. Where they would overlap, the selected one

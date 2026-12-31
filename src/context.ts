@@ -12,6 +12,8 @@ export type Commenting = {
   /** A comment being written that is not stored yet. */
   draft: { id: string; editor: Editor } | null
   setDraft: (draft: Commenting['draft']) => void
+  /** False while all comments are hidden. */
+  shown: boolean
   showResolved: boolean
   /** Starts a comment on the selected text. */
   add: () => void

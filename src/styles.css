@@ -137,6 +137,8 @@ main { container: main / inline-size; background: var(--desk); position: relativ
 .toolbar > :last-child { position: sticky; right: 0; background: var(--side); }
 .toolbar button { min-width: 28px; height: 28px; padding: 0 6px; border-radius: 5px; display: inline-grid; place-items: center; font-size: 14px; }
 .toolbar button:hover:not(:disabled), .toolbar select:hover:not(:disabled) { background: var(--hover); }
+.toolbar button:has(.count) { position: relative; }
+.toolbar .count { position: absolute; top: 1px; right: 0; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--soft); color: var(--side); font: 700 9px/14px 'Segoe UI', system-ui, sans-serif; }
 .toolbar button[aria-pressed='true'] { background: var(--chosen); }
 .toolbar :disabled { opacity: .4; }
 .toolbar hr { flex: none; width: 1px; height: 18px; border: 0; background: var(--line); margin: 0 5px; }

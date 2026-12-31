@@ -23,12 +23,14 @@ const ALIGN: [string, string, string][] = [
 export function Toolbar({
   editor,
   comment,
+  hiddenComments,
   cutting,
   setCutting,
 }: {
   cutting: boolean
   setCutting: (on: boolean) => void
   comment: () => void
+  hiddenComments: number
   editor: Editor | null
 }) {
   const on = useEditorState({
@@ -116,7 +118,15 @@ export function Toolbar({
       {button('Bulleted list (Ctrl+Shift+8)', on?.bullets, () => go().toggleBulletList().run(), <Icon name="bullets" />)}
       {button('Numbered list (Ctrl+Shift+7)', on?.numbers, () => go().toggleOrderedList().run(), <Icon name="numbers" />)}
       {button('Scene break (* * *)', undefined, () => go().setHorizontalRule().run(), <span className="stars">***</span>)}
-      {button('Comment (Ctrl+Shift+M)', undefined, comment, <Icon name="comment" />)}
+      {button(
+        `Comment (Ctrl+Shift+M)${hiddenComments ? `. ${hiddenComments} hidden in this chapter, see the View menu` : ''}`,
+        undefined,
+        comment,
+        <>
+          <Icon name="comment" />
+          {hiddenComments > 0 && <span className="count">{hiddenComments}</span>}
+        </>,
+      )}
       {button('Scissors: split a long text into chapters', cutting, () => setCutting(!cutting), <Icon name="scissors" />, false)}
       <hr />
       <BookText />

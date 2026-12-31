@@ -76,7 +76,7 @@ export function MenuBar() {
     const chosen = menus[open].entries[index]
     bridge.runMenu(open, chosen.index)
     // A list to tick things in (the languages) stays open, so you can choose several.
-    if (chosen.type !== 'checkbox') return setOpen(null)
+    if (menus[open].label !== 'Spelling') return setOpen(null)
     setMenus(
       menus.map((menu, m) =>
         m === open ? { ...menu, entries: menu.entries.map((e, n) => (n === index ? { ...e, checked: !e.checked } : e)) } : menu,

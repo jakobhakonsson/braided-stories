@@ -2,13 +2,13 @@
 
 Newest first. The part about a version is also the text on its download page.
 
-## 0.18.1
+## 0.18.0
 
 - Braid has a new logo: a b made of two ribbons. The name Braid is in its orange, and nothing else is.
 - File menu: "New project…" saves the open book and goes to the first page, ready for a title.
-
-## 0.18.0
-
+- View menu: "Show comments" hides or shows all comments, beside the page and in the text. While they
+  are hidden, the comment button shows how many there are in the chapter.
+- Older versions, deleted chapters and resolved comments moved from the Edit menu to View.
 - Import buttons where you need them: under the chapters in the left panel, and at the top of
   "Not in the book" in the Outline. The first suggests adding the chapters to the book.
 - A calmer Outline: a chapter without a summary shows its first line instead of a question, and an

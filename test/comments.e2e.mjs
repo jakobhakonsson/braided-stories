@@ -76,6 +76,17 @@ await page.waitForFunction(() => document.querySelectorAll('.comment').length ==
 await page.click('.toast button'); await page.waitForFunction(() => document.querySelectorAll('.comment').length === 3)
 step('resolve, reopen, delete, undo')
 
+// All of them hidden: nothing is lost, and the page stays where it is
+const toggle = async () => { await page.click('.menubar button:text-is("View")'); await page.click('.entry:has-text("Show comments")'); await wait(200) }
+const ticked = async () => { await page.click('.menubar button:text-is("View")'); const on = await page.getAttribute('.entry:has-text("Show comments")', 'aria-checked'); await page.keyboard.press('Escape'); return on }
+const seen = () => page.evaluate(() => [document.querySelectorAll('.comment').length, document.querySelectorAll('.commented').length])
+const place = () => page.$eval(`${text} > p:nth-of-type(6)`, (p) => Math.round(p.getBoundingClientRect().top)), before = await place()
+await toggle(); assert.deepEqual(await seen(), [0, 0]); assert.equal(await place(), before); assert.equal(await page.textContent('.toolbar .count'), '3'); assert.equal(await ticked(), 'false'); await shot(page, '6-hidden')
+await toggle(); assert.deepEqual(await seen(), [3, 3]); assert.equal(await ticked(), 'true'); assert.equal(await page.locator('.toolbar .count').count(), 0)
+await toggle(); await select(5, 12); await page.click('.toolbar button[aria-label^="Comment"]'); await page.waitForSelector('.comment textarea'); assert.equal(await page.locator('.comment').count(), 4, 'a new one shows them all'); await page.keyboard.type('Being written')
+await toggle(); assert.deepEqual(await seen(), [0, 0]); await toggle(); await page.waitForSelector('.comment p:text-is("Being written")'); { const c = page.locator('.comment', { hasText: 'Being written' }); await c.hover(); await c.locator('[aria-label^=Delete]').click(); await c.waitFor({ state: 'detached' }) }
+step('hide and show all comments')
+
 await select(4, 10); await page.click('.toolbar button[aria-label^="Comment"]'); await page.waitForSelector('.comment textarea'); await page.keyboard.press('Escape')
 await page.waitForFunction(() => document.querySelectorAll('.comment').length === 3 && document.querySelectorAll('.commented').length === 3)
 step('a cancelled comment leaves nothing behind')
@@ -105,7 +116,7 @@ await page.click('.commented >> nth=1'); await wait(200)
 assert.equal(await page.$$eval('.comment', (l) => l.filter((c) => getComputedStyle(c).visibility === 'visible').length), 1)
 await shot(page, '6-narrow')
 step('a narrow window shows only the comment you click')
-await quit(run); run = await start(data); page = run.page
-await page.waitForFunction(() => document.querySelectorAll('.comment').length === 3)
+await toggle(); await quit(run); run = await start(data); page = run.page; await page.waitForSelector('.toolbar .count'); assert.equal((await seen())[0], 0, 'remembered')
+await toggle(); await page.waitForFunction(() => document.querySelectorAll('.comment').length === 3)
 assert.deepEqual(run.problems, [])
 await quit(run); console.log('Comments passed')
