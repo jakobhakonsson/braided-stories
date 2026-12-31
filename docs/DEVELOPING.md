@@ -19,7 +19,7 @@ An installer you make yourself isn't signed either, so Windows may still warn ab
 
 ## The website
 
-`site/` is the whole website: plain HTML, CSS and JavaScript, no build step. Open `site/index.html` to see it.
+`site/` is the whole website: plain HTML and CSS, no build step. Open `site/index.html` to see it.
 `site/pictures.mjs` takes its pictures from the real app, with a made-up novel; run it again when Braid looks different.
 On `main`, `.github/workflows/website.yml` puts the site online with the newest version on the download button.
 
