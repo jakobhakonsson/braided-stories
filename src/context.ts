@@ -48,6 +48,9 @@ export type ChartHandle = {
 export type App = {
   commenting: Commenting
   suggesting: Suggesting
+  /** Which explanations (Info.tsx) have opened by themselves already. */
+  explained: string[]
+  setExplained: (id: string) => void
   overview: Overview
   /** The book order being looked at. */
   order: Order
@@ -66,6 +69,9 @@ export type App = {
   /** By book order: whether a line leads from each chapter to the next one in the book. */
   chartSteps: boolean
   setChartSteps: (shown: boolean) => void
+  /** By book order: whether the characters stand in the order in which the book brings them in. */
+  chartSorted: boolean
+  setChartSorted: (sorted: boolean) => void
   chartZoom: number
   setChartZoom: (zoom: number) => void
   /** Set by the chart while it is on screen. */

@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('braid', {
   update: () => ipcRenderer.send('update'),
   menus: () => ipcRenderer.invoke('menus'),
   runMenu: (menu, index) => ipcRenderer.send('run-menu', menu, index),
+  showArtist: () => ipcRenderer.send('show-artist'),
   toggleFullScreen: () => ipcRenderer.send('toggle-full-screen'),
   saveFailed: (failed) => ipcRenderer.send('save-failed', failed),
   onCommand: (fn) => {

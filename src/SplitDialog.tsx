@@ -1,7 +1,7 @@
 // Cutting one long chapter at its "Chapter 1" lines, with a look at the result first.
 import { useMemo, useState } from 'react'
 import type { JSONContent } from '@tiptap/core'
-import { chapterLines, cut, textOf } from './splitting'
+import { allChapterLines, cut, textOf } from './splitting'
 import { Modal, words } from './ui'
 
 const count = (doc: JSONContent) =>
@@ -22,11 +22,11 @@ export function SplitDialog({
   onSplit: (places: number[]) => void
   onClose: () => void
 }) {
-  const found = useMemo(() => chapterLines(doc), [doc])
-  const [skip, setSkip] = useState(new Set<number>())
+  const { places: found, maybe } = useMemo(() => allChapterLines(doc), [doc])
+  const [skip, setSkip] = useState(new Set(maybe))
   const places = found.filter((p) => !skip.has(p))
   const pieces = cut(doc, places, title)
-  const before = found[0] > 0 // text above the first "Chapter 1" stays where it is
+  const before = places[0] !== 0 // text above the first "Chapter 1" stays where it is
   const at = (place: number) => (place === 0 ? pieces[0] : pieces[places.filter((p) => p > 0).indexOf(place) + 1])
   const row = (piece: ReturnType<typeof at>) => (
     <>
@@ -44,6 +44,7 @@ export function SplitDialog({
           <p className="hint">
             Braid found these lines on their own. A new chapter starts at each one, and the line itself leaves the text. Untick a
             line to leave it in the text.
+            {maybe.length > 0 && ' Numbers that do not follow on from each other are not ticked.'}
           </p>
           <ul>
             {before && (

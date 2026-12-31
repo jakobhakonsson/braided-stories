@@ -1,6 +1,7 @@
 // The outline: every chapter as a card of one line, and a click unfolds what it is about. The book is
 // on the left, from top to bottom, and what is not in it on the right.
 // The cards are the same rows as in the sidebar and the book, so moving one here moves it everywhere.
+import { EmptyPage } from './EmptyPage'
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { accent } from './colours'
 import { bridge, store, type Chapter } from './api'
@@ -26,7 +27,7 @@ export function Board({
   onCurrent: (id: string) => void
   open: (id: string, aside: boolean) => void
 }) {
-  const { overview, order, byId, place, unplace, createChapter, filter, setFilter, selection } = useApp()
+  const { act, overview, order, byId, place, unplace, createChapter, filter, setFilter, selection } = useApp()
   const all = unplaced(overview, order)
   const { firstLine, characters } = useGlance(overview.chapters)
   const [unfolded, setUnfolded] = useState<string | null>(null) // one card at a time
@@ -144,6 +145,21 @@ export function Board({
       </ul>
     </section>
   )
+  // A new project has one blank chapter. There is nothing to put in order until that has something in it.
+  const [only] = overview.chapters
+  const blank = overview.chapters.length === 1 && !only.title && !only.words && !only.synopsis && !only.characterId
+  if (blank || !only)
+    return (
+      <EmptyPage art="outline" title="Plan your book here" text="Every chapter gets a line. Drag them until the order is right.">
+        <button
+          type="button"
+          className="primary"
+          onClick={() => void act(async () => open(blank ? only.id : await store.createChapter({ orderId: order.id }), false))}
+        >
+          New chapter
+        </button>
+      </EmptyPage>
+    )
   return (
     <div className="board">
       {column('In the book', order.chapterIds, book, true)}

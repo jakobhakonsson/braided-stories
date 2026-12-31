@@ -138,7 +138,8 @@ step('suggestions can be hidden')
 // The same file through the ordinary import says what it is
 await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }) }, maria)
 await page.evaluate(() => window.braid.importFiles()); await page.waitForSelector('.import-file .hint:has-text("suggested changes")')
-await page.keyboard.press('Escape'); await page.waitForSelector('.modal', { state: 'detached' })
+await page.keyboard.press('Escape'); await page.keyboard.press('Escape') // the explanation, then the window
+; await page.waitForSelector('.modal', { state: 'detached' })
 step('an ordinary import says that the file has suggestions')
 await saved(); await quit(run)
 assert.ok(!JSON.stringify(stored(0)).includes('Nobody had opened'), 'a suggestion never gets into the text by itself')

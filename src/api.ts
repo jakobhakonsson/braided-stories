@@ -164,6 +164,8 @@ type Bridge = {
   setSetting(key: string, value: unknown): Promise<void>
   /** Resolves to the file name, or null if the save dialog was cancelled. */
   importFiles(placed: boolean): void
+  /** The website of the drawings on empty pages, in the normal browser. */
+  showArtist(): void
   exportBook(options: object): Promise<string | null>
   /** Asks for a file that came back from a proofreader. */
   openProof(): Promise<ProofFile | null>

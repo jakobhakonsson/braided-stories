@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { bridge, type Project } from './api'
 import { NameForm } from './CharacterPicker'
+import { EmptyPage } from './EmptyPage'
 import { MenuBar, TopStrip } from './MenuBar'
 import { Popover } from './Popover'
 import { Icon, number } from './ui'
@@ -179,6 +180,14 @@ export function Start({
       const problem = await bridge.chooseSaveFolder(id)
       if (problem) throw new Error(problem)
     })
+  const newProject = (
+    <NewProject
+      busy={busy}
+      naming={naming}
+      setNaming={setNaming}
+      create={(name) => void act(async () => open(await bridge.createProject(name)))}
+    />
+  )
   return (
     <div className="start">
       <TopStrip version={version} />
@@ -256,12 +265,13 @@ export function Start({
             ))}
           </ul>
         )}
-        <NewProject
-          busy={busy}
-          naming={naming}
-          setNaming={setNaming}
-          create={(name) => void act(async () => open(await bridge.createProject(name)))}
-        />
+        {projects.length ? (
+          newProject
+        ) : (
+          <EmptyPage art="start" title="Start your first book" text="Give it a title. You can change it later.">
+            {newProject}
+          </EmptyPage>
+        )}
         <p className="save-note">
           Note: Braid saves your files locally. We recommend choosing a save folder that syncs to the cloud, for example to
           OneDrive, so you won't lose your project in case something happens to your computer.

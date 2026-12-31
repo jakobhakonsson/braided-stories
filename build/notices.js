@@ -38,6 +38,17 @@ const MIT = `Permission is hereby granted, free of charge, to any person obtaini
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`
+/** Not a package any more: the drawings in src/art, on Braid's empty pages. */
+const DRAWINGS = `Open Doodles by Pablo Stanley, https://www.opendoodles.com
+License: CC0-1.0, https://creativecommons.org/publicdomain/zero/1.0/
+
+Taken from react-open-doodles 1.0.5, https://github.com/lunahq/react-open-doodles
+License: MIT
+
+Copyright (c) 2020 Luna
+
+${MIT}
+`
 const line = '\n' + '-'.repeat(90) + '\n\n'
 function notices() {
   const texts = parts().map((place) => {
@@ -68,6 +79,7 @@ function notices() {
   return [
     'Braid contains the work of others. These are their names and terms. Those of Electron and Chromium\nare in LICENSE.electron.txt and LICENSES.chromium.html.\n',
     dictionaries,
+    DRAWINGS,
     ...texts,
   ].join(line)
 }

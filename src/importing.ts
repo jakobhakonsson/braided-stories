@@ -4,7 +4,7 @@ import { DOMParser as EditorParser } from '@tiptap/pm/model'
 import type { JSONContent } from '@tiptap/core'
 import { commentIds } from './comments'
 import { schema } from './editing'
-import { isChapterLine as fits } from './splitting'
+import { announced, findChapters } from './splitting'
 
 /** `plain`: all words of the file, found in a second, simpler way, to check that nothing was left out. */
 export type ImportFile = { name: string; notes?: boolean; /** comments that stay behind */ left?: number; plain?: string } & (
@@ -15,6 +15,7 @@ export type ImportFile = { name: string; notes?: boolean; /** comments that stay
 )
 export type Split = 'headings' | 'chapterLines' | 'pageBreaks' | 'none'
 export type Draft = {
+  /** which part of the document it starts at, or -1 for its beginning */ at: number
   title: string
   content: JSONContent
   words: number
@@ -306,7 +307,8 @@ function readOdt(content: string, stylesXml: string, box: HTMLElement) {
 
 // -- cutting it into chapters ----------------------------------------------------
 const isPage = (e: Element) => e.nodeName === 'HR' && e.className === PAGE
-const isChapterLine = (e: Element) => /^(P|H\d)$/.test(e.nodeName) && fits(e.textContent!)
+const linesOf = (elements: Element[]) =>
+  elements.map((e) => (/^(P|H\d)$/.test(e.nodeName) ? e.textContent! : isPage(e) ? '' : null))
 
 /** The heading size used for chapters: the largest one that appears more than once. */
 function chapterLevel(box: HTMLElement) {
@@ -316,24 +318,41 @@ function chapterLevel(box: HTMLElement) {
 
 const idsIn = (e: Element) => [...new Set([...e.querySelectorAll<HTMLElement>('[data-comment]')].map((s) => s.dataset.comment!))]
 
-export function splitDocument(box: HTMLElement, how: Split, fallbackTitle: string): Draft[] {
+/** Numbers on a line of their own that do not seem to start a chapter. They are not cut at unless you say so. */
+export const doubtful = (box: HTMLElement, how: Split) =>
+  how === 'chapterLines' ? findChapters(linesOf([...box.children])).maybe : []
+
+/** `whole`: where not to cut after all, as the `at` of a draft. */
+export function splitDocument(box: HTMLElement, how: Split, fallbackTitle: string, whole = new Set<number>()): Draft[] {
   const level = chapterLevel(box)
-  const starts = (e: Element) =>
+  const children = [...box.children]
+  const { sure, maybe } = findChapters(linesOf(children))
+  const lines = new Set([...sure, ...maybe])
+  const starts = (e: Element, i: number) =>
     how === 'headings'
       ? e.nodeName === `H${level}` && !!e.textContent!.trim()
       : how === 'chapterLines'
-        ? isChapterLine(e)
+        ? lines.has(i)
         : how === 'pageBreaks'
           ? isPage(e)
           : false
-  const pieces: { title: string; elements: Element[]; titleComments?: string[] }[] = [{ title: '', elements: [] }]
-  for (const e of box.children) {
-    if (starts(e))
-      pieces.push({ title: isPage(e) ? '' : e.textContent!.trim().replace(/\s+/g, ' '), elements: [], titleComments: idsIn(e) })
-    else if (!isPage(e)) pieces.at(-1)!.elements.push(e)
+  const pieces: { at: number; title: string; elements: Element[]; titleComments?: string[] }[] = [
+    { at: -1, title: '', elements: [] },
+  ]
+  for (let i = 0; i < children.length; i++) {
+    const e = children[i]
+    if (starts(e, i) && !whole.has(i)) {
+      const { line, count } =
+        how === 'chapterLines'
+          ? announced(linesOf(children.slice(i, i + 9)))
+          : { line: e.textContent!.trim().replace(/\s+/g, ' '), count: 1 }
+      const titled = children.slice(i, i + count)
+      pieces.push({ at: i, title: isPage(e) ? '' : line, elements: [], titleComments: titled.flatMap(idsIn) })
+      i += count - 1
+    } else if (!isPage(e)) pieces.at(-1)!.elements.push(e)
   }
   const drafts = pieces
-    .map(({ title, elements, titleComments = [] }) => {
+    .map(({ at, title, elements, titleComments = [] }) => {
       const holder = box.ownerDocument.createElement('div')
       const empty = (e?: Element) => !!e && e.nodeName === 'P' && !e.textContent!.trim()
       while (empty(elements[0])) elements.shift()
@@ -355,6 +374,7 @@ export function splitDocument(box: HTMLElement, how: Split, fallbackTitle: strin
       const content = doc.toJSON() as JSONContent
       giveIds(content)
       return {
+        at,
         title,
         content,
         all: `${title}\n${text}`,
@@ -397,7 +417,7 @@ export function bestSplit(box: HTMLElement): Split {
   const elements = [...box.children]
   const level = chapterLevel(box)
   if (level && elements.filter((e) => e.nodeName === `H${level}`).length > 1) return 'headings'
-  if (elements.filter(isChapterLine).length > 1) return 'chapterLines'
+  if (findChapters(linesOf(elements)).sure.length > 1) return 'chapterLines'
   if (elements.some(isPage)) return 'pageBreaks'
   return 'none'
 }

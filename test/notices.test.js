@@ -17,5 +17,5 @@ test('every part of Braid may be shared under its license, and is named', () => 
     assert.ok(FINE.includes(license), `${name}: ${license}`)
     assert.ok(text.includes(`${name} ${version}\n`), name)
   }
-  for (const name of ['hunspell-wasm', 'react', '@tiptap/core', 'prosemirror-model', 'SCOWL', 'Literata']) assert.ok(text.includes(name), name)
+  for (const name of ['hunspell-wasm', 'react', '@tiptap/core', 'prosemirror-model', 'SCOWL', 'Literata', 'Pablo Stanley', '(c) 2020 Luna']) assert.ok(text.includes(name), name)
 })

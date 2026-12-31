@@ -35,7 +35,7 @@ const app = await _electron.launch({ executablePath: process.env.BRAID_APP, args
 const page = await app.firstWindow(); page.setDefaultTimeout(30000)
 await app.evaluate(({ dialog }) => { globalThis.said = []; dialog.showMessageBox = async (o) => { globalThis.said.push(o.message + ' ' + o.detail); return { response: 0 } } })
 await page.waitForSelector('.app, .start')
-if (await page.locator('.start').count()) { await page.click('.new-project'); await page.fill('.new-project input', 'My novel'); await page.keyboard.press('Enter'); await page.waitForSelector('.app') }
+if (await page.locator('.start').count()) { await page.click('.new-project'); await page.fill('.new-project input', 'My novel'); await page.keyboard.press('Enter'); await page.waitForSelector('.app'); if (await page.locator('.way').count()) await page.click('.way:first-child') }
 await page.waitForSelector('.update')
 console.log('✓ offers the update:', await page.textContent('.update'))
 

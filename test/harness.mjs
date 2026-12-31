@@ -14,6 +14,7 @@ export function projectDir(data) {
   return path.join(root, id)
 }
 export async function start(data, ...extra) {
+  const keepQuestion = extra.includes('--keep-question') // how a new project starts, see starting.e2e.mjs
   const app = await _electron.launch({ ...(process.env.BRAID_APP ? { executablePath: process.env.BRAID_APP, args: ['--no-sandbox', ...extra] } : { args: ['--no-sandbox', ...extra, '.'] }), env: { ...process.env, BRAID_DATA: data }, colorScheme: null })
   const page = await app.firstWindow()
   page.setDefaultTimeout(6000)
@@ -24,6 +25,7 @@ export async function start(data, ...extra) {
   if (await page.locator('.start').count()) { // nothing here yet
     await page.click('.new-project'); await page.fill('.new-project input', 'My novel'); await page.keyboard.press('Enter')
     await page.waitForSelector('.app')
+    if (!keepQuestion) await page.click('.way:first-child')
   }
   if (process.env.SHOTS) process.on('uncaughtExceptionMonitor', () => console.log('page problems:', problems))
   return { app, page, problems, data }

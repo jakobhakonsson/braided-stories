@@ -6,6 +6,7 @@ import { accent } from './colours'
 import { store, type Chapter, type Link } from './api'
 import { useApp } from './context'
 import { CHART_ZOOMS } from './format'
+import { EmptyPage } from './EmptyPage'
 import { OrderMenu } from './OrderMenu'
 import { Icon } from './ui'
 import { chaptersIn } from './views'
@@ -85,6 +86,8 @@ export function Chart({
     setChartBy,
     chartSteps,
     setChartSteps,
+    chartSorted,
+    setChartSorted,
     chartZoom,
     setChartZoom,
     chart,
@@ -99,8 +102,20 @@ export function Chart({
   const loose = chaptersIn({ kind: 'book' }, overview, order)
     .concat(overview.chapters.filter((c) => !order.chapterIds.includes(c.id)))
     .filter((c) => !c.characterId)
+  const byBook = chartBy === 'book'
+  const inBook = new Map(order.chapterIds.map((id, i) => [id, i]))
+  // Someone who is not in the book yet comes last. Among equals, the usual order stays.
+  const entrance = (id: string) =>
+    Math.min(9e9, ...overview.chapters.filter((c) => c.characterId === id && inBook.has(c.id)).map((c) => inBook.get(c.id)!))
+  const characters =
+    byBook && chartSorted
+      ? overview.characters
+          .map((c) => ({ c, at: entrance(c.id) }))
+          .sort((a, b) => a.at - b.at)
+          .map(({ c }) => c)
+      : overview.characters
   const columns = [
-    ...overview.characters.map((c) => ({
+    ...characters.map((c) => ({
       id: c.id as string | null,
       name: c.name,
       colour: c.colour,
@@ -112,10 +127,8 @@ export function Chart({
   ]
   // By character, each column counts its own chapters. By book, a row is a place in the book, so
   // you see who is away for long; what is not in the book has an area of its own below that.
-  const byBook = chartBy === 'book'
   const size = sizes(chartZoom, byBook)
   const { ROW, DOT, COLUMN, ADD, SIDE } = size
-  const inBook = new Map(order.chapterIds.map((id, i) => [id, i]))
   const looseAt = (row: number) => inBook.size * row + 60 // where that area starts
   const LOOSE = looseAt(ROW)
   const widths = columns.map((c) =>
@@ -299,7 +312,7 @@ export function Chart({
 
   return (
     <>
-      <div className="chart-bar">
+      <div className="chart-bar" hidden={!columns.length}>
         <div className="switch" role="group" aria-label="Rows">
           <button
             type="button"
@@ -330,6 +343,18 @@ export function Chart({
             Reading order
           </button>
         )}
+        {byBook && (
+          <button
+            type="button"
+            className="steps-button sort-button"
+            aria-pressed={chartSorted}
+            title="The characters from left to right as they first appear in the book"
+            onClick={() => setChartSorted(!chartSorted)}
+          >
+            <Icon name="sort" />
+            Sort by first appearance
+          </button>
+        )}
         {overview.orders.length > 1 && <OrderMenu />}
       </div>
       <div
@@ -346,7 +371,9 @@ export function Chart({
         }
       >
         {!columns.length ? (
-          <div className="add-first">{add}</div>
+          <EmptyPage art="characters" title="Who is in your story?" text="Add a character, and Braid shows their chapters here.">
+            {add}
+          </EmptyPage>
         ) : (
           <div className="canvas" style={{ width }}>
             <div className="heads" style={{ paddingLeft: SIDE }}>

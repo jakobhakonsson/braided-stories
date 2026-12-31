@@ -85,7 +85,7 @@ function writeSettings(file, values) {
 }
 
 // Some settings belong to one book: which chapters were open, which order, how it was exported.
-const OF_PROJECT = ['panes', 'order', 'export']
+const OF_PROJECT = ['panes', 'order', 'export', 'starting']
 function setProjectSetting(key, value) {
   if (!project) return
   project.settings[key] = value
@@ -527,7 +527,9 @@ answer('open-project-folder', (_event, id, which) => {
 answer('open-project', (_event, id) => openProject(id))
 answer('create-project', async (_event, name) => {
   const { taken } = await freeFolder(String(name).trim().slice(0, 120), null, settings.saveDir)
-  return projects.create(name, settings.saveDir, (folder) => taken.has(folder))
+  const id = await projects.create(name, settings.saveDir, (folder) => taken.has(folder))
+  writeSettings(path.join(projects.dir(id), 'settings.json'), { starting: true }) // so it asks how you want to start
+  return id
 })
 ipcMain.on('show-projects', showProjects)
 answer('rename-project', async (_event, id, name) => {
@@ -646,12 +648,28 @@ answer('settings', () => ({
 }))
 answer('set-setting', (_event, key, value) => {
   if (OF_PROJECT.includes(key)) setProjectSetting(key, value)
-  else if (['sidebar', 'zoom', 'page', 'chartBy', 'chartSteps', 'chartZoom', 'comments', 'suggestions', 'lists'].includes(key))
+  else if (
+    [
+      'sidebar',
+      'zoom',
+      'page',
+      'chartBy',
+      'chartSteps',
+      'chartSorted',
+      'chartZoom',
+      'comments',
+      'suggestions',
+      'lists',
+      'explained',
+    ].includes(key)
+  )
     setSetting(key, value)
   if (key === 'comments' || key === 'suggestions') buildMenu()
 })
 ipcMain.on('set-dark', (_event, dark) => setTheme(dark ? 'dark' : 'light'))
 ipcMain.on('toggle-full-screen', toggleFullScreen)
+// The only link in Braid. The address is fixed here, so a window can never open another one.
+ipcMain.on('show-artist', () => void shell.openExternal('https://www.opendoodles.com/'))
 ipcMain.on('save-failed', (_event, failed) => {
   saveIsFailing = failed
 })

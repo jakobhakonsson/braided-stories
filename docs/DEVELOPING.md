@@ -87,7 +87,7 @@ one part by itself, `*.e2e.mjs` start the real app and use it like a person woul
 Braid is under [GPL-3.0](../LICENSE). `build/notices.js` collects the licenses of everything Braid is made with, and
 `test/notices.test.js` fails when a new package has one that nobody has looked at yet. Hunspell, the spell
 checker, comes from [hunspell-wasm](https://github.com/rotemdan/hunspell-wasm), unchanged. The sources of the English
-dictionaries are named in `electron/dictionaries/NOTICE.txt`.
+dictionaries are named in `electron/dictionaries/NOTICE.txt`. The drawings in `src/art` are Open Doodles by Pablo Stanley (CC0).
 
 ## Releasing a new version
 

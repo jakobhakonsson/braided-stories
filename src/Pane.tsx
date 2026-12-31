@@ -3,6 +3,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import type { Editor } from '@tiptap/react'
 import type { Chapter } from './api'
 import { Badge } from './Badge'
+import { EmptyPage } from './EmptyPage'
 import { Board } from './Board'
 import { ChapterEditor, roughHeight } from './ChapterEditor'
 import { CharactersTab, Profile } from './Characters'
@@ -202,7 +203,14 @@ export function Pane({
               {view.kind === 'book' && <Gap before={chapters[i + 1]?.id ?? null} after={c.id} />}
             </div>
           ))}
-        {!chapters.length && isDocument && (
+        {!overview.chapters.length && view.kind === 'book' && (
+          <EmptyPage art="book" title="No chapters yet" text="Write the first one, or import what you already have.">
+            <button type="button" className="primary" onClick={() => createChapter({ placed: true })}>
+              New chapter
+            </button>
+          </EmptyPage>
+        )}
+        {!chapters.length && isDocument && (overview.chapters.length > 0 || view.kind !== 'book') && (
           <div className="nothing">
             <p>{view.kind === 'character' ? 'No chapters for this character yet.' : 'No chapters in this book order yet.'}</p>
             <button

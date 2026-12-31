@@ -2,15 +2,16 @@
 import { useMemo, useState } from 'react'
 import { store } from './api'
 import { useApp } from './context'
-import { bestSplit, missingWords, splitDocument, toElements, type ImportFile, type Split } from './importing'
+import { bestSplit, doubtful, missingWords, splitDocument, toElements, type ImportFile, type Split } from './importing'
 import { noteFrom } from './splitting'
+import { Info } from './Info'
 import { SelectAll } from './SelectAll'
 import { Modal, words } from './ui'
 import type { View } from './views'
 
 const WAYS: [Split, string][] = [
   ['headings', 'At headings'],
-  ['chapterLines', 'At lines like “Chapter 1”'],
+  ['chapterLines', 'At lines like “Chapter 1” or “7”'],
   ['pageBreaks', 'At page breaks'],
   ['none', 'Don’t split'],
 ]
@@ -42,21 +43,33 @@ export function ImportDialog({ files, placed: suggested, onClose, show }: Props)
     const lower = name.toLowerCase()
     return overview.characters.find((c) => lower.includes(c.name.toLowerCase()))?.name ?? name.replace(/[_-]+/g, ' ').trim()
   }
+  const uncut = (box?: HTMLElement, how?: Split) => new Set(box && how ? doubtful(box, how) : [])
   const [choices, setChoices] = useState(() =>
-    parsed.map((p) => ({ character: guess(p.file.name), split: p.best ?? ('none' as Split), skip: new Set<number>() })),
+    parsed.map((p) => ({
+      character: guess(p.file.name),
+      split: p.best ?? ('none' as Split),
+      skip: new Set<number>(),
+      whole: uncut(p.box, p.best),
+    })),
   )
   const [placed, setPlaced] = useState(suggested)
   const drafts = useMemo(
-    () => parsed.map((p, i) => (p.box ? splitDocument(p.box, choices[i].split, p.file.name) : [])),
-    [parsed, choices.map((c) => c.split).join()],
+    () => parsed.map((p, i) => (p.box ? splitDocument(p.box, choices[i].split, p.file.name, choices[i].whole) : [])),
+    [parsed, choices.map((c) => `${c.split} ${[...c.whole]}`).join()],
   )
   const missing = useMemo(() => parsed.map((p, i) => (p.box ? missingWords(p.file, drafts[i]) : null)), [drafts])
   const change = (i: number, fields: Partial<(typeof choices)[number]>) =>
     setChoices((all) => all.map((c, k) => (k === i ? { ...c, ...fields } : c)))
-  const chosen = drafts.map((list, i) => list.filter((_d, k) => !choices[i].skip.has(k)))
+  const chosen = drafts.map((list, i) => list.filter((d) => !choices[i].skip.has(d.at)))
   const count = chosen.flat().length,
     total = drafts.flat().length
-  const skipAll = (i: number, on: boolean) => new Set(on ? [] : drafts[i].map((_d, k) => k))
+  const skipAll = (i: number, on: boolean) => new Set(on ? [] : drafts[i].map((d) => d.at))
+
+  /** The chapters of a file, with the places in between where it is not cut. */
+  const rows = (i: number) =>
+    [...drafts[i].map((d, k) => ({ d, k, at: d.at })), ...[...choices[i].whole].map((at) => ({ d: null, k: 0, at }))].sort(
+      (a, b) => a.at - b.at,
+    )
 
   const run = () =>
     act(async () => {
@@ -120,10 +133,23 @@ export function ImportDialog({ files, placed: suggested, onClose, show }: Props)
                     />
                   </label>
                   <label>
-                    Split into chapters
+                    <span>
+                      Split into chapters
+                      {i === parsed.findIndex((other) => !other.error) && (
+                        <Info id="split" label="About splitting into chapters">
+                          <b>Automatic chapters</b>
+                          Braid looks for headings, lines like “Chapter 1” or “7”, and page breaks, and cuts the document there.
+                          Check the list below, and choose another way here if it is wrong.
+                        </Info>
+                      )}
+                    </span>
                     <select
+                      aria-label="Split into chapters"
                       value={choices[i].split}
-                      onChange={(e) => change(i, { split: e.target.value as Split, skip: new Set() })}
+                      onChange={(e) => {
+                        const split = e.target.value as Split
+                        change(i, { split, skip: new Set(), whole: uncut(p.box, split) })
+                      }}
                     >
                       {WAYS.map(([value, text]) => (
                         <option key={value} value={value}>
@@ -154,26 +180,52 @@ export function ImportDialog({ files, placed: suggested, onClose, show }: Props)
                   </div>
                 )}
                 <ul>
-                  {drafts[i].map((d, k) => (
-                    <li key={k}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={!choices[i].skip.has(k)}
-                          onChange={() => {
-                            const skip = new Set(choices[i].skip)
-                            if (!skip.delete(k)) skip.add(k)
-                            change(i, { skip })
+                  {rows(i).map(({ d, k, at }) =>
+                    !d ? (
+                      <li key={at} className="uncut">
+                        <span>“{p.box!.children[at].textContent!.trim().slice(0, 60) || 'Page break'}” stays in the text</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const whole = new Set(choices[i].whole)
+                            whole.delete(at)
+                            change(i, { whole })
                           }}
-                        />
-                        <span>
-                          <b>{d.title || 'Untitled'}</b>
-                          <small>{d.start}</small>
-                        </span>
-                        <small>{words(d.words)}</small>
-                      </label>
-                    </li>
-                  ))}
+                        >
+                          Cut here
+                        </button>
+                      </li>
+                    ) : (
+                      <li key={at}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={!choices[i].skip.has(d.at)}
+                            onChange={() => {
+                              const skip = new Set(choices[i].skip)
+                              if (!skip.delete(d.at)) skip.add(d.at)
+                              change(i, { skip })
+                            }}
+                          />
+                          <span>
+                            <b>{d.title || 'Untitled'}</b>
+                            <small>{d.start}</small>
+                          </span>
+                          <small>{words(d.words)}</small>
+                        </label>
+                        {k > 0 && (
+                          <button
+                            type="button"
+                            className="quiet"
+                            title="Not a new chapter: keep it with the text above"
+                            onClick={() => change(i, { whole: new Set([...choices[i].whole, d.at]) })}
+                          >
+                            Don’t cut here
+                          </button>
+                        )}
+                      </li>
+                    ),
+                  )}
                 </ul>
                 {!!p.file.left && (
                   <p className="hint">Comments in OpenOffice files do not come along. This file has {p.file.left}.</p>

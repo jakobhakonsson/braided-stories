@@ -39,7 +39,7 @@ import { useLists } from './lists'
 import { Sidebar } from './Sidebar'
 import { CHART_ZOOMS, clampChartZoom, clampZoom, pageStyle, stepZoom } from './format'
 import { SplitDialog } from './SplitDialog'
-import { chapterLines, cut, join } from './splitting'
+import { allChapterLines, cut, join } from './splitting'
 import { StatusBar } from './StatusBar'
 import { SuggestionBar } from './SuggestionBar'
 import { readProof, TakeProof, type Proof } from './TakeProof'
@@ -48,6 +48,7 @@ import { useSuggestions } from './useSuggestions'
 import { Toolbar } from './Toolbar'
 import { Icon, IconButton } from './ui'
 import { Saved, type SavedNote } from './Saved'
+import { Beginning } from './Beginning'
 import { Scissors, type Cut } from './Scissors'
 import { SelectionBar } from './SelectionBar'
 import { useSelection } from './selection'
@@ -102,11 +103,20 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
   const handles = useRef(new Map<number, PaneHandle>())
   const [chartBy, setChartBy] = useState<'character' | 'book'>(settings.chartBy === 'book' ? 'book' : 'character')
   const [chartSteps, setChartSteps] = useState(settings.chartSteps !== false)
+  const [chartSorted, setChartSorted] = useState(settings.chartSorted === true)
 
   const order = overview.orders.find((o) => o.id === orderId) ?? overview.orders[0]
   const byId = useMemo(() => new Map(overview.chapters.map((c) => [c.id, c])), [overview])
   const selection = useSelection((id) => byId.has(id))
   const [cutting, setCutting] = useState(false)
+  // For someone new: the question at the start of a project, and explanations that open once
+  const [beginning, setBeginning] = useState(settings.starting === true)
+  const [explained, setExplained] = useState<string[]>(settings.explained ?? [])
+  const [hasImported, setHasImported] = useState(false)
+  const begin = () => {
+    setBeginning(false)
+    void bridge.setSetting('starting', false)
+  }
   const [savedNote, setSavedNote] = useState<SavedNote | null>(null)
   const failures = useRef(0) // counted, so that Ctrl+S does not say "saved" when something else just went wrong
   const [filter, setFilter] = useState<(string | null)[]>([])
@@ -433,7 +443,9 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     splitHere,
     suggestSplit: (id) =>
       void load(id).then((doc) =>
-        chapterLines(doc).some((p) => p > 0) ? setSplitting({ id, doc }) : toast('No lines like “Chapter 1” in this chapter'),
+        allChapterLines(doc).places.some((p) => p > 0)
+          ? setSplitting({ id, doc })
+          : toast('No lines like “Chapter 1” or “7” in this chapter'),
       ),
     commenting: {
       active: activeComment,
@@ -445,6 +457,12 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
       add: comment,
     },
     suggesting,
+    explained,
+    setExplained: (id) => {
+      const next = [...explained, id]
+      setExplained(next)
+      void bridge.setSetting('explained', next)
+    },
     overview,
     order,
     byId,
@@ -456,6 +474,11 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
     undoable,
     chooseOrder,
     chartBy,
+    chartSorted,
+    setChartSorted: (sorted) => {
+      setChartSorted(sorted)
+      void bridge.setSetting('chartSorted', sorted)
+    },
     chartSteps,
     setChartSteps: (shown) => {
       setChartSteps(shown)
@@ -659,7 +682,10 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
         if (file) setProof(await readProof(file, await store.overview()))
       }),
     'toggle-suggestions': () => suggesting.setShown(!suggesting.shown),
-    import: (what: { files: ImportFile[]; placed: boolean }) => setImporting(what),
+    import: (what: { files: ImportFile[]; placed: boolean }) => {
+      if (beginning) begin()
+      setImporting(what)
+    },
     undo: () => (undoKeys.current.length ? undoKeys.current.at(-1)!() : active.current?.commands.undo()),
     redo: () => active.current?.commands.redo(),
     toast: (text) => toast(text),
@@ -754,6 +780,7 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
                 hiddenComments={hiddenComments}
                 cutting={cutting}
                 setCutting={setCutting}
+                explainScissors={hasImported && !importing}
               />
             )}
           </div>
@@ -883,7 +910,25 @@ export function App({ initial, settings }: { initial: Overview; settings: Record
             }}
           />
         )}
-        {importing && <ImportDialog {...importing} show={(view) => show(focused.key, view)} onClose={() => setImporting(null)} />}
+        {beginning && (
+          <Beginning
+            write={() => {
+              begin()
+              // Straight to the page, so that you can type
+              setTimeout(() => document.querySelector<HTMLElement>('main .tiptap')?.focus())
+            }}
+          />
+        )}
+        {importing && (
+          <ImportDialog
+            {...importing}
+            show={(view) => {
+              show(focused.key, view)
+              setHasImported(true)
+            }}
+            onClose={() => setImporting(null)}
+          />
+        )}
         {savedNote && <Saved note={savedNote} close={() => setSavedNote(null)} />}
         {toastState && (
           <div className="toast" role="status">

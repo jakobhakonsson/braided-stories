@@ -4,6 +4,7 @@ import { useEditorState, type Editor } from '@tiptap/react'
 import { store, type Format } from './api'
 import { useApp } from './context'
 import { FONTS, SIZES, SPACINGS } from './format'
+import { Info } from './Info'
 import { Popover } from './Popover'
 import { Icon } from './ui'
 
@@ -26,7 +27,10 @@ export function Toolbar({
   hiddenComments,
   cutting,
   setCutting,
+  explainScissors,
 }: {
+  /** After an import, when long texts are likely. */
+  explainScissors: boolean
   cutting: boolean
   setCutting: (on: boolean) => void
   comment: () => void
@@ -128,6 +132,10 @@ export function Toolbar({
         </>,
       )}
       {button('Scissors: split a long text into chapters', cutting, () => setCutting(!cutting), <Icon name="scissors" />, false)}
+      <Info id="scissors" label="About the scissors" now={explainScissors}>
+        <b>Scissors</b>
+        Cut a long text into chapters by hand. Click the scissors, then click in the text where a new chapter should start.
+      </Info>
       <hr />
       <BookText />
     </div>

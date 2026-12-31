@@ -32,3 +32,5 @@ Built with Electron, React and Tiptap. [Developing Braid](docs/DEVELOPING.md) ex
 Copyright (C) 2026 jakobhakonsson
 
 Braid is free software under the [GNU General Public License, version 3](LICENSE). You may use, study, change and share it. If you share a changed version, you must share its code under the same license. It comes without any warranty.
+
+The drawings on empty pages are from [Open Doodles](https://www.opendoodles.com) by Pablo Stanley.

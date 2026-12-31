@@ -2,6 +2,17 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.22.0
+
+- A new project asks how you want to start: write from scratch, or import a document.
+- An "i" explains the automatic chapter divider in the import window, and one explains the scissors. Each opens by
+  itself once. After that, point at the "i".
+- The automatic chapter divider also cuts at a line with only a number, such as "7" or "7.", and at a line with only the
+  word "Chapter". Numbers that do not follow on from each other are listed, but not cut unless you say so.
+- In the import window you can say no to a single cut, with "Don't cut here".
+- Characters, by book order: "Sort by first appearance" puts the characters in the order the book brings them in.
+- Empty pages have a drawing and a button to start with. The drawings are Open Doodles by Pablo Stanley.
+
 ## 0.21.0
 
 - Characters, by book order: a curve leads from each chapter to the next one in the book, so you can follow

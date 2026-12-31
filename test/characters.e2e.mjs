@@ -16,7 +16,7 @@ await page.click('.tabs button:has-text("Characters")')
 assert.equal(await page.locator('.person').count(), 3)
 { // Nobody yet: only the button, in the middle
   const other = await start(newFolder()); await other.page.click('.tabs button:has-text("Characters")'); await settle()
-  const [x, middle] = await other.page.$eval('.add-character .portrait', (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, innerWidth / 2] })
+  const [x, middle] = await other.page.$eval('.add-character', (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, innerWidth / 2] })
   assert.ok(Math.abs(x - middle) < 8, `${x} of ${middle}`); assert.equal(await other.page.locator('.head').count(), 0)
   await other.page.click('.add-character'); await other.page.keyboard.type('Eve'); await other.page.keyboard.press('Enter'); await other.page.waitForSelector('.profile'); await other.page.keyboard.press('Escape'); await settle()
   assert.deepEqual((await other.page.$$eval('.heads b', (all) => all.sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map((b) => b.textContent))), ['Eve', 'Add character', 'No character'])
@@ -141,10 +141,15 @@ step('by book order: a row for each place, what is not in the book apart, the sa
   assert.ok(steps > 0); assert.equal(await shown(), steps)
   const dot = `[data-dot="${orders[0].chapterIds[0]}"]`
   await page.hover(dot); assert.equal(await page.locator('.step.lit').count(), who[0] === who[1] ? 0 : 1); await page.mouse.move(2, 400)
-  await page.click('.steps-button'); assert.equal(await shown(), 0); await page.click('.steps-button'); assert.equal(await shown(), steps)
+  await page.click('.steps-button >> nth=0'); assert.equal(await shown(), 0); await page.click('.steps-button >> nth=0'); assert.equal(await shown(), steps)
+  // Sorted, the characters stand in the order in which they first appear
+  const people = () => page.$$eval('.person[data-person]', (all) => all.sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map((p) => p.dataset.person)), usual = await people()
+  await page.click('.sort-button'); await wait(500); const met = [...new Set(who)].filter(Boolean); assert.deepEqual(await people(), [...met, ...usual.filter((id) => !met.includes(id))]); await shot(page, '9-sorted')
+  await page.click('.sort-button'); await wait(500); assert.deepEqual(await people(), usual)
   await page.click('.switch button:text-is("By character")'); assert.equal(await shown(), 0); await wait(400)
 }
 step('by book order: a curve from each chapter to the next, which can be hidden')
+step('by book order: sorted by first appearance, and back')
 await command(run, 'export'); await page.waitForSelector('.modal'); await page.keyboard.press('Escape')
 await page.click('.more[aria-label="New chapter for Dagny"]'); await page.waitForSelector('.tiptap')
 step('export and new chapter work from the tab')
