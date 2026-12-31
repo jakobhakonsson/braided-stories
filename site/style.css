@@ -24,6 +24,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .small { font-size: 14px; color: var(--soft); }
 .button { display: inline-block; padding: 15px 26px; border-radius: 9px; background: var(--accent); color: var(--ink); font-weight: 600; font-size: 18px; text-decoration: none; }
 .button:hover { background: #e09e78; }
+.button.line { padding: 13px 24px; border: 2px solid var(--accent); background: none; }
+.button.line:hover { background: #d68d6326; }
 .text p { max-width: 34em; }
 section { scroll-margin-top: 20px; }
 
@@ -37,7 +39,8 @@ nav a[href='#download'] { color: var(--brand); font-weight: 600; }
 /* -- the first page: little on it, and much room -- */
 .hero { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px clamp(20px, 3vw, 48px); align-items: center; padding: clamp(72px, 15vh, 190px) var(--gutter) clamp(56px, 9vh, 110px); }
 .hero h1 + p { margin: clamp(26px, 3vw, 40px) 0 clamp(30px, 3.4vw, 44px); max-width: 33em; font-size: clamp(18px, 1.45vw, 20px); color: var(--soft); }
-.hero .small { margin-top: 12px; }
+.hero .small { margin: 12px 0 22px; }
+.hero .button { min-width: 260px; text-align: center; } /* both equally wide */
 .hero > img { width: min(100%, 390px); justify-self: center; }
 
 /* -- pictures of the app -- */
