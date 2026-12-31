@@ -12,6 +12,12 @@ Needs [Node.js](https://nodejs.org) 22.13 or newer.
     npm run test:app   # drive the real app; the import/export part needs pandoc, LibreOffice and poppler
     npm run dist       # make the Windows installer, in release/
 
+## The website
+
+`site/` is the whole website: plain HTML, CSS and JavaScript, no build step. Open `site/index.html` to see it.
+`site/pictures.mjs` takes its pictures from the real app, with a made-up novel; run it again when Braid looks different.
+On `main`, `.github/workflows/website.yml` puts the site online with the newest version on the download button.
+
 ## How it fits together
 
 An Electron app is two programs. The **main process** may touch your files. The
