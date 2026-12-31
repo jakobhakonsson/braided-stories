@@ -11,6 +11,9 @@ const run = await start(data); const { page, app } = run
 const menu = (label) => app.evaluate(({ Menu }, l) => { for (const m of Menu.getApplicationMenu().items) for (const i of m.submenu.items) if (i.label === l) return void i.click() }, label)
 const open = async (file) => { await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }) }, file); await menu('Import…'); await page.waitForSelector('.import-file li') }
 await open(f('Åse.txt'))
+const boxes = () => page.$$eval('.import-file li input', (all) => all.map((b) => b.checked))
+await page.click('.import-file .select-all'); assert.deepEqual(await boxes(), [false, false]); assert.ok(await page.isDisabled('.modal .primary')); assert.match(await page.textContent('.import-file .choose'), /^0 of 2 chaptersSelect all$/)
+await page.click('.import-file .select-all'); assert.deepEqual(await boxes(), [true, true]); if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/13-import.png' })
 await page.click('.modal .primary')
 await page.waitForFunction(() => document.querySelectorAll('.section').length === 2) // shows the character it just filled
 await open(f('Åse.txt'))

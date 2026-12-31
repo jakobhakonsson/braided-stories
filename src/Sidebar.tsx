@@ -5,6 +5,7 @@ import { Badge } from './Badge'
 import { OrderMenu } from './OrderMenu'
 import { DeleteOption } from './CharacterPicker'
 import { useApp } from './context'
+import { SelectList } from './SelectAll'
 import { dragSource, useDropList } from './drag'
 import { useSelectable } from './selection'
 import { Popover } from './Popover'
@@ -86,6 +87,7 @@ export function Sidebar({ view, current, hidden, open, goTo }: Props) {
     <nav className="sidebar" aria-label="Chapters" inert={hidden}>
       <div className="heading">
         <OrderMenu />
+        <SelectList ids={order.chapterIds} />
       </div>
       <div className="chapters" data-list ref={list} {...book.zone}>
         <ol className={`list ${book.mark(null)}`} aria-label="Chapters in the book">
@@ -105,7 +107,10 @@ export function Sidebar({ view, current, hidden, open, goTo }: Props) {
       </div>
       {/* Takes no space while empty, but opens up as a place to drop a chapter during a drag. */}
       <section data-list className={`shelf ${looseIds.length ? '' : 'empty'}`} {...shelf.zone}>
-        <h3>Not in the book</h3>
+        <h3>
+          Not in the book
+          <SelectList ids={looseIds} />
+        </h3>
         <ul className={`list ${shelf.mark(null)}`} aria-label="Chapters not in the book">
           {looseIds.map((id) => row(id, null, shelf, looseIds, unplace))}
           {!looseIds.length && <li className="hint">Drop a chapter here to take it out.</li>}

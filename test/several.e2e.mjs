@@ -1,7 +1,7 @@
 // Several chapters at once: picking, dragging, the bar, undo, and the filter in the outline.
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import { newFolder, quit, start, wait } from './harness.mjs'
+import { command, newFolder, quit, start, wait } from './harness.mjs'
 import { novel } from './fixture.mjs'
 const shots = process.env.SHOTS
 const step = (name) => console.log('✓', name)
@@ -41,6 +41,11 @@ const only = (name) => page.click(`.filter button[title="${name}"]`)
 assert.deepEqual(await page.$$eval('.filter button', (b) => b.map((x) => x.getAttribute('aria-label') ?? x.textContent)), ['All', 'Anna, 1', 'Bran, 1', 'Cleo, 1'])
 await only('Bran'); assert.deepEqual(await cards(1), [7]); await only('Cleo'); assert.deepEqual(await cards(1), [7, 8])
 await page.click('.column:last-child', { position: { x: 100, y: 500 } }); await page.keyboard.press('Control+a'); assert.deepEqual(await picked(), [7, 8])
+await page.keyboard.press('Escape')
+const all = (where) => page.locator(`${where} .select-all`), says = (where) => all(where).textContent(), [left, right] = ['.column:first-child', '.column:last-child']
+await page.mouse.move(5, 300); assert.equal(await page.$eval(`${right} .select-list`, (e) => getComputedStyle(e).opacity), '0'); await page.hover(right); assert.equal(await page.$eval(`${right} .select-list`, (e) => getComputedStyle(e).opacity), '1')
+assert.equal(await says(right), 'Select these 2'); await all(right).click(); assert.deepEqual(await picked(), [7, 8]); assert.equal(await says(right), 'Deselect these 2'); await shot('13-outline')
+await all(left).click(); assert.deepEqual(await picked(), [0, 1, 2, 3, 4, 5, 7, 8]); await all(right).click(); assert.deepEqual(await picked(), [0, 1, 2, 3, 4, 5]); assert.equal(await says(left), 'Deselect all'); await all(left).click(); assert.deepEqual(await picked(), []); await all(right).click()
 await only('Cleo'); assert.deepEqual(await picked(), [7]); await only('Cleo'); await page.click(card(8), { modifiers: ['Control'], position: grab.sourcePosition })
 await shot('12-filter')
 await page.click('.selection-bar button:has-text("Add to the end")'); await settled(0, [0, 1, 2, 3, 4, 5, 7, 8]); await settled(1, [6]) // nobody left to show: everyone again
@@ -60,7 +65,15 @@ assert.deepEqual((await page.$$eval('ol .row', (r) => r.map((x) => x.dataset.row
 await page.hover(row(7)); await page.click(`${row(7)} .row-menu button`); await page.click('.popover .option:has-text("Take 3 chapters out") button')
 await page.waitForFunction(() => document.querySelectorAll('ol .row').length === 6)
 await page.click(`${row(3)} .main`); assert.deepEqual(await picked(), [])
+await all('.shelf').click(); assert.deepEqual(await picked(), [6, 7, 8]); await shot('13-sidebar'); await all('.shelf').click(); assert.deepEqual(await picked(), [])
+await all('.sidebar .heading').click(); assert.deepEqual(await picked(), [0, 1, 2, 3, 4, 5]); await page.keyboard.press('Escape'); assert.equal(await says('.sidebar .heading'), 'Select all')
 step('the same in the list on the left')
+
+for (const i of [6, 7, 8]) { await page.hover(row(i)); await page.click(`${row(i)} .row-menu button`); await page.click('.popover .option:has-text("Delete") button'); await page.waitForSelector(row(i), { state: 'detached' }) }
+await command(run, 'bin'); await page.waitForSelector('.bin li'); assert.equal(await page.locator('.modal .primary').count(), 0)
+await all('.modal').click(); assert.equal(await page.textContent('.modal .primary'), 'Restore 4 chapters'); await page.uncheck('.bin li:last-child input'); assert.equal(await says('.modal'), 'Select all'); await shot('13-bin')
+await page.click('.modal .primary'); await page.waitForFunction(() => document.querySelectorAll('.bin li').length === 1); assert.equal(await page.locator('.shelf .row').count(), 3); await page.keyboard.press('Escape')
+step('several deleted chapters come back at once')
 assert.deepEqual(run.problems, [])
 await quit(run)
 console.log('Several passed')

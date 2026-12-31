@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useApp } from './context'
 
 const TYPING = 'input, textarea, select, [contenteditable=true]'
-const KEEPS = '.selection-bar, .popover, .row-menu, .toast, .orders, .filter' // a click here is about the selection, or beside it
+const KEEPS = '.selection-bar, .select-all, .popover, .row-menu, .toast, .orders, .filter' // a click here is about the selection, or beside it
 
 export type Selection = {
   ids: string[]

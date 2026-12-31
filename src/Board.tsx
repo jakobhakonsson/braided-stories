@@ -9,6 +9,7 @@ import { OrderMenu } from './OrderMenu'
 import { RowMenu } from './Sidebar'
 import { TitleField } from './ChapterEditor'
 import { useApp } from './context'
+import { SelectList } from './SelectAll'
 import { dragSource, useDropList } from './drag'
 import { useSelectable } from './selection'
 import { Icon, IconButton, words } from './ui'
@@ -79,6 +80,7 @@ export function Board({
       <header>
         <h2>
           {inBook ? <OrderMenu /> : name}
+          <SelectList ids={ids} filtered={!inBook && on.length > 0} />
           {!inBook && (
             <button
               type="button"

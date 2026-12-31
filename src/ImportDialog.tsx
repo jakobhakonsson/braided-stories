@@ -4,6 +4,7 @@ import { store } from './api'
 import { useApp } from './context'
 import { bestSplit, missingWords, splitDocument, toElements, type ImportFile, type Split } from './importing'
 import { noteFrom } from './splitting'
+import { SelectAll } from './SelectAll'
 import { Modal, words } from './ui'
 import type { View } from './views'
 
@@ -53,7 +54,9 @@ export function ImportDialog({ files, placed: suggested, onClose, show }: Props)
   const change = (i: number, fields: Partial<(typeof choices)[number]>) =>
     setChoices((all) => all.map((c, k) => (k === i ? { ...c, ...fields } : c)))
   const chosen = drafts.map((list, i) => list.filter((_d, k) => !choices[i].skip.has(k)))
-  const count = chosen.flat().length
+  const count = chosen.flat().length,
+    total = drafts.flat().length
+  const skipAll = (i: number, on: boolean) => new Set(on ? [] : drafts[i].map((_d, k) => k))
 
   const run = () =>
     act(async () => {
@@ -87,6 +90,17 @@ export function ImportDialog({ files, placed: suggested, onClose, show }: Props)
   return (
     <Modal title="Import" onClose={onClose} className="wide">
       <div className="body">
+        {drafts.filter((list) => list.length).length > 1 && (
+          <div className="choose">
+            <span>
+              {count} of {total} chapters from {files.length} files
+            </span>
+            <SelectAll
+              all={count === total}
+              set={(on) => setChoices((all) => all.map((c, i) => ({ ...c, skip: skipAll(i, on) })))}
+            />
+          </div>
+        )}
         {parsed.map((p, i) => (
           <section key={i} className="import-file">
             <h3>{p.file.name}</h3>
@@ -124,6 +138,14 @@ export function ImportDialog({ files, placed: suggested, onClose, show }: Props)
                 )}
                 {p.file.notes && (
                   <p className="hint">This file has footnotes. Their text ends up at the end of the last chapter.</p>
+                )}
+                {drafts[i].length > 1 && (
+                  <div className="choose">
+                    <span>
+                      {chosen[i].length} of {drafts[i].length} chapters
+                    </span>
+                    <SelectAll all={chosen[i].length === drafts[i].length} set={(on) => change(i, { skip: skipAll(i, on) })} />
+                  </div>
                 )}
                 <ul>
                   {drafts[i].map((d, k) => (

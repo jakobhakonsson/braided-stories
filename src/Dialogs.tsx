@@ -5,6 +5,7 @@ import { Editor, EditorContent } from '@tiptap/react'
 import { store, type Chapter, type Character, type Version } from './api'
 import { readOnlyExtensions } from './editing'
 import { editorFor, saveAll } from './hub'
+import { SelectAll } from './SelectAll'
 import { Modal, number, words } from './ui'
 import { useApp } from './context'
 
@@ -93,32 +94,60 @@ export function VersionsDialog({ chapter, onClose }: { chapter: Chapter; onClose
 
 export function BinDialog({ onClose, onRestored }: { onClose: () => void; onRestored: (id: string) => void }) {
   const { overview, act, places } = useApp()
+  const [picked, setPicked] = useState<string[]>([])
+  const ids = overview.bin.map((c) => c.id),
+    chosen = picked.filter((id) => ids.includes(id))
+  const restore = (which: string[]) =>
+    void act(async () => {
+      for (const id of which) {
+        await store.restoreChapter(id)
+        onRestored(id)
+      }
+    })
   return (
     <Modal title="Deleted chapters" onClose={onClose}>
-      {overview.bin.length === 0 ? (
+      {!ids.length ? (
         <p className="hint">Nothing here. Deleted chapters are kept here until you want them back.</p>
       ) : (
-        <ul className="bin">
-          {overview.bin.map((c) => (
-            <li key={c.id}>
+        <>
+          {ids.length > 1 && (
+            <div className="choose">
               <span>
-                {[places.get(c.id)?.label, places.get(c.id)?.note].filter(Boolean).join(' · ')}
-                <small>{words(c.words)}</small>
+                {chosen.length ? `${chosen.length} of ` : ''}
+                {ids.length} chapters
               </span>
-              <button
-                type="button"
-                onClick={() =>
-                  void act(async () => {
-                    await store.restoreChapter(c.id)
-                    onRestored(c.id)
-                  })
-                }
-              >
-                Restore
+              <SelectAll all={chosen.length === ids.length} set={(on) => setPicked(on ? ids : [])} />
+            </div>
+          )}
+          <ul className="bin">
+            {overview.bin.map((c) => (
+              <li key={c.id}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={chosen.includes(c.id)}
+                    onChange={(e) => setPicked(e.target.checked ? [...chosen, c.id] : chosen.filter((id) => id !== c.id))}
+                  />
+                  <span>
+                    {[places.get(c.id)?.label, places.get(c.id)?.note].filter(Boolean).join(' · ')}
+                    <small>{words(c.words)}</small>
+                  </span>
+                </label>
+                <button type="button" onClick={() => restore([c.id])}>
+                  Restore
+                </button>
+              </li>
+            ))}
+          </ul>
+          {chosen.length > 0 && (
+            <footer>
+              <span />
+              <button type="button" className="primary" onClick={() => restore(chosen)}>
+                Restore {chosen.length} {chosen.length === 1 ? 'chapter' : 'chapters'}
               </button>
-            </li>
-          ))}
-        </ul>
+            </footer>
+          )}
+        </>
       )}
     </Modal>
   )

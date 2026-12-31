@@ -2,6 +2,13 @@
 
 Newest first. The part about a version is also the text on its download page.
 
+## 0.18.2
+
+- "Select all" and "Deselect all" wherever you can choose several chapters: when importing, above both
+  lists in the Outline and in the left panel, and in Deleted chapters. With a character filter on, only
+  the chapters you see are selected.
+- Deleted chapters: restore several at once.
+
 ## 0.18.1
 
 - You can delete a character: in the "⋯" menu beside the name in the left panel, and on the character's
