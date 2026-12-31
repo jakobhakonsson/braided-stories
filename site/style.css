@@ -51,7 +51,7 @@ nav a[href='#download'] { color: var(--brand); font-weight: 600; }
 .why svg { display: block; width: 100%; max-width: 300px; margin-bottom: 22px; }
 .why rect.Ingrid { fill: var(--brand); } .why rect.Tomas { fill: #8d8d97; } .why rect.Wren { fill: #c9c9d0; }
 .why li p { font-size: 20px; line-height: 1.4; max-width: 17em; }
-.why .answer { font: 500 clamp(24px, 2.7vw, 36px)/1.25 Literata, Georgia, serif; letter-spacing: -.01em; max-width: 25em; }
+.why .answer { color: var(--brand); font: 500 clamp(24px, 2.7vw, 36px)/1.25 Literata, Georgia, serif; letter-spacing: -.01em; max-width: 25em; }
 
 /* -- overview, chart, proofreading: each laid out in its own way -- */
 .window, .overview { background: var(--page); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); gap: clamp(28px, 5vw, 80px); align-items: center; padding: clamp(64px, 8vw, 130px) 0 clamp(64px, 8vw, 130px) var(--gutter); }
