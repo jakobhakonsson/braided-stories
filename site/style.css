@@ -99,18 +99,13 @@ details p { max-width: 36em; padding-bottom: 22px; }
 .download .button { margin: clamp(24px, 3vw, 40px) 0 10px; }
 .steps h3 + p { margin-top: 6px; }
 /* -- about us, a page of its own -- */
-.about { padding: clamp(56px, 11vh, 140px) var(--gutter) clamp(56px, 8vw, 120px); }
-.about p { margin-top: clamp(22px, 2.6vw, 36px); max-width: 33em; font-size: clamp(18px, 1.45vw, 20px); color: var(--soft); }
-.people { background: var(--side); padding: clamp(56px, 8vw, 120px) var(--gutter); }
-.people ul { list-style: none; margin: clamp(32px, 4vw, 60px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px clamp(24px, 4vw, 64px); }
-.picture { aspect-ratio: 1; display: grid; place-items: center; margin-bottom: 20px; border-radius: 12px; background: #e6e6ea; color: var(--soft); }
-.people h3 + p { margin-top: 6px; }
-.story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 24px clamp(28px, 6vw, 100px); padding: clamp(64px, 8vw, 130px) var(--gutter); }
-.story p { max-width: 36em; } .story p + p { margin-top: 18px; }
+.about { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px clamp(28px, 6vw, 100px); align-items: center; padding: clamp(48px, 9vh, 110px) var(--gutter) clamp(64px, 9vw, 140px); }
+.about p { margin-top: clamp(20px, 2.2vw, 30px); max-width: 33em; font-size: clamp(18px, 1.45vw, 20px); color: var(--soft); }
+.picture { aspect-ratio: 1; display: grid; place-items: center; border-radius: 12px; background: #e6e6ea; color: var(--soft); }
 footer { border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px clamp(24px, 4vw, 64px); padding: 40px var(--gutter) 56px; font-size: 15px; color: var(--soft); }
 
 @media (max-width: 860px) {
-  .window, .overview, .chart .text, .night .text, .proof, .privacy, .questions, .steps, .story, footer { grid-template-columns: minmax(0, 1fr); }
+  .window, .overview, .chart .text, .night .text, .proof, .privacy, .questions, .steps, .about, footer { grid-template-columns: minmax(0, 1fr); }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .how ol { grid-template-columns: minmax(0, 1fr); }
   .how li { border-top: 0; border-left: 3px solid var(--accent); padding: 0 0 32px 26px; } .how li::before { top: 8px; left: -10px; } .how li:last-child { padding-bottom: 0; }
@@ -122,7 +117,7 @@ footer { border-top: 1px solid var(--line); display: grid; grid-template-columns
   .hero { grid-template-columns: minmax(0, 1fr); } .hero > img { width: 200px; justify-self: start; }
   header { flex-wrap: wrap; } nav { width: 100%; justify-content: space-between; font-size: 15px; }
   nav a[target], nav a[href$='#download'] { display: none; } /* six links are too many here. The first page has buttons for both */
-  .why ul, .people ul { grid-template-columns: minmax(0, 1fr); }
+  .why ul { grid-template-columns: minmax(0, 1fr); }
   /* A whole window would be too small to read, so a phone shows its left part */
   .night img { width: 760px; max-width: none; } .window img, .overview img { width: 700px; } .chart img { width: 620px; max-width: none; margin-left: -70px; } .proof img { width: 600px; max-width: none; margin-left: -50px; }
 }
