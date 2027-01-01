@@ -28,6 +28,18 @@
     <div>
       <h1>About us</h1>
       <p>Actually, it’s just me. I’m Jakob, and I have a background in UX design. Nowadays, I build tools that I myself would like to use, and share them freely if I think they can have broader value. Like Braid.</p>
+      <p>If you have any questions, comments or suggestions, let me know below:</p>
+      <!-- Formspark receives the messages and forwards them. The address here is not secret. A person never sees the field _honeypot: what fills it in is a bot -->
+      <form method="post" action="https://submit-form.com/LrX05wPrc" aria-label="Write to Jakob">
+        <input type="hidden" name="_redirect" value="https://jakobhakonsson.github.io/braided-stories/sent.html">
+        <input type="hidden" name="_error" value="https://jakobhakonsson.github.io/braided-stories/not-sent.html">
+        <input type="checkbox" name="_honeypot" style="display:none" tabindex="-1" autocomplete="off">
+        <label>Your name <input name="name" autocomplete="name" required></label>
+        <label>Your email address <input name="email" type="email" autocomplete="email" required></label>
+        <label>Message <textarea name="message" rows="6" required placeholder="Hi, nice app. Can you make a feature where…"></textarea></label>
+        <button class="button">Send</button>
+        <p class="small">Your message goes to me through <a href="https://formspark.io/legal/privacy-policy/" target="_blank" rel="noopener">Formspark</a>, a Belgian service. It stores the message, and your IP address for 12 months. If you want your message deleted, just ask.</p>
+      </form>
     </div>
     <div class="picture">Picture</div>
   </section>
