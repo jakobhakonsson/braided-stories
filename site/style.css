@@ -97,9 +97,9 @@ summary::after { content: ''; position: absolute; right: 8px; top: 24px; width: 
 details[open] summary::after { transform: translateY(6px) rotate(225deg); }
 details p { max-width: 36em; padding-bottom: 22px; }
 .download { background: var(--side); padding: clamp(56px, 8vw, 120px) var(--gutter); }
-.steps { margin-top: clamp(36px, 4.5vw, 64px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px clamp(24px, 4vw, 64px); }
+.steps { margin-top: clamp(36px, 4.5vw, 64px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px clamp(24px, 4vw, 64px); }
 .download .button { margin: clamp(24px, 3vw, 40px) 0 10px; }
-.steps h3 + p { margin-top: 6px; }
+.steps h3 + p { margin-top: 6px; max-width: 34em; }
 /* -- about us, a page of its own -- */
 .about { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px clamp(28px, 6vw, 100px); align-items: center; padding: clamp(48px, 9vh, 110px) var(--gutter) clamp(64px, 9vw, 140px); }
 .about p { margin-top: clamp(20px, 2.2vw, 30px); max-width: 33em; font-size: clamp(18px, 1.45vw, 20px); color: var(--soft); }
@@ -118,7 +118,7 @@ footer { border-top: 1px solid var(--line); display: grid; grid-template-columns
 @media (max-width: 560px) {
   .hero { grid-template-columns: minmax(0, 1fr); } .hero > img { width: 200px; justify-self: start; }
   header { flex-wrap: wrap; } nav { width: 100%; justify-content: space-between; font-size: 15px; }
-  nav a[target], nav a[href$='#download'] { display: none; } /* six links are too many here. The first page has buttons for both */
+  nav a[target] { display: none; } /* five links are too many here. The first page has a button for the source */
   .why ul { grid-template-columns: minmax(0, 1fr); --gap: 64px; }
   .why li + li::before { inset: calc(var(--gap) / -2) 0 auto 0; border-left: 0; border-top: 1px solid #c4c4cb; }
   /* A whole window would be too small to read, so a phone shows its left part */
