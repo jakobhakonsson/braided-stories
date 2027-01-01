@@ -106,7 +106,7 @@ details p { max-width: 36em; padding-bottom: 22px; }
 .about .small { margin: 0; font-size: 14px; }
 .notice { padding: clamp(72px, 15vh, 190px) var(--gutter) clamp(120px, 26vh, 320px); }
 .notice p { margin-top: 22px; max-width: 33em; font-size: 19px; }
-.picture { aspect-ratio: 1; display: grid; place-items: center; border-radius: 12px; background: #e6e6ea; color: var(--soft); }
+.about > img { width: min(100%, 420px); justify-self: end; border-radius: 12px; }
 form { margin-top: 34px; display: grid; gap: 22px; justify-items: start; }
 label { width: 100%; font-weight: 600; }
 input, textarea { display: block; width: 100%; margin-top: 6px; padding: 12px 14px; border: 1px solid #8d8d97; border-radius: 9px; background: var(--page); color: var(--ink); font: inherit; font-weight: 400; resize: vertical; }
@@ -120,7 +120,7 @@ footer { border-top: 1px solid var(--line); display: grid; grid-template-columns
   .how li { border-top: 0; border-left: 3px solid var(--accent); padding: 0 0 32px 26px; } .how li::before { top: 8px; left: -10px; } .how li:last-child { padding-bottom: 0; }
   .window .text, .overview .text { padding-right: var(--gutter); }
   .proof .text { order: -1; }
-  .privacy > img { width: 280px; justify-self: start; }
+  .privacy > img { width: 280px; justify-self: start; } .about > img { justify-self: start; }
 }
 @media (max-width: 560px) {
   .hero { grid-template-columns: minmax(0, 1fr); } .hero > img { width: 200px; justify-self: start; }
