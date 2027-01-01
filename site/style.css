@@ -39,8 +39,9 @@ nav a[href$='#download'], nav a[aria-current] { color: var(--brand); font-weight
 /* -- the first page: little on it, and much room -- */
 .hero { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px clamp(20px, 3vw, 48px); align-items: center; padding: clamp(72px, 15vh, 190px) var(--gutter) clamp(56px, 9vh, 110px); }
 .hero h1 + p { margin: clamp(26px, 3vw, 40px) 0 clamp(30px, 3.4vw, 44px); max-width: 33em; font-size: clamp(18px, 1.45vw, 20px); color: var(--soft); }
-.hero .small { margin: 12px 0 22px; }
-.hero .button { min-width: 260px; text-align: center; } /* both equally wide */
+.hero .button.line { margin-top: 14px; }
+.hero .small { margin-top: 14px; }
+.hero .button { display: block; width: fit-content; min-width: 260px; text-align: center; } /* one below the other, equally wide */
 .hero > img { width: min(100%, 390px); justify-self: center; }
 
 /* -- pictures of the app -- */
@@ -66,12 +67,12 @@ nav a[href$='#download'], nav a[aria-current] { color: var(--brand); font-weight
 .chart .text { max-width: 1240px; margin: 0 auto clamp(28px, 4vw, 56px); display: grid; grid-template-columns: 1fr 1fr; gap: 16px clamp(24px, 5vw, 80px); align-items: end; }
 .chart .text p { margin: 0; font-size: 19px; }
 .chart .shot { max-width: 1240px; margin: auto; }
-.proof { background: var(--side); display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 80px); align-items: center; padding: clamp(64px, 8vw, 130px) var(--gutter); }
+.proof { background: var(--page); display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 80px); align-items: center; padding: clamp(64px, 8vw, 130px) var(--gutter); }
 
 .facts { list-style: none; margin: 0 var(--gutter); padding: 0 0 clamp(64px, 8vw, 120px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px clamp(20px, 3vw, 48px); color: var(--soft); font-size: 16px; }
 .facts svg { display: block; margin-bottom: 14px; color: var(--accent); }
 .facts b { display: block; color: var(--ink); font: 600 24px/1.25 Literata, Georgia, serif; }
-.how { background: var(--page); padding: clamp(56px, 7vw, 110px) var(--gutter); }
+.how { background: var(--side); padding: clamp(56px, 7vw, 110px) var(--gutter); }
 .how ol { list-style: none; margin: clamp(32px, 5vw, 72px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .how li { border-top: 3px solid var(--accent); padding: 26px clamp(16px, 2.4vw, 40px) 0 0; position: relative; }
 .how li::before { content: ''; position: absolute; top: -10px; left: 0; width: 17px; height: 17px; border-radius: 50%; background: var(--accent); }
