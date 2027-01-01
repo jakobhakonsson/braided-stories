@@ -49,12 +49,12 @@ nav a[href$='#download'], nav a[aria-current] { color: var(--brand); font-weight
 .shot img { width: 100%; }
 
 /* -- why -- */
-.why { background: var(--side); padding: clamp(64px, 9vw, 140px) var(--gutter); }
+.why { background: var(--side); padding: clamp(84px, 12.5vw, 200px) var(--gutter); }
 .why h2 { max-width: 17em; margin-inline: auto; text-align: center; }
-.why ul { list-style: none; margin: clamp(36px, 5vw, 72px) 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); --gap: clamp(32px, 5vw, 80px); }
+.why ul { list-style: none; margin: clamp(56px, 7.5vw, 116px) 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); --gap: clamp(32px, 5vw, 80px); }
 .why li { position: relative; }
 .why li + li::before { content: ''; position: absolute; inset: 0 auto 0 calc(var(--gap) / -2); border-left: 1px solid #c4c4cb; } /* between the columns */
-.why svg { display: block; width: 100%; max-width: 300px; margin: 0 auto 22px; }
+.why svg { display: block; width: 100%; max-width: 300px; margin: 0 auto 34px; }
 .why rect.Ingrid { fill: var(--accent); } .why rect.Tomas { fill: #8d8d97; } .why rect.Wren { fill: #c9c9d0; }
 .why li p { font-size: 20px; line-height: 1.4; max-width: 17em; margin-inline: auto; text-align: center; text-wrap: balance; }
 .why .answer { color: var(--accent); font: 500 clamp(24px, 2.7vw, 36px)/1.25 Literata, Georgia, serif; letter-spacing: -.01em; max-width: 25em; margin-inline: auto; text-align: center; text-wrap: balance; }
@@ -65,8 +65,8 @@ nav a[href$='#download'], nav a[aria-current] { color: var(--brand); font-weight
 .text p { margin-top: 24px; }
 .window .shot, .overview .shot { border-radius: 12px 0 0 12px; }
 .window img, .overview img { width: 112%; max-width: none; }
-.chart { background: var(--page); padding: clamp(64px, 8vw, 130px) var(--gutter); }
-.chart .text { max-width: 1240px; margin: 0 auto clamp(28px, 4vw, 56px); display: grid; grid-template-columns: 1fr 1fr; gap: 16px clamp(24px, 5vw, 80px); align-items: end; }
+.chart { background: var(--page); padding: clamp(84px, 12vw, 190px) var(--gutter); }
+.chart .text { max-width: 1240px; margin: 0 auto clamp(44px, 6.5vw, 96px); display: grid; grid-template-columns: 1fr 1fr; gap: 16px clamp(24px, 5vw, 80px); align-items: end; }
 .chart .text p { margin: 0; font-size: 19px; }
 .chart .shot { max-width: 1240px; margin: auto; }
 .proof { background: var(--page); display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 80px); align-items: center; padding: clamp(64px, 8vw, 130px) var(--gutter); }
